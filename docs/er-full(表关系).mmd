@@ -1,0 +1,256 @@
+%% 科研论文原始数据汇交管理平台 · 完整 E-R 图（23 张表 / 关系模式·鸦脚表示法）
+%% 用法：粘贴到 https://mermaid.live ，或在 VSCode / Typora / Obsidian 里预览
+%% 说明：字段只保留主键、外键与关键业务属性，完整字段见报告附录 A
+erDiagram
+    %% ================= 一、组织与权限 =================
+    institute {
+        bigint institute_id PK "研究所ID"
+        varchar name "研究所名称"
+        varchar intro "简介"
+        bigint leader_person_id FK "负责人"
+    }
+
+    person {
+        bigint person_id PK "人员ID"
+        bigint institute_id FK "所属研究所"
+        varchar name "姓名"
+        varchar employee_no "工号/学号"
+        enum person_type "INTERNAL / EXTERNAL"
+        enum status "ACTIVE / LEFT（离所不删除）"
+    }
+
+    account {
+        bigint account_id PK "账号ID"
+        bigint person_id FK "绑定人员（唯一，1:1）"
+        varchar login_name "登录名"
+        enum status "ENABLED / DISABLED"
+    }
+
+    role {
+        bigint role_id PK "角色ID"
+        varchar role_code "ADMIN/AUTHOR_OWNER/CO_AUTHOR/MAINTAINER/DATA_USER"
+        varchar role_name "角色名称"
+    }
+
+    account_role {
+        bigint account_role_id PK "授权记录ID"
+        bigint account_id FK "账号"
+        bigint role_id FK "角色"
+        datetime granted_at "授权时间"
+        datetime revoked_at "撤销时间，NULL 表示当前生效"
+    }
+
+    operation_log {
+        bigint log_id PK "日志ID"
+        bigint operator_person_id FK "操作人"
+        varchar object_type "对象类型"
+        bigint object_id "对象ID"
+        varchar action "操作类型"
+        datetime created_at "操作时间"
+    }
+
+    %% ================= 二、论文与材料 =================
+    paper {
+        bigint paper_id PK "论文ID"
+        bigint institute_id FK "主管研究所"
+        bigint owner_person_id FK "负责人"
+        varchar title "标题"
+        enum public_level "PUBLIC/INSTITUTE/PROJECT/CUSTOM"
+        bigint current_archive_id FK "当前档案（冗余指针）"
+    }
+
+    paper_author {
+        bigint paper_author_id PK "记录ID"
+        bigint paper_id FK "论文"
+        bigint person_id FK "作者"
+        int author_order "作者顺序（论文内唯一）"
+        tinyint is_corresponding "是否通讯作者"
+    }
+
+    material {
+        bigint material_id PK "逻辑材料ID"
+        bigint paper_id FK "所属论文"
+        enum material_type "论文稿/代码/原始数据/配置/日志/结果/图表"
+        varchar name "材料名称"
+        bigint created_by FK "创建人"
+    }
+
+    material_version {
+        bigint version_id PK "版本ID"
+        bigint material_id FK "所属材料"
+        int version_no "版本号（材料内唯一）"
+        varchar file_name "文件名"
+        char sha256 "内容摘要（SHA-256）"
+        varchar storage_key "存储路径（文件不入库）"
+        bigint uploader_id FK "上传人"
+    }
+
+    %% ================= 三、汇交批次（快照区） =================
+    batch {
+        bigint batch_id PK "批次ID"
+        bigint paper_id FK "所属论文"
+        int round_no "轮次（论文内唯一）"
+        enum status "DRAFT/PENDING_AUTHORS/READY_TO_SUBMIT/PENDING_REVIEW/IN_REVIEW/DISPUTED/RETURNED/WITHDRAWN/ARCHIVED"
+        bigint initiator_person_id FK "发起人（须为该论文负责人）"
+        datetime initiated_at "发起确认时间（此刻内容冻结）"
+        datetime ended_at "本轮结束时间"
+        int snap_author_count "作者总数快照（进度分母）"
+        bigint open_key "生成列：未结束取 paper_id，否则 NULL"
+    }
+
+    batch_author {
+        bigint batch_id PK "批次（PK, FK）"
+        bigint person_id PK "作者（PK, FK）"
+        int author_order "作者顺序（批次内唯一）"
+        tinyint is_corresponding "是否通讯作者"
+        enum author_type "INTERNAL / EXTERNAL（当时身份）"
+    }
+
+    batch_material {
+        bigint batch_id PK "批次（PK, FK）"
+        bigint version_id PK "材料版本（PK, FK）"
+        varchar material_type_snap "当时材料类型快照"
+    }
+
+    batch_run {
+        bigint batch_id PK "批次（PK, FK）"
+        bigint run_id PK "实验运行（PK, FK）"
+        text params_snap "参数快照"
+        text env_snap "软硬件环境快照"
+        bigint code_version_id FK "代码版本快照"
+        bigint data_version_id FK "数据版本快照"
+    }
+
+    confirmation {
+        bigint confirmation_id PK "确认记录ID"
+        bigint batch_id FK "批次"
+        bigint person_id FK "作者（须在本批次名单中）"
+        enum status "CONFIRMED / WITHDRAWN / DISPUTED"
+        datetime confirmed_at "确认时间"
+        varchar comment "意见；提出异议时必填"
+    }
+
+    confirmation_log {
+        bigint log_id PK "日志ID"
+        bigint batch_id FK "批次"
+        bigint person_id FK "作者"
+        enum action "CONFIRM / WITHDRAW / DISPUTE"
+        varchar to_status "变更后状态"
+        bigint operated_by FK "操作人（必须等于作者本人）"
+        datetime operated_at "操作时间"
+    }
+
+    review {
+        bigint review_id PK "审核记录ID"
+        bigint batch_id FK "批次（唯一，1:1）"
+        bigint reviewer_person_id FK "受理管理员"
+        datetime submitted_at "负责人提交时间"
+        datetime accepted_at "管理员受理时间"
+        enum decision "PASS / RETURN"
+        varchar comment "意见（退回时必填）"
+        datetime decided_at "结论时间"
+    }
+
+    archive {
+        bigint archive_id PK "档案ID"
+        bigint batch_id FK "归档批次（唯一）"
+        bigint paper_id FK "论文（冗余，便于检索）"
+        varchar archive_no "档案编号"
+        bigint archived_by FK "归档人"
+        datetime archived_at "归档时间"
+    }
+
+    %% ================= 四、实验与追溯 =================
+    experiment_task {
+        bigint task_id PK "实验任务ID"
+        bigint paper_id FK "所属论文"
+        varchar purpose "实验目的"
+        text plan "实验方案"
+        text metric "评价指标"
+        bigint created_by FK "创建人"
+    }
+
+    experiment_run {
+        bigint run_id PK "运行ID"
+        bigint task_id FK "所属实验任务"
+        int run_no "任务内运行序号"
+        bigint code_version_id FK "实际使用的代码版本"
+        bigint data_version_id FK "实际使用的数据版本"
+        bigint config_version_id FK "实际使用的配置版本"
+        bigint log_version_id FK "运行日志版本"
+        varchar hw_env "硬件环境"
+        varchar sw_env "软件环境"
+        enum run_status "RUNNING / SUCCESS / FAILED"
+        bigint operator_person_id FK "操作人"
+    }
+
+    experiment_result {
+        bigint result_id PK "结果ID"
+        bigint run_id FK "所属运行"
+        bigint result_version_id FK "结果材料版本"
+        varchar metric_value "指标值"
+        varchar figure_no "论文中的图表编号"
+        varchar conclusion "结论说明"
+    }
+
+    %% ================= 五、共享授权 =================
+    access_request {
+        bigint request_id PK "申请ID"
+        bigint applicant_person_id FK "申请人（数据使用者）"
+        bigint paper_id FK "目标论文"
+        varchar reason "申请理由"
+        enum status "PENDING / APPROVED / REJECTED"
+        bigint reviewer_person_id FK "审批人（管理员）"
+        datetime reviewed_at "审批时间"
+    }
+
+    access_request_item {
+        bigint request_id PK "申请（PK, FK）"
+        bigint version_id PK "材料版本（PK, FK）"
+        tinyint granted "该版本是否获准"
+        date valid_until "授权有效期（预留）"
+    }
+
+    %% ================= 联系（基数：|| 一，|o 零或一，o{ 零或多） =================
+    institute ||--o{ person : "所属"
+    person ||--o| account : "拥有（一人一账号）"
+    account ||--o{ account_role : "授予"
+    role ||--o{ account_role : "被授予"
+    person ||--o{ operation_log : "操作"
+
+    institute ||--o{ paper : "主管"
+    person ||--o{ paper : "负责"
+    paper ||--o{ paper_author : "署名"
+    person ||--o{ paper_author : "参与"
+    paper ||--o{ material : "包含"
+    person ||--o{ material : "创建"
+    material ||--o{ material_version : "版本"
+    person ||--o{ material_version : "上传"
+
+    paper ||--o{ batch : "送审（一轮一条）"
+    person ||--o{ batch : "发起"
+    batch ||--o{ batch_author : "组成"
+    person ||--o{ batch_author : "列入"
+    batch_author ||--o| confirmation : "确认（复合外键）"
+    confirmation ||--o{ confirmation_log : "留痕"
+    person ||--o{ confirmation_log : "确认操作"
+    batch ||--o{ batch_material : "材料清单"
+    material_version ||--o{ batch_material : "被引用"
+    batch ||--o{ batch_run : "实验快照"
+    experiment_run ||--o{ batch_run : "被引用"
+    batch ||--o| review : "审核（1:1）"
+    person ||--o{ review : "受理"
+    batch ||--o| archive : "归档（1:1）"
+    paper ||--o{ archive : "多次归档"
+    paper |o--o| archive : "当前档案指针"
+
+    paper ||--o{ experiment_task : "登记"
+    experiment_task ||--o{ experiment_run : "执行"
+    material_version ||--o{ experiment_run : "运行使用版本"
+    experiment_run ||--o{ experiment_result : "产生"
+    material_version ||--o{ experiment_result : "结果文件"
+
+    paper ||--o{ access_request : "被申请"
+    person ||--o{ access_request : "提出"
+    access_request ||--o{ access_request_item : "包含"
+    material_version ||--o{ access_request_item : "按版本授权"

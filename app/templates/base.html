@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}科研论文原始数据汇交管理平台{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">汇</div>
+      <div>
+        <div class="brand-name">科研数据汇交</div>
+        <div class="brand-sub">{{ g.user.institute_name }}</div>
+      </div>
+    </div>
+    <div class="nav-label">工作台</div>
+    <a class="nav-item {% if request.endpoint == 'main.todo' %}active{% endif %}"
+       href="{{ url_for('main.todo') }}">🗂️ 我的待办</a>
+    <a class="nav-item {% if request.endpoint in ('main.papers', 'main.paper_detail') %}active{% endif %}"
+       href="{{ url_for('main.papers') }}">📚 论文与材料</a>
+    <a class="nav-item {% if request.endpoint == 'main.trace' %}active{% endif %}"
+       href="{{ url_for('main.trace') }}">🔎 实验追溯</a>
+    <a class="nav-item {% if request.endpoint and request.endpoint.startswith('sharing.') %}active{% endif %}"
+       href="{{ url_for('sharing.index') }}">🔐 共享申请</a>
+    {% if 'ADMIN' in g.roles %}
+    <a class="nav-item {% if request.endpoint and request.endpoint.startswith('people.') %}active{% endif %}"
+       href="{{ url_for('people.index') }}">👥 人员与账号</a>
+    {% endif %}
+    <div class="sidebar-foot">
+      第一阶段交付：任务书 / E-R / 逻辑结构 / 原型<br>
+      当前为服务端运行版（Flask + MySQL）
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="who">
+        当前身份：<b>{{ g.user.name }}</b>
+        <span class="subtle">· {{ g.user.title_grade or g.user.person_type }}</span>
+        <span class="badge blue">{{ g.user.roles | map(attribute='role_name') | join(' / ') or '无角色' }}</span>
+      </div>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+        <button class="btn btn-sm btn-ghost" type="submit">退出登录</button>
+      </form>
+    </div>
+
+    {% include "_flash.html" %}
+    {% block content %}{% endblock %}
+  </div>
+</div>
+</body>
+</html>

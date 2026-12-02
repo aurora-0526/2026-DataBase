@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}论文与材料 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">论文</div>
+    <h1 class="page-title">论文与材料</h1>
+    <p class="page-desc">本研究所的论文项目及其当前汇交批次进度。</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">论文列表</div>
+    <span class="badge gray">{{ papers | length }} 篇</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>编号</th><th>标题</th><th>负责人</th><th>当前批次</th><th>确认进度</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for p in papers %}
+        <tr>
+          <td class="mono small">{{ p.code }}</td>
+          <td><b>{{ p.title }}</b>
+            <div class="small subtle">{{ p.research_field or '' }}{% if p.venue %} · {{ p.venue }}{% endif %}</div>
+          </td>
+          <td>{{ p.owner_name }}</td>
+          <td>
+            {% if p.batch_id %}
+              <span class="badge {{ p.batch_status | status_class }}">{{ p.batch_status | status_label }}</span>
+              <div class="small subtle">第 {{ p.round_no }} 轮 · {{ p.batch_id }}</div>
+            {% else %}
+              <span class="badge gray">无未结束批次</span>
+            {% endif %}
+          </td>
+          <td class="small">
+            {% if p.batch_id %}{{ p.confirmed_cnt }}/{{ p.author_total }}{% else %}—{% endif %}
+          </td>
+          <td><a class="btn btn-sm btn-ghost" href="{{ url_for('main.paper_detail', paper_id=p.paper_id) }}">查看详情</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6"><div class="empty">还没有论文。</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

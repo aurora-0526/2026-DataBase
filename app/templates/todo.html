@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}我的待办 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">工作台</div>
+    <h1 class="page-title">我的待办</h1>
+    <p class="page-desc">
+      以下事项与当前身份相关：{{ g.user.name }}（{{ g.user.roles | map(attribute='role_name') | join(' / ') }}）。
+    </p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.papers') }}">论文与材料</a>
+  </div>
+</div>
+
+{% if my_confirm %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">✍️ 待我确认的批次</div>
+      <div class="card-sub">按批次冻结时的论文、代码与数据版本逐人确认；确认后进度即时更新</div>
+    </div>
+    <span class="badge orange">{{ my_confirm | length }} 项</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>批次</th><th>论文</th><th>状态</th><th>确认进度</th><th>我的状态</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for b in my_confirm %}
+        <tr>
+          <td><b>{{ b.batch_id }}</b><div class="small subtle">第 {{ b.round_no }} 轮 · 冻结于 {{ b.initiated_at }}</div></td>
+          <td>{{ b.title }}</td>
+          <td><span class="badge {{ b.status | status_class }}">{{ b.status | status_label }}</span></td>
+          <td>
+            <div class="small">{{ b.confirmed_cnt }}/{{ b.author_total }}</div>
+            <div class="progress"><span style="width: {{ (b.confirmed_cnt / b.author_total * 100) | round | int if b.author_total else 0 }}%"></span></div>
+          </td>
+          <td>
+            {% if b.my_status == 'CONFIRMED' %}<span class="badge green">已确认</span>
+            {% elif b.my_status == 'DISPUTED' %}<span class="badge red">有异议</span>
+            {% else %}<span class="badge orange">待确认</span>{% endif %}
+          </td>
+          <td><a class="btn btn-sm btn-primary" href="{{ url_for('main.confirm_page', batch_id=b.batch_id) }}">进入确认</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if my_submit %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">🚀 待我提交的批次</div>
+      <div class="card-sub">仅论文负责人可提交；全部作者确认后方可送审</div>
+    </div>
+    <span class="badge blue">{{ my_submit | length }} 项</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>批次</th><th>论文</th><th>状态</th><th>确认进度</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for b in my_submit %}
+        <tr>
+          <td><b>{{ b.batch_id }}</b><div class="small subtle">第 {{ b.round_no }} 轮</div></td>
+          <td>{{ b.title }}</td>
+          <td><span class="badge {{ b.status | status_class }}">{{ b.status | status_label }}</span></td>
+          <td class="small">{{ b.confirmed_cnt }}/{{ b.author_total }}</td>
+          <td><a class="btn btn-sm btn-ghost" href="{{ url_for('main.confirm_page', batch_id=b.batch_id) }}">查看并提交</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if my_review %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">🛡️ 待我受理 / 审核的批次</div>
+      <div class="card-sub">管理员视角：受理后方可作出通过或退回决定</div>
+    </div>
+    <span class="badge purple">{{ my_review | length }} 项</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>批次</th><th>论文</th><th>状态</th><th>确认</th><th>提交时间</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for b in my_review %}
+        <tr>
+          <td><b>{{ b.batch_id }}</b><div class="small subtle">第 {{ b.round_no }} 轮</div></td>
+          <td>{{ b.title }}</td>
+          <td><span class="badge {{ b.status | status_class }}">{{ b.status | status_label }}</span></td>
+          <td class="small">{{ b.confirmed_cnt }}/{{ b.author_total }}</td>
+          <td class="small muted">{{ b.submitted_at or '—' }}</td>
+          <td><a class="btn btn-sm btn-primary" href="{{ url_for('main.review_page', batch_id=b.batch_id) }}">去审核</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if my_sharing %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">🔐 待审批的共享申请</div>
+      <div class="card-sub">授权精确到材料版本，批准不影响其他版本</div>
+    </div>
+    <span class="badge orange">{{ my_sharing | length }} 项</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>申请人</th><th>论文</th><th>申请理由</th><th>提交时间</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for r in my_sharing %}
+        <tr>
+          <td>{{ r.applicant_name }}</td>
+          <td>{{ r.title }}</td>
+          <td class="small">{{ r.reason }}</td>
+          <td class="small muted">{{ r.created_at }}</td>
+          <td><a class="btn btn-sm btn-ghost" href="{{ url_for('sharing.index') }}">去审批</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if my_requests %}
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">📥 我的共享申请</div>
+    <a class="btn btn-sm btn-ghost" href="{{ url_for('sharing.index') }}">查看全部</a>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>论文</th><th>理由</th><th>提交时间</th><th>状态</th></tr></thead>
+      <tbody>
+        {% for r in my_requests %}
+        <tr>
+          <td>{{ r.title }}</td>
+          <td class="small">{{ r.reason }}</td>
+          <td class="small muted">{{ r.created_at }}</td>
+          <td><span class="badge {{ r.status | req_class }}">{{ r.status | req_label }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if not (my_confirm or my_submit or my_review or my_sharing or my_requests) %}
+<div class="card"><div class="empty">当前没有待处理事项。</div></div>
+{% endif %}
+{% endblock %}

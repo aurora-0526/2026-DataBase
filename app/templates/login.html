@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 科研论文原始数据汇交管理平台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1 class="auth-title">科研论文原始数据汇交管理平台</h1>
+    <p class="auth-sub">数据库应用开发课程综合项目 · 第一阶段</p>
+
+    {% include "_flash.html" %}
+
+    <form method="post">
+      <div class="field">
+        <label for="login_name">账号</label>
+        <input class="input" id="login_name" name="login_name" autocomplete="username" autofocus>
+      </div>
+      <div class="field">
+        <label for="password">口令</label>
+        <input class="input" id="password" name="password" type="password" autocomplete="current-password">
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%">登录</button>
+    </form>
+
+    <div class="auth-demo">
+      <h4>演示账号（口令统一为 123456）</h4>
+      <table>
+        {% for row in demo %}
+        <tr>
+          <td><b>{{ row.name }}</b></td>
+          <td><code>{{ row.login_name }}</code></td>
+          <td>{{ row.role_names or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+</body>
+</html>

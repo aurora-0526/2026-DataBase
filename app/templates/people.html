@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}人员与账号 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">组织</div>
+    <h1 class="page-title">人员与账号管理</h1>
+    <p class="page-desc">维护研究所人员与账号；账号停用只改变状态位，不删除人员，历史作者关系与确认记录不受影响。</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body tight">
+    <div class="row">
+      <b>{{ institute.name }}</b>
+      <span class="badge gray">{{ institute.name }} / {{ institute.institute_id }}</span>
+      <span class="small muted">{{ institute.intro or '' }}</span>
+      <span class="spacer"></span>
+      <span class="small muted">人员 {{ persons | length }} 人</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">👥 人员与账号</div>
+    <span class="badge gray">{{ persons | length }} 人</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>姓名</th><th>工号/学号</th><th>类型</th><th>职称/年级</th><th>在所状态</th>
+            <th>账号</th><th>角色</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for p in persons %}
+        <tr>
+          <td><b>{{ p.name }}</b>{% if p.person_id == g.user.person_id %} <span class="badge blue">当前身份</span>{% endif %}</td>
+          <td class="mono small">{{ p.employee_no }}</td>
+          <td><span class="badge {{ 'gray' if p.person_type == 'INTERNAL' else 'blue' }}">
+            {{ '内部' if p.person_type == 'INTERNAL' else '外部' }}</span></td>
+          <td class="small">{{ p.title_grade or '—' }}</td>
+          <td>
+            {% if p.status == 'ACTIVE' %}<span class="badge green">在所</span>
+            {% else %}<span class="badge dark">已离所</span>{% endif %}
+          </td>
+          <td>
+            {% if p.login_name %}
+              <code class="small">{{ p.login_name }}</code>
+              {% if p.account_status == 'ENABLED' %}<span class="badge green">启用</span>
+              {% else %}<span class="badge dark">停用</span>{% endif %}
+            {% else %}<span class="small subtle">未开通</span>{% endif %}
+          </td>
+          <td class="small">{{ p.role_names or '—' }}</td>
+          <td>
+            <div class="row">
+              {% if p.account_id %}
+              <form method="post" action="{{ url_for('people.toggle_account', person_id=p.person_id) }}">
+                <button class="btn btn-sm {% if p.account_status == 'ENABLED' %}btn-danger{% else %}btn-ghost{% endif %}"
+                        type="submit" {% if p.person_id == g.user.person_id %}disabled title="不能停用当前登录账号"{% endif %}>
+                  {{ '停用账号' if p.account_status == 'ENABLED' else '启用账号' }}
+                </button>
+              </form>
+              <details>
+                <summary class="small" style="cursor:pointer">角色分配</summary>
+                <form method="post" action="{{ url_for('people.update_roles', person_id=p.person_id) }}" style="margin-top:8px">
+                  {% for r in roles %}
+                  <label class="small" style="display:block">
+                    <input type="checkbox" name="role_ids" value="{{ r.role_id }}"
+                      {% if p.role_codes and (r.role_code in p.role_codes.split(',')) %}checked{% endif %}>
+                    {{ r.role_name }}
+                  </label>
+                  {% endfor %}
+                  <button class="btn btn-sm btn-primary" type="submit" style="margin-top:6px">保存角色</button>
+                </form>
+              </details>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

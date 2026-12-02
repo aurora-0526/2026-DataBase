@@ -1,0 +1,126 @@
+%% 科研论文原始数据汇交管理平台 · 概念 E-R 图（Chen 记法）
+%% 矩形 = 实体；菱形 = 联系（菱形内第二行是联系属性）；连线旁 1 / N / M = 基数
+%% 用法：粘贴到 https://mermaid.live 即可渲染；嫌挤可把 flowchart TB 改成 LR
+flowchart TB
+    %% ==================== 实体（矩形） ====================
+    E_INST["研究所<br/>institute_id · name"]
+    E_PERSON["人员<br/>person_id · name"]
+    E_ACCOUNT["账号<br/>account_id · login_name"]
+    E_ROLE["角色<br/>role_id · role_code"]
+    E_LOG["操作日志<br/>log_id · action"]
+
+    E_PAPER["论文<br/>paper_id · title"]
+    E_MAT["材料<br/>material_id · material_type"]
+    E_MV["材料版本<br/>version_id · version_no"]
+
+    E_BATCH["汇交批次<br/>batch_id · round_no · status"]
+    E_BA["批次作者快照<br/>batch_id + person_id · author_order"]
+    E_CONF["作者确认<br/>confirmation_id · status"]
+    E_REVIEW["审核记录<br/>review_id · decision"]
+    E_ARCH["归档档案<br/>archive_id · archive_no"]
+
+    E_TASK["实验任务<br/>task_id · purpose"]
+    E_RUN["实验运行<br/>run_id · run_no"]
+    E_RES["实验结果<br/>result_id · figure_no"]
+
+    E_REQ["访问申请<br/>request_id · status"]
+    E_ITEM["申请明细<br/>request_id + version_id · granted"]
+
+    %% ==================== 联系（菱形） ====================
+    R_BELONG{"所属"}
+    R_HAS{"拥有"}
+    R_ROLE{"担任<br/>授权时间 · 撤销时间"}
+    R_LOG{"记录"}
+
+    R_LEAD{"主管"}
+    R_OWN{"负责"}
+    R_WRITE{"撰写<br/>作者顺序 · 是否通讯"}
+    R_CONTAIN{"包含"}
+    R_VER{"版本"}
+
+    R_SUBMIT{"送审"}
+    R_COMPOSE{"组成<br/>顺序 · 内外部"}
+    R_JOIN{"列入"}
+    R_REF{"引用<br/>材料类型快照"}
+    R_ACK{"确认"}
+    R_AUDIT{"审核"}
+    R_ARCHIVE{"归档"}
+    R_SNAP{"实验快照<br/>参数 · 环境"}
+
+    R_REG{"登记"}
+    R_EXEC{"执行"}
+    R_USE{"使用<br/>使用类型"}
+    R_PROD{"产生"}
+    R_ASFILE{"结果文件"}
+
+    R_APPLY{"提出"}
+    R_ABOUT{"关联"}
+    R_INC{"包含"}
+    R_GRANT{"授权<br/>是否获准 · 有效期"}
+
+    %% ==================== 联系与基数 ====================
+    E_INST ---|1| R_BELONG
+    R_BELONG ---|N| E_PERSON
+    E_PERSON ---|1| R_HAS
+    R_HAS ---|1| E_ACCOUNT
+    E_ACCOUNT ---|M| R_ROLE
+    R_ROLE ---|N| E_ROLE
+    E_PERSON ---|1| R_LOG
+    R_LOG ---|N| E_LOG
+
+    E_INST ---|1| R_LEAD
+    R_LEAD ---|N| E_PAPER
+    E_PERSON ---|1| R_OWN
+    R_OWN ---|N| E_PAPER
+    E_PERSON ---|M| R_WRITE
+    R_WRITE ---|N| E_PAPER
+    E_PAPER ---|1| R_CONTAIN
+    R_CONTAIN ---|N| E_MAT
+    E_MAT ---|1| R_VER
+    R_VER ---|N| E_MV
+
+    E_PAPER ---|1| R_SUBMIT
+    R_SUBMIT ---|N| E_BATCH
+    E_BATCH ---|1| R_COMPOSE
+    R_COMPOSE ---|N| E_BA
+    E_PERSON ---|1| R_JOIN
+    R_JOIN ---|N| E_BA
+    E_BATCH ---|M| R_REF
+    R_REF ---|N| E_MV
+    E_BA ---|1| R_ACK
+    R_ACK ---|1| E_CONF
+    E_BATCH ---|1| R_AUDIT
+    R_AUDIT ---|1| E_REVIEW
+    E_BATCH ---|1| R_ARCHIVE
+    R_ARCHIVE ---|1| E_ARCH
+    E_BATCH ---|M| R_SNAP
+    R_SNAP ---|N| E_RUN
+
+    E_PAPER ---|1| R_REG
+    R_REG ---|N| E_TASK
+    E_TASK ---|1| R_EXEC
+    R_EXEC ---|N| E_RUN
+    E_RUN ---|M| R_USE
+    R_USE ---|N| E_MV
+    E_RUN ---|1| R_PROD
+    R_PROD ---|N| E_RES
+    E_RES ---|N| R_ASFILE
+    R_ASFILE ---|1| E_MV
+
+    E_PERSON ---|1| R_APPLY
+    R_APPLY ---|N| E_REQ
+    E_REQ ---|N| R_ABOUT
+    R_ABOUT ---|1| E_PAPER
+    E_REQ ---|1| R_INC
+    R_INC ---|N| E_ITEM
+    E_ITEM ---|N| R_GRANT
+    R_GRANT ---|1| E_MV
+
+    %% ==================== 样式 ====================
+    classDef ent fill:#EAF1F8,stroke:#1F4E79,stroke-width:2px,color:#1F2328
+    classDef rel fill:#FFF4E0,stroke:#C8913C,stroke-width:2px,color:#7A4E0B
+
+    class E_INST,E_PERSON,E_ACCOUNT,E_ROLE,E_LOG,E_PAPER,E_MAT,E_MV,E_BATCH,E_BA,E_CONF,E_REVIEW,E_ARCH,E_TASK,E_RUN,E_RES,E_REQ,E_ITEM ent
+    class R_BELONG,R_HAS,R_ROLE,R_LOG,R_LEAD,R_OWN,R_WRITE,R_CONTAIN,R_VER,R_SUBMIT,R_COMPOSE,R_JOIN,R_REF,R_ACK,R_AUDIT,R_ARCHIVE,R_REG,R_EXEC,R_USE,R_PROD,R_ASFILE,R_APPLY,R_ABOUT,R_INC,R_GRANT rel
+
+    linkStyle default stroke:#6E7781,stroke-width:1.2px

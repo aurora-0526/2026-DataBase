@@ -1,0 +1,259 @@
+# -*- coding: utf-8 -*-
+"""共享与按版本授权：申请、审批、受控下载。"""
+
+import os
+
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
+
+from .db import execute, query
+from .security import has_role, login_required
+
+bp = Blueprint("sharing", __name__)
+
+
+def _version_scope(version_id):
+    return query(
+        """
+        SELECT mv.version_id, mv.version_no, mv.file_name, mv.storage_key, mv.sha256,
+               m.material_id, m.material_type, p.paper_id, p.title, p.public_level,
+               p.owner_person_id, p.institute_id
+        FROM material_version mv
+        JOIN material m ON m.material_id = mv.material_id
+        JOIN paper p ON p.paper_id = m.paper_id
+        WHERE mv.version_id = %s
+        """,
+        (version_id,),
+        one=True,
+    )
+
+
+def _is_paper_insider(paper_id):
+    me = g.user["person_id"]
+    row = query(
+        """
+        SELECT 1 FROM paper WHERE paper_id = %s AND owner_person_id = %s
+        UNION ALL
+        SELECT 1 FROM paper_author WHERE paper_id = %s AND person_id = %s
+        LIMIT 1
+        """,
+        (paper_id, me, paper_id, me),
+        one=True,
+    )
+    return row is not None
+
+
+def _granted(version_id):
+    return query(
+        """
+        SELECT ari.*, ar.status
+        FROM access_request_item ari
+        JOIN access_request ar ON ar.request_id = ari.request_id
+        WHERE ari.version_id = %s AND ari.granted = 1 AND ar.status = 'APPROVED'
+          AND ar.applicant_person_id = %s
+          AND (ari.valid_until IS NULL OR ari.valid_until >= CURDATE())
+        LIMIT 1
+        """,
+        (version_id, g.user["person_id"]),
+        one=True,
+    ) is not None
+
+
+@bp.route("/sharing")
+@login_required
+def index():
+    me = g.user["person_id"]
+    my_requests = query(
+        """
+        SELECT ar.*, pa.title,
+               (SELECT COUNT(*) FROM access_request_item WHERE request_id = ar.request_id) AS item_cnt,
+               (SELECT GROUP_CONCAT(CONCAT(m.material_type, ' V', mv.version_no) ORDER BY mv.version_no SEPARATOR '、')
+                  FROM access_request_item ari
+                  JOIN material_version mv ON mv.version_id = ari.version_id
+                  JOIN material m ON m.material_id = mv.material_id
+                 WHERE ari.request_id = ar.request_id) AS item_text
+        FROM access_request ar JOIN paper pa ON pa.paper_id = ar.paper_id
+        WHERE ar.applicant_person_id = %s
+        ORDER BY ar.created_at DESC
+        """,
+        (me,),
+    )
+    grants = query(
+        """
+        SELECT ari.version_id, ari.valid_until, mv.version_no, mv.file_name,
+               m.material_type, p.title, ar.reviewed_at
+        FROM access_request_item ari
+        JOIN access_request ar ON ar.request_id = ari.request_id
+        JOIN material_version mv ON mv.version_id = ari.version_id
+        JOIN material m ON m.material_id = mv.material_id
+        JOIN paper p ON p.paper_id = m.paper_id
+        WHERE ar.applicant_person_id = %s AND ari.granted = 1 AND ar.status = 'APPROVED'
+          AND (ari.valid_until IS NULL OR ari.valid_until >= CURDATE())
+        ORDER BY ar.reviewed_at DESC
+        """,
+        (me,),
+    )
+    pending = []
+    if has_role("ADMIN"):
+        pending = query(
+            """
+            SELECT ar.*, pa.title, p.name AS applicant_name,
+                   (SELECT GROUP_CONCAT(CONCAT(m.material_type, ' V', mv.version_no) ORDER BY mv.version_no SEPARATOR '、')
+                      FROM access_request_item ari
+                      JOIN material_version mv ON mv.version_id = ari.version_id
+                      JOIN material m ON m.material_id = mv.material_id
+                     WHERE ari.request_id = ar.request_id) AS item_text
+            FROM access_request ar
+            JOIN paper pa ON pa.paper_id = ar.paper_id
+            JOIN person p ON p.person_id = ar.applicant_person_id
+            WHERE ar.status = 'PENDING' AND pa.institute_id = %s
+            ORDER BY ar.created_at
+            """,
+            (g.user["institute_id"],),
+        )
+    versions = query(
+        """
+        SELECT mv.version_id, mv.version_no, mv.file_name, m.material_type, p.paper_id, p.title
+        FROM material_version mv
+        JOIN material m ON m.material_id = mv.material_id
+        JOIN paper p ON p.paper_id = m.paper_id
+        WHERE p.institute_id = %s
+        ORDER BY p.paper_id, m.material_type, mv.version_no DESC
+        """,
+        (g.user["institute_id"],),
+    )
+    return render_template(
+        "sharing.html", my_requests=my_requests, grants=grants, pending=pending, versions=versions
+    )
+
+
+@bp.route("/sharing/apply", methods=("POST",))
+@login_required
+def apply():
+    version_ids = request.form.getlist("version_ids", type=int)
+    reason = (request.form.get("reason") or "").strip()
+    if not version_ids:
+        flash("请选择要申请的材料版本。", "error")
+        return redirect(url_for("sharing.index"))
+    if len(reason) < 4:
+        flash("请至少填写 4 个字的申请理由。", "error")
+        return redirect(url_for("sharing.index"))
+
+    scopes = [_version_scope(vid) for vid in version_ids]
+    if any(s is None for s in scopes):
+        flash("所选材料版本不存在。", "error")
+        return redirect(url_for("sharing.index"))
+    paper_ids = {s["paper_id"] for s in scopes}
+    if len(paper_ids) != 1:
+        flash("一次申请只能针对同一篇论文的材料版本。", "error")
+        return redirect(url_for("sharing.index"))
+    paper_id = paper_ids.pop()
+
+    request_id = execute(
+        """INSERT INTO access_request (applicant_person_id, paper_id, reason, status)
+           VALUES (%s, %s, %s, 'PENDING')""",
+        (g.user["person_id"], paper_id, reason),
+    )
+    for vid in version_ids:
+        execute(
+            "INSERT INTO access_request_item (request_id, version_id, granted) VALUES (%s, %s, 0)",
+            (request_id, vid),
+        )
+    flash("申请已提交，等待研究所管理员审批。", "success")
+    return redirect(url_for("sharing.index"))
+
+
+def _pending_request(request_id):
+    return query(
+        """
+        SELECT ar.*, pa.institute_id FROM access_request ar
+        JOIN paper pa ON pa.paper_id = ar.paper_id
+        WHERE ar.request_id = %s AND ar.status = 'PENDING'
+        """,
+        (request_id,),
+        one=True,
+    )
+
+
+@bp.route("/sharing/<int:request_id>/approve", methods=("POST",))
+@login_required
+def approve(request_id):
+    if not has_role("ADMIN"):
+        flash("仅研究所管理员可以审批共享申请。", "error")
+        return redirect(url_for("sharing.index"))
+    row = _pending_request(request_id)
+    if row is None or row["institute_id"] != g.user["institute_id"]:
+        flash("申请不存在或已处理。", "error")
+        return redirect(url_for("sharing.index"))
+    execute(
+        """UPDATE access_request SET status='APPROVED', reviewer_person_id=%s, reviewed_at=NOW()
+           WHERE request_id=%s""",
+        (g.user["person_id"], request_id),
+    )
+    execute("UPDATE access_request_item SET granted=1 WHERE request_id=%s", (request_id,))
+    flash("已批准，申请人可下载获批版本的对应材料。", "success")
+    return redirect(url_for("sharing.index"))
+
+
+@bp.route("/sharing/<int:request_id>/reject", methods=("POST",))
+@login_required
+def reject(request_id):
+    if not has_role("ADMIN"):
+        flash("仅研究所管理员可以审批共享申请。", "error")
+        return redirect(url_for("sharing.index"))
+    comment = (request.form.get("comment") or "").strip()
+    if len(comment) < 4:
+        flash("请至少填写 4 个字的驳回理由。", "error")
+        return redirect(url_for("sharing.index"))
+    row = _pending_request(request_id)
+    if row is None or row["institute_id"] != g.user["institute_id"]:
+        flash("申请不存在或已处理。", "error")
+        return redirect(url_for("sharing.index"))
+    execute(
+        """UPDATE access_request SET status='REJECTED', reviewer_person_id=%s,
+                                     reviewed_at=NOW(), comment=%s
+           WHERE request_id=%s""",
+        (g.user["person_id"], comment, request_id),
+    )
+    flash("已驳回该申请。", "info")
+    return redirect(url_for("sharing.index"))
+
+
+@bp.route("/download/<int:version_id>")
+@login_required
+def download(version_id):
+    scope = _version_scope(version_id)
+    if scope is None:
+        abort(404)
+
+    allowed = has_role("ADMIN") or _is_paper_insider(scope["paper_id"])
+    if not allowed and scope["public_level"] == "PUBLIC":
+        allowed = True
+    if not allowed:
+        allowed = _granted(version_id)
+
+    if not allowed:
+        return render_template(
+            "error.html",
+            message="当前账号未获该版本的下载授权。授权精确到材料版本，获批某个版本不代表获得其他版本。",
+        ), 403
+
+    upload_dir = current_app.config["UPLOAD_DIR"]
+    filename = os.path.basename(scope["storage_key"])
+    if not os.path.exists(os.path.join(upload_dir, filename)):
+        return render_template(
+            "error.html",
+            message="文件本体不在本地存储目录中（演示环境未放置大文件）。库中保存的是元数据与存储标识：%s。"
+            % scope["storage_key"],
+        ), 404
+    return send_from_directory(upload_dir, filename, as_attachment=True)

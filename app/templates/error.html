@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>提示 · 科研论文原始数据汇交管理平台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1 class="auth-title">无法继续</h1>
+    <p class="auth-sub">{{ message }}</p>
+    {% if g.user %}
+      <a class="btn btn-primary" href="{{ url_for('main.todo') }}">返回我的待办</a>
+    {% else %}
+      <a class="btn btn-primary" href="{{ url_for('auth.login') }}">去登录</a>
+    {% endif %}
+  </div>
+</div>
+</body>
+</html>

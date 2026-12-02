@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}共享申请 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">共享 · 受控下载</div>
+    <h1 class="page-title">共享申请</h1>
+    <p class="page-desc">数据使用者按材料版本发起申请，管理员逐条审批；下载按钮严格按授权范围控制。</p>
+  </div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <div class="card-head">
+      <div><div class="card-title">📥 我的申请</div>
+        <div class="card-sub">审批通过后，对应材料版本才进入可下载范围</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>编号</th><th>论文</th><th>申请版本</th><th>理由</th><th>状态</th></tr></thead>
+        <tbody>
+          {% for r in my_requests %}
+          <tr>
+            <td class="mono small">{{ r.request_id }}</td>
+            <td>{{ r.title }}</td>
+            <td class="small">{{ r.item_text or '—' }}</td>
+            <td class="small">{{ r.reason }}</td>
+            <td><span class="badge {{ r.status | req_class }}">{{ r.status | req_label }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5"><div class="empty">还没有提交过申请。</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div><div class="card-title">🔑 我的授权范围</div>
+        <div class="card-sub">授权精确到材料版本；未授权版本不可下载</div>
+      </div>
+      <span class="badge green">按版本授权</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>材料版本</th><th>论文</th><th>授权时间</th><th>下载</th></tr></thead>
+        <tbody>
+          {% for g in grants %}
+          <tr>
+            <td><b>{{ g.material_type }} V{{ g.version_no }}</b>
+              <div class="small subtle">{{ g.file_name }}</div>
+            </td>
+            <td class="small">{{ g.title }}</td>
+            <td class="small muted">{{ g.reviewed_at }}</td>
+            <td><a class="btn btn-sm btn-primary" href="{{ url_for('sharing.download', version_id=g.version_id) }}">下载</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4"><div class="empty">当前没有可下载的授权范围。</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div><div class="card-title">＋ 发起共享申请</div>
+      <div class="card-sub">可一次选择同一篇论文的多个材料版本；批准只对所选版本生效</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('sharing.apply') }}">
+      <div class="field">
+        <label for="version_ids">材料版本（按 Ctrl / Cmd 多选）</label>
+        <select class="select" id="version_ids" name="version_ids" multiple size="6">
+          {% for v in versions %}
+          {% if loop.changed(v.paper_id) %}
+            {% if not loop.first %}</optgroup>{% endif %}
+            <optgroup label="{{ v.title }}">
+          {% endif %}
+          <option value="{{ v.version_id }}">{{ v.material_type }} V{{ v.version_no }} · {{ v.file_name }}</option>
+          {% if loop.last %}</optgroup>{% endif %}
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="reason">申请理由（至少 4 个字）</label>
+        <textarea class="textarea" id="reason" name="reason" placeholder="例如：复现论文图 3 的预处理流程"></textarea>
+      </div>
+      <button class="btn btn-primary" type="submit">提交申请</button>
+    </form>
+  </div>
+</div>
+
+{% if 'ADMIN' in g.roles %}
+<div class="card">
+  <div class="card-head">
+    <div><div class="card-title">🛡️ 待我审批</div>
+      <div class="card-sub">同意后立即授予所选版本下载权限；驳回需填写理由</div>
+    </div>
+    <span class="badge orange">{{ pending | length }} 条</span>
+  </div>
+  <div class="card-body">
+    {% for r in pending %}
+    <div class="card" style="margin-bottom:10px">
+      <div class="card-body">
+        <div class="row">
+          <b>{{ r.applicant_name }}</b> 申请 <b>{{ r.title }}</b>
+          <span class="badge gray">{{ r.item_text or '' }}</span>
+          <span class="spacer"></span>
+          <span class="small muted">{{ r.created_at }}</span>
+        </div>
+        <p class="small muted" style="margin:8px 0"><b>理由：</b>{{ r.reason }}</p>
+        <div class="row">
+          <form method="post" action="{{ url_for('sharing.approve', request_id=r.request_id) }}">
+            <button class="btn btn-green btn-sm" type="submit">同意</button>
+          </form>
+          <form method="post" action="{{ url_for('sharing.reject', request_id=r.request_id) }}" class="row" style="flex:1">
+            <input class="input" name="comment" placeholder="驳回理由（至少 4 个字）" style="flex:1; min-width:200px">
+            <button class="btn btn-danger btn-sm" type="submit">驳回</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty">当前没有待审批的共享申请。</div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

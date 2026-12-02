@@ -1,0 +1,3154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>科研论文原始数据汇交管理平台</title>
+<style>
+  :root{
+    --primary:#1f6feb;
+    --primary-dark:#1a5fd0;
+    --primary-soft:#eef4ff;
+    --primary-line:#b6d4fe;
+    --bg:#f6f8fa;
+    --card:#ffffff;
+    --text:#1f2328;
+    --muted:#57606a;
+    --muted-2:#8b949e;
+    --border:#d0d7de;
+    --border-soft:#e7ebf0;
+    --shadow:0 1px 2px rgba(31,35,40,.04), 0 8px 24px rgba(31,35,40,.045);
+    --shadow-lg:0 16px 48px rgba(31,35,40,.14);
+    --radius:8px;
+    --font:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    --mono:"Cascadia Code","Consolas","SFMono-Regular",monospace;
+    --gray:#6e7781;
+    --orange:#9a6700;
+    --blue:#0969da;
+    --purple:#8250df;
+    --cyan:#1b7c83;
+    --green:#1a7f37;
+    --red:#cf222e;
+    --dark:#24292f;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font);
+    font-size:14px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  body.modal-open{overflow:hidden}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button:disabled{cursor:not-allowed}
+  a{color:var(--primary);text-decoration:none}
+  a:hover{text-decoration:underline}
+  ::selection{background:#cfe3ff;color:#0a3069}
+  h1,h2,h3,h4,p{margin:0}
+  ul,ol{margin:0;padding:0;list-style:none}
+  code,kbd,pre{font-family:var(--mono)}
+  :focus-visible{outline:2px solid #80b3ff;outline-offset:2px}
+  .mono{font-family:var(--mono)}
+  .muted{color:var(--muted)}
+  .subtle{color:var(--muted-2)}
+  .small{font-size:12px}
+  .nowrap{white-space:nowrap}
+  .hidden{display:none!important}
+
+  /* ---------- 顶栏 / 侧栏 / 布局 ---------- */
+  .topbar{
+    position:fixed;inset:0 0 auto 0;height:60px;z-index:60;
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
+    padding:0 22px;background:rgba(255,255,255,.96);
+    border-bottom:1px solid var(--border);backdrop-filter:blur(10px);
+  }
+  .topbar-left,.topbar-right{display:flex;align-items:center;gap:14px;min-width:0}
+  .brand{display:flex;align-items:center;gap:11px;min-width:0;border:0;background:none;padding:0;text-align:left}
+  .brand-mark{
+    width:34px;height:34px;border-radius:8px;flex:0 0 auto;
+    display:grid;place-items:center;color:#fff;font-weight:700;font-size:16px;
+    background:linear-gradient(145deg,#1f6feb,#0b4fc4);
+    box-shadow:0 4px 12px rgba(31,111,235,.26);
+    letter-spacing:-1px;
+  }
+  .brand-text{min-width:0}
+  .brand-name{font-size:15px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .15s}
+  .brand:hover .brand-name{color:var(--primary-dark)}
+  .brand-sub{font-size:11px;color:var(--muted-2);letter-spacing:.5px;line-height:1.35}
+  .env-tag{
+    display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:20px;
+    border:1px solid var(--border);background:#f6f8fa;color:var(--muted);font-size:11px;white-space:nowrap;
+  }
+  .env-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:#2da44e}
+  .identity-control{display:flex;align-items:center;gap:8px;padding-left:14px;border-left:1px solid var(--border-soft)}
+  .identity-label{font-size:11px;color:var(--muted-2);white-space:nowrap}
+  .identity-select{
+    height:32px;min-width:176px;max-width:240px;border:1px solid var(--border);border-radius:6px;
+    background:#fff;padding:0 28px 0 9px;font-size:13px;cursor:pointer;
+  }
+  .identity-select:hover{border-color:#9db9dc}
+  .avatar{
+    display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;
+    width:32px;height:32px;font-size:13px;flex:0 0 auto;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.24);user-select:none;
+  }
+  .avatar.sm{width:24px;height:24px;font-size:11px}
+  .avatar.lg{width:46px;height:46px;font-size:17px}
+  .avatar.xs{width:22px;height:22px;font-size:10px}
+  .avatar.ring{box-shadow:0 0 0 2px #fff,0 0 0 3.5px currentColor}
+  .icon-btn{
+    height:32px;padding:0 10px;border-radius:6px;border:1px solid transparent;background:transparent;
+    color:var(--muted);font-size:13px;display:inline-flex;align-items:center;gap:5px;
+  }
+  .icon-btn:hover{background:#f3f4f6;color:var(--text);border-color:var(--border-soft)}
+  .sidebar{
+    position:fixed;left:0;top:60px;bottom:0;width:220px;z-index:50;
+    background:#fff;border-right:1px solid var(--border);
+    display:flex;flex-direction:column;padding:16px 12px 12px;overflow-y:auto;
+  }
+  .sidebar-block-label{font-size:11px;color:var(--muted-2);letter-spacing:1px;padding:0 10px;margin-bottom:7px}
+  .nav-list{display:flex;flex-direction:column;gap:3px}
+  .nav-item{
+    position:relative;width:100%;height:40px;border:0;border-radius:6px;background:transparent;
+    display:flex;align-items:center;gap:10px;padding:0 10px;color:var(--muted);text-align:left;
+    font-size:13.5px;transition:background .15s,color .15s;
+  }
+  .nav-item:hover{background:#f3f6fa;color:var(--text)}
+  .nav-item.active{background:var(--primary-soft);color:var(--primary-dark);font-weight:600}
+  .nav-item.active::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--primary)}
+  .nav-icon{width:18px;text-align:center;font-size:15px;filter:grayscale(.15)}
+  .nav-text{flex:1;min-width:0}
+  .nav-badge{
+    min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#eaeef2;color:var(--muted);
+    display:inline-grid;place-items:center;font-size:10.5px;font-weight:700;line-height:1;
+  }
+  .nav-item.active .nav-badge{background:#d7e7ff;color:var(--primary-dark)}
+  .nav-badge.warn{background:#fff1c2;color:#7d4e00}
+  .nav-badge.approve{background:#fbefff;color:#6639ba}
+  .role-scope{
+    margin-top:18px;padding:11px 12px;border:1px solid var(--border-soft);border-radius:8px;
+    background:linear-gradient(180deg,#fbfcfe,#f6f8fa);
+  }
+  .role-scope-title{font-size:11px;color:var(--muted-2);display:flex;align-items:center;gap:5px;margin-bottom:4px}
+  .role-scope-text{font-size:12px;color:var(--muted);line-height:1.55}
+  .sidebar-foot{margin-top:auto;padding:16px 10px 4px;color:var(--muted-2);font-size:10.5px;line-height:1.7;border-top:1px solid var(--border-soft)}
+  .main{margin-left:220px;padding:84px 30px 52px;min-height:100vh}
+  .content{width:100%;max-width:1200px;margin:0 auto;animation:fadeUp .24s ease both}
+  .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:20px}
+  .page-head-main{min-width:0}
+  .eyebrow{font-size:11.5px;letter-spacing:1.2px;color:var(--primary);font-weight:700;margin-bottom:5px;text-transform:uppercase}
+  .page-title{font-size:20px;line-height:1.35;font-weight:700;letter-spacing:.1px}
+  .page-desc{font-size:13px;color:var(--muted);margin-top:5px;max-width:760px}
+  .page-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding-top:4px}
+  .crumb{display:flex;align-items:center;gap:6px;color:var(--muted-2);font-size:12px;margin-bottom:10px}
+  .crumb b{color:var(--muted);font-weight:500}
+  .section-title{font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;line-height:1.4}
+
+  /* ---------- 卡片 / 通用组件 ---------- */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);min-width:0}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--border-soft)}
+  .card-title-group{min-width:0}
+  .card-title{font-size:16px;font-weight:700;line-height:1.45;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .card-sub{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
+  .card-body{padding:18px}
+  .card-body.tight{padding:13px 16px}
+  .card-foot{padding:12px 18px;border-top:1px solid var(--border-soft);background:#fbfcfd;border-radius:0 0 var(--radius) var(--radius)}
+  .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .stack-12{display:flex;flex-direction:column;gap:12px}
+  .stack-16{display:flex;flex-direction:column;gap:16px}
+  .row-between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .divider{height:1px;background:var(--border-soft);border:0;margin:14px 0}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    height:34px;padding:0 14px;border-radius:6px;border:1px solid var(--border);
+    background:#fff;color:var(--text);font-size:13px;font-weight:500;line-height:1;
+    transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;
+    white-space:nowrap;text-decoration:none;
+  }
+  .btn:hover:not(:disabled){background:#f6f8fa;border-color:#b8c2cc;text-decoration:none}
+  .btn:active:not(:disabled){transform:translateY(1px)}
+  .btn:disabled{opacity:.52;background:#fafbfc;color:#6e7781;border-color:#d8dee4;box-shadow:none;filter:saturate(.7)}
+  .btn-primary{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 1px 1px rgba(31,111,235,.15)}
+  .btn-primary:hover:not(:disabled){background:var(--primary-dark);border-color:var(--primary-dark);color:#fff}
+  .btn-primary:disabled{background:#91b7f3;border-color:#91b7f3;color:#fff;opacity:.62}
+  .btn-purple{background:#8250df;border-color:#8250df;color:#fff}
+  .btn-purple:hover:not(:disabled){background:#6f42c1;border-color:#6f42c1}
+  .btn-cyan{background:#1b7c83;border-color:#1b7c83;color:#fff}
+  .btn-cyan:hover:not(:disabled){background:#166970;border-color:#166970}
+  .btn-green{background:#1a7f37;border-color:#1a7f37;color:#fff}
+  .btn-green:hover:not(:disabled){background:#166b2e;border-color:#166b2e}
+  .btn-danger{background:#fff;border-color:#f0b8bb;color:var(--red)}
+  .btn-danger:hover:not(:disabled){background:#fff5f5;border-color:#e58b90}
+  .btn-soft{background:#f6f8fa;border-color:var(--border-soft);color:var(--muted)}
+  .btn-soft:hover:not(:disabled){background:#eef2f6;color:var(--text)}
+  .btn-ghost{background:#fff;border-color:var(--border);color:var(--muted)}
+  .btn-ghost:hover:not(:disabled){background:#f6f8fa;color:var(--text)}
+  .btn-link{border:0;background:transparent;color:var(--primary);padding:0 4px;height:auto;font-size:12.5px}
+  .btn-link:hover:not(:disabled){background:transparent;text-decoration:underline}
+  .btn-sm{height:28px;padding:0 10px;font-size:12px}
+  .btn-lg{height:40px;padding:0 18px;font-size:14px}
+  .btn-block{width:100%}
+  .btn-wrap{display:flex;flex-direction:column;gap:5px}
+  .btn-reason{font-size:11px;line-height:1.45;color:#9a6700}
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:20px;
+    border:1px solid transparent;font-size:11.5px;font-weight:600;white-space:nowrap;line-height:1;vertical-align:middle;
+  }
+  .badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;flex:0 0 auto}
+  .badge.gray{color:#57606a;background:#f6f8fa;border-color:#d8dee4}
+  .badge.orange{color:#9a6700;background:#fff8c5;border-color:#e5c65c}
+  .badge.blue{color:#0969da;background:#ddf4ff;border-color:#9ecbff}
+  .badge.purple{color:#8250df;background:#fbefff;border-color:#d8b9ff}
+  .badge.cyan{color:#1b7c83;background:#ddf4f5;border-color:#8bd5dc}
+  .badge.green{color:#1a7f37;background:#dafbe1;border-color:#8fdfa4}
+  .badge.red{color:#cf222e;background:#ffebe9;border-color:#ffb3ad}
+  .badge.dark{color:#fff;background:#4b5563;border-color:#4b5563}
+  .badge.outline{color:var(--muted);background:#fff;border-color:var(--border)}
+  .tag{
+    display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:5px;
+    background:#f6f8fa;border:1px solid var(--border-soft);color:var(--muted);font-size:11px;white-space:nowrap;
+  }
+  .tag.blue{background:#f1f7ff;border-color:#cfe2ff;color:#0a4fa8}
+  .tag.green{background:#f0fff4;border-color:#b7ebc5;color:#1a7f37}
+  .tag.orange{background:#fffaf0;border-color:#f0d48a;color:#8a5b00}
+  .tag.red{background:#fff5f5;border-color:#f5c2c0;color:#a40e26}
+  .tag.purple{background:#fbf7ff;border-color:#e4d2ff;color:#6639ba}
+  .lock-badge{
+    display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;
+    background:#f1f7ff;border:1px solid #cfe2ff;color:#0a4fa8;font-size:12px;font-weight:600;line-height:1.4;
+  }
+  .lock-badge .lock-ico{font-size:13px}
+  .banner{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:8px;border:1px solid;font-size:12.5px;line-height:1.65}
+  .banner-icon{flex:0 0 auto;font-size:15px;line-height:1.5}
+  .banner.blue{background:#f1f7ff;border-color:#cfe2ff;color:#0a4fa8}
+  .banner.orange{background:#fffaf0;border-color:#f0d48a;color:#7d4e00}
+  .banner.red{background:#fff5f5;border-color:#f5c2c0;color:#a40e26}
+  .banner.green{background:#f3fcf5;border-color:#b7ebc5;color:#166b2e}
+  .banner.purple{background:#fbf7ff;border-color:#e4d2ff;color:#6639ba}
+  .banner strong{color:inherit}
+  .progress{height:7px;border-radius:7px;background:#eaeef2;overflow:hidden;width:100%}
+  .progress > span{display:block;height:100%;border-radius:7px;background:var(--primary);transition:width .4s ease}
+  .progress.orange > span{background:#d4a72c}
+  .progress.green > span{background:#2da44e}
+  .progress.purple > span{background:#8250df}
+  .progress.cyan > span{background:#1b7c83}
+  .progress.red > span{background:#cf222e}
+  .progress.sm{height:5px}
+  .progress-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .progress-head b{color:var(--text);font-size:12.5px}
+  .table-wrap{width:100%;overflow-x:auto;border-radius:0 0 var(--radius) var(--radius);-webkit-overflow-scrolling:touch}
+  .data-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:820px}
+  .data-table th{
+    text-align:left;padding:10px 12px;background:#f8fafc;border-bottom:1px solid var(--border);
+    color:var(--muted);font-size:11.5px;font-weight:600;white-space:nowrap;
+  }
+  .data-table td{padding:11px 12px;border-bottom:1px solid var(--border-soft);vertical-align:middle;color:var(--text)}
+  .data-table tr:last-child td{border-bottom:0}
+  .data-table tbody tr:hover td{background:#fbfcfe}
+  .data-table .actions-cell{white-space:nowrap}
+  .data-table .num{font-variant-numeric:tabular-nums}
+  .data-table code{font-size:11px;color:#4d5562;background:#f6f8fa;border:1px solid #eaeef2;padding:2px 5px;border-radius:4px}
+  .hash{font-family:var(--mono);font-size:11px;color:var(--muted);background:#f6f8fa;padding:2px 5px;border-radius:4px;border:1px solid var(--border-soft)}
+  .file-cell{display:flex;align-items:center;gap:7px;min-width:0}
+  .file-ico{font-size:14px;line-height:1}
+  .file-name{font-weight:500;word-break:break-all}
+  .empty-state{padding:34px 20px;text-align:center;color:var(--muted)}
+  .empty-state .empty-ico{font-size:28px;display:block;margin-bottom:8px;opacity:.7}
+  .empty-state strong{display:block;color:var(--text);font-size:14px;margin-bottom:3px}
+  .kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;background:#fff;font-size:11px;font-family:var(--mono)}
+  .inline-hint{font-size:11.5px;color:var(--muted);line-height:1.5}
+  .inline-warn{font-size:11.5px;color:#9a6700;line-height:1.5}
+  .inline-danger{font-size:11.5px;color:#a40e26;line-height:1.5}
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}
+  .dot.green{background:#2da44e}.dot.orange{background:#d4a72c}.dot.red{background:#cf222e}.dot.gray{background:#8b949e}.dot.blue{background:#1f6feb}.dot.purple{background:#8250df}
+  .role-tag{display:inline-flex;align-items:center;padding:2px 7px;border-radius:4px;background:#f6f8fa;border:1px solid var(--border-soft);font-size:11px;color:var(--muted)}
+  .section-gap{margin-top:20px}
+  .w-full{width:100%}
+  .text-right{text-align:right}
+  .text-center{text-align:center}
+  .flex{display:flex}
+  .flex-center{display:flex;align-items:center}
+  .gap-6{gap:6px}.gap-8{gap:8px}.gap-10{gap:10px}.gap-12{gap:12px}
+  .wrap{flex-wrap:wrap}
+  .mt-8{margin-top:8px}.mt-12{margin-top:12px}.mt-16{margin-top:16px}.mt-20{margin-top:20px}
+  .mb-8{margin-bottom:8px}.mb-12{margin-bottom:12px}.mb-16{margin-bottom:16px}
+
+  /* ---------- tabs ---------- */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:thin}
+  .tab{
+    position:relative;border:0;background:transparent;height:42px;padding:0 14px;color:var(--muted);
+    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;
+  }
+  .tab:hover{color:var(--text);background:#f8fafc}
+  .tab.active{color:var(--primary-dark);font-weight:600}
+  .tab.active::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--primary)}
+  .tab-count{font-size:10.5px;background:#eaeef2;color:var(--muted);border-radius:10px;padding:0 6px;height:17px;display:inline-grid;place-items:center;line-height:1}
+  .tab.active .tab-count{background:#d7e7ff;color:var(--primary-dark)}
+
+  /* ---------- toast / modal ---------- */
+  .toast-root{position:fixed;right:22px;bottom:22px;z-index:200;display:flex;flex-direction:column;gap:9px;pointer-events:none;max-width:min(380px,calc(100vw - 44px))}
+  .toast{
+    display:flex;align-items:flex-start;gap:9px;padding:11px 14px;border-radius:8px;
+    background:#1f2328;color:#fff;box-shadow:0 12px 30px rgba(31,35,40,.24);
+    font-size:13px;line-height:1.55;animation:toastIn .22s ease both;pointer-events:auto;
+    border:1px solid rgba(255,255,255,.12);
+  }
+  .toast.leaving{animation:toastOut .2s ease both}
+  .toast-icon{font-size:14px;line-height:1.45;flex:0 0 auto}
+  .toast-msg{min-width:0;word-break:break-word}
+  .toast.success{border-left:3px solid #3fb950}
+  .toast.warning{border-left:3px solid #d29922}
+  .toast.error{border-left:3px solid #f85149}
+  .toast.info{border-left:3px solid #58a6ff}
+  .modal-backdrop{
+    position:fixed;inset:0;z-index:150;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);
+    display:flex;align-items:center;justify-content:center;padding:24px;animation:fadeIn .16s ease both;
+  }
+  .modal{
+    width:min(620px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;
+    background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-lg);
+    animation:modalIn .2s ease both;overflow:hidden;
+  }
+  .modal.wide{width:min(820px,100%)}
+  .modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:17px 20px 13px;border-bottom:1px solid var(--border-soft)}
+  .modal-title{font-size:17px;font-weight:700;line-height:1.4}
+  .modal-sub{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.6}
+  .modal-close{border:0;background:transparent;color:var(--muted-2);font-size:20px;line-height:1;padding:2px 4px;border-radius:4px}
+  .modal-close:hover{background:#f3f4f6;color:var(--text)}
+  .modal-body{padding:18px 20px;overflow-y:auto}
+  .modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:13px 20px;border-top:1px solid var(--border-soft);background:#fbfcfd}
+  .modal-note{font-size:12px;color:var(--muted);line-height:1.65;padding:10px 12px;background:#f6f8fa;border:1px solid var(--border-soft);border-radius:6px}
+  .modal-note strong{color:var(--text)}
+  .modal-error{display:none;margin-top:10px;padding:8px 10px;background:#fff5f5;border:1px solid #f5c2c0;border-radius:6px;color:#a40e26;font-size:12px}
+  .modal-error.show{display:block}
+  .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .form-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .form-field.full{grid-column:1/-1}
+  .field-label{font-size:12.5px;font-weight:600;color:var(--text)}
+  .field-label .req{color:var(--red);margin-left:2px}
+  .input,.select,.textarea{
+    width:100%;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);
+    padding:8px 10px;font-size:13px;transition:border-color .15s,box-shadow .15s;
+  }
+  .input{height:36px}.select{height:36px;cursor:pointer}.textarea{min-height:96px;resize:vertical;line-height:1.65}
+  .input:hover,.select:hover,.textarea:hover{border-color:#b8c2cc}
+  .input:focus,.select:focus,.textarea:focus{outline:0;border-color:#80b3ff;box-shadow:0 0 0 3px rgba(31,111,235,.12)}
+  .input::placeholder,.textarea::placeholder{color:#9aa4b2}
+  .field-help{font-size:11px;color:var(--muted-2);line-height:1.5}
+  .check-line{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:var(--muted);line-height:1.6}
+
+  /* ---------- 登录 ---------- */
+  .login-page{
+    min-height:100vh;display:grid;grid-template-columns:minmax(370px,1.02fr) minmax(480px,.98fr);
+    background:#f6f8fa;
+  }
+  .login-aside{
+    position:relative;overflow:hidden;color:#fff;padding:44px 52px;
+    display:flex;flex-direction:column;justify-content:space-between;
+    background:
+      radial-gradient(900px 500px at 105% 8%,rgba(120,190,255,.36),transparent 60%),
+      radial-gradient(700px 500px at -10% 95%,rgba(60,130,246,.45),transparent 60%),
+      linear-gradient(145deg,#0a2a56 0%,#0d3a78 48%,#1457af 100%);
+  }
+  .login-aside::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;
+    background-image:linear-gradient(rgba(255,255,255,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.35) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:linear-gradient(135deg,rgba(0,0,0,.8),transparent 72%);
+  }
+  .login-aside::after{
+    content:"";position:absolute;width:520px;height:520px;border-radius:50%;right:-240px;bottom:-230px;
+    border:1px solid rgba(255,255,255,.15);box-shadow:0 0 0 70px rgba(255,255,255,.035),0 0 0 150px rgba(255,255,255,.025);
+    pointer-events:none;
+  }
+  .login-brand{position:relative;z-index:1;display:flex;align-items:center;gap:12px}
+  .brand-logo-lg{
+    width:42px;height:42px;border-radius:10px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#fff,#dbeafe);color:#0d3a78;font-size:19px;font-weight:800;
+    box-shadow:0 8px 28px rgba(0,0,0,.18);
+  }
+  .login-brand-text b{display:block;font-size:15px;letter-spacing:.4px}
+  .login-brand-text span{display:block;font-size:11px;color:#bcd4f3;letter-spacing:1.5px;margin-top:1px}
+  .login-copy{position:relative;z-index:1;margin:12vh 0 8vh;max-width:560px}
+  .login-kicker{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.09);border-radius:20px;font-size:11.5px;color:#dbeafe;margin-bottom:20px}
+  .login-title{font-size:32px;line-height:1.38;font-weight:700;letter-spacing:.5px;text-shadow:0 5px 24px rgba(0,0,0,.16)}
+  .login-title em{font-style:normal;color:#a8ceff}
+  .login-subtitle{font-size:14px;line-height:1.9;color:#c8dbf3;margin-top:14px;max-width:480px}
+  .feature-list{position:relative;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:560px}
+  .feature-item{display:flex;gap:10px;padding:11px 12px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:rgba(255,255,255,.055)}
+  .feature-icon{font-size:15px;line-height:1.4}
+  .feature-item b{display:block;font-size:12px;color:#fff;line-height:1.45;font-weight:600}
+  .feature-item span{display:block;font-size:10.5px;color:#b9d1ef;line-height:1.55;margin-top:2px}
+  .login-side-foot{position:relative;z-index:1;display:flex;justify-content:space-between;gap:12px;font-size:10.5px;color:#9fbde3;border-top:1px solid rgba(255,255,255,.13);padding-top:16px;margin-top:28px;letter-spacing:.3px}
+  .login-main{display:flex;align-items:center;justify-content:center;padding:32px;background:
+    radial-gradient(720px 500px at 100% 0%,#eef4ff,transparent 55%),#f6f8fa;
+  }
+  .login-card{
+    width:100%;max-width:456px;background:#fff;border:1px solid var(--border);border-radius:8px;
+    box-shadow:0 20px 60px rgba(31,35,40,.12);padding:28px 30px 24px;
+  }
+  .login-logo-mobile{display:none;align-items:center;gap:9px;margin-bottom:18px}
+  .login-logo-mobile b{font-size:14px}
+  .login-heading{font-size:21px;font-weight:700;letter-spacing:.2px}
+  .login-desc{font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:5px}
+  .login-form{margin-top:20px;display:flex;flex-direction:column;gap:12px}
+  .login-form .field{display:flex;flex-direction:column;gap:5px}
+  .login-form .field-label{font-size:12px;font-weight:600;color:var(--muted)}
+  .login-form .input{height:39px;background:#fbfcfd}
+  .login-error{display:none;font-size:12px;color:#a40e26;background:#fff5f5;border:1px solid #f5c2c0;border-radius:6px;padding:7px 9px;line-height:1.5}
+  .login-error.show{display:block;animation:shake .25s ease}
+  .login-submit{width:100%;height:40px;margin-top:2px}
+  .demo-divider{display:flex;align-items:center;gap:10px;color:var(--muted-2);font-size:10.5px;margin:19px 0 12px;white-space:nowrap}
+  .demo-divider::before,.demo-divider::after{content:"";height:1px;background:var(--border-soft);flex:1}
+  .demo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .demo-btn{
+    display:grid;grid-template-columns:32px minmax(0,1fr) 14px;align-items:center;gap:8px;
+    text-align:left;padding:9px 10px;border:1px solid var(--border);border-radius:7px;background:#fff;
+    transition:border-color .15s,background .15s,box-shadow .15s,transform .15s;min-height:57px;
+  }
+  .demo-btn:hover{border-color:#9db9dc;background:#f8fbff;box-shadow:0 4px 14px rgba(31,111,235,.08);transform:translateY(-1px)}
+  .demo-avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
+  .demo-role{display:block;font-size:10px;color:var(--muted-2);line-height:1.35}
+  .demo-name{display:block;font-size:12.5px;font-weight:600;line-height:1.45}
+  .demo-arrow{color:#9aa4b2;font-size:12px}
+  .login-footnote{font-size:10.5px;color:var(--muted-2);line-height:1.65;text-align:center;margin-top:15px}
+  .login-footnote code{background:#f6f8fa;padding:1px 4px;border-radius:3px;font-size:10px}
+
+  /* ---------- 我的待办 ---------- */
+  .todo-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .todo-card{
+    position:relative;background:#fff;border:1px solid var(--border);border-radius:8px;padding:16px;
+    box-shadow:var(--shadow);cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;
+    display:flex;flex-direction:column;gap:9px;min-width:0;
+  }
+  .todo-card:hover{border-color:#9db9dc;box-shadow:0 10px 26px rgba(31,111,235,.10);transform:translateY(-1px)}
+  .todo-card.priority-orange{border-left:3px solid #d4a72c}
+  .todo-card.priority-purple{border-left:3px solid #8250df}
+  .todo-card.priority-blue{border-left:3px solid var(--primary)}
+  .todo-card.priority-green{border-left:3px solid #2da44e}
+  .todo-card.priority-red{border-left:3px solid #cf222e}
+  .todo-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .todo-icon{width:33px;height:33px;border-radius:8px;background:#f6f8fa;border:1px solid var(--border-soft);display:grid;place-items:center;font-size:16px}
+  .todo-title{font-size:14px;font-weight:700;line-height:1.5;margin-top:1px}
+  .todo-desc{font-size:12px;color:var(--muted);line-height:1.65;min-height:39px}
+  .todo-progress{margin-top:auto;padding-top:3px}
+  .todo-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--muted-2);border-top:1px dashed var(--border-soft);padding-top:8px;margin-top:2px}
+  .card-link{color:var(--primary);font-size:11.5px;font-weight:600;white-space:nowrap}
+
+  /* ---------- 论文详情 ---------- */
+  .paper-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:20px 22px}
+  .paper-code{font-family:var(--mono);font-size:11px;color:var(--muted);background:#f6f8fa;border:1px solid var(--border-soft);padding:3px 7px;border-radius:5px}
+  .paper-title{font-size:20px;font-weight:700;line-height:1.5;margin-top:8px;letter-spacing:.1px}
+  .paper-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .meta-pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);background:#f8fafc;border:1px solid var(--border-soft);border-radius:5px;padding:3px 7px}
+  .paper-hero-side{display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex:0 0 auto}
+  .paper-badges{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+  .abstract{font-size:12.5px;color:var(--muted);line-height:1.9;text-align:justify}
+  .abstract strong{color:var(--text);font-weight:600}
+  .author-cell{display:flex;align-items:center;gap:8px;min-width:150px}
+  .author-name{font-weight:600;white-space:nowrap}
+  .author-sub{font-size:10.5px;color:var(--muted-2);line-height:1.45}
+  .current-row td{background:#f8fbff!important}
+  .type-badge{display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:4px;font-size:10px;border:1px solid;line-height:1}
+  .type-badge.internal{color:#0969da;background:#edf6ff;border-color:#c7e2ff}
+  .type-badge.external{color:#8250df;background:#fbf5ff;border-color:#e4d2ff}
+  .freeze-note{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:1px solid #cfe2ff;background:#f7fbff;border-radius:7px;margin-bottom:14px}
+  .freeze-note .lock-ico{font-size:15px;line-height:1.4}
+  .freeze-note b{display:block;font-size:12px;color:#0a4fa8;line-height:1.5}
+  .freeze-note span{font-size:11px;color:var(--muted);line-height:1.6}
+  .version-tag{display:inline-flex;align-items:center;gap:4px;background:#f1f7ff;border:1px solid #cfe2ff;color:#0a4fa8;border-radius:4px;padding:1px 6px;font-size:10.5px;font-weight:600;white-space:nowrap}
+  .new-after-freeze{display:inline-flex;align-items:center;gap:3px;color:#8a5b00;background:#fff8e6;border:1px solid #f0d48a;border-radius:4px;padding:1px 5px;font-size:10px;white-space:nowrap}
+  .run-card{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:16px 18px;border:1px solid #cfe2ff;background:linear-gradient(120deg,#f8fbff,#f1f7ff);border-radius:8px}
+  .run-title{font-size:15px;font-weight:700;line-height:1.5}
+  .run-sub{font-size:12px;color:var(--muted);margin-top:3px}
+  .run-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .env-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .env-item{padding:10px 12px;border:1px solid var(--border-soft);background:#fbfcfd;border-radius:7px;min-width:0}
+  .env-item span{display:block;font-size:10.5px;color:var(--muted-2);line-height:1.5}
+  .env-item b{display:block;font-size:12px;font-weight:600;line-height:1.6;word-break:break-word}
+  .trace-link{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:var(--primary);border:0;background:transparent;padding:0}
+  .trace-link:hover{text-decoration:underline}
+  .batch-card{overflow:hidden}
+  .batch-card.ended .batch-id{background:#f6f8fa;color:var(--muted)}
+  .batch-card.returned{border-left:3px solid #cf222e}
+  .batch-card.archived{border-left:3px solid #2da44e}
+  .batch-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:16px 18px}
+  .batch-title-line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .batch-id{display:inline-grid;place-items:center;min-width:42px;height:30px;border-radius:6px;background:#eef4ff;color:#0a4fa8;font-family:var(--mono);font-weight:700;font-size:13px}
+  .batch-round{font-size:15px;font-weight:700;line-height:1.4}
+  .batch-meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11.5px;margin-top:7px}
+  .batch-meta span{display:inline-flex;align-items:center;gap:4px}
+  .batch-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto}
+  .batch-open{padding:0 18px 16px}
+  .opinion-box{padding:11px 13px;border:1px solid #f5c2c0;background:#fff7f7;border-radius:6px;color:#a40e26;font-size:12px;line-height:1.7;margin-top:10px}
+  .opinion-box b{display:block;font-size:11px;margin-bottom:2px;color:#cf222e}
+  .archive-box{padding:11px 13px;border:1px solid #b7ebc5;background:#f5fff8;border-radius:6px;color:#166b2e;font-size:12px;line-height:1.7;margin-top:10px}
+  .snapshot-panel{margin:0 18px 18px;border:1px solid var(--border-soft);background:#fbfcfd;border-radius:7px;padding:14px}
+  .snapshot-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px;flex-wrap:wrap}
+  .snapshot-title{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .snapshot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .snapshot-version{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:#fff;border:1px solid var(--border-soft);border-radius:6px;padding:8px 10px;min-width:0}
+  .snapshot-version span{font-size:10.5px;color:var(--muted-2);line-height:1.5}
+  .snapshot-version b{font-size:11.5px;line-height:1.5;color:var(--text);display:block;word-break:break-all}
+  .snapshot-version .version-tag{flex:0 0 auto}
+  .snapshot-table{margin-top:12px;border:1px solid var(--border-soft);border-radius:6px;overflow:hidden;background:#fff}
+  .snapshot-table table{width:100%;border-collapse:collapse;font-size:11.5px;min-width:580px}
+  .snapshot-table th{background:#f8fafc;color:var(--muted);text-align:left;padding:7px 10px;border-bottom:1px solid var(--border-soft);font-weight:600;white-space:nowrap}
+  .snapshot-table td{padding:8px 10px;border-bottom:1px solid var(--border-soft)}
+  .snapshot-table tr:last-child td{border-bottom:0}
+  .snapshot-scroll{overflow-x:auto}
+  .confirm-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+  .confirm-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:78px}
+  .signer-card{padding:16px}
+  .signer-head{display:flex;align-items:center;gap:10px}
+  .signer-name{font-size:14px;font-weight:700;line-height:1.45}
+  .signer-role{font-size:11px;color:var(--muted-2);line-height:1.5}
+  .action-stack{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .disabled-reason{font-size:11px;color:#8a5b00;line-height:1.55;background:#fffaf0;border:1px solid #f0d48a;border-radius:5px;padding:6px 8px;margin-top:2px}
+  .progress-people{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .person-dot{position:relative;display:inline-flex;align-items:center;gap:4px;padding:3px 7px 3px 3px;border-radius:20px;background:#f6f8fa;border:1px solid var(--border-soft);font-size:10.5px;color:var(--muted)}
+  .person-dot.done{background:#f0fff4;border-color:#b7ebc5;color:#1a7f37}
+  .person-dot.pending{background:#fffaf0;border-color:#f0d48a;color:#7d4e00}
+  .person-dot.disputed{background:#fff5f5;border-color:#f5c2c0;color:#a40e26}
+  .person-dot .check{font-size:9px;font-weight:700}
+  .version-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  .version-box{background:#fff;border:1px solid var(--border-soft);border-radius:7px;padding:10px 11px;min-width:0}
+  .version-box span{display:block;font-size:10.5px;color:var(--muted-2);line-height:1.5}
+  .version-box b{display:block;font-size:14px;line-height:1.5;color:#0a4fa8}
+  .version-box small{display:block;font-size:10px;color:var(--muted-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .submission-card{position:sticky;top:78px}
+  .submit-state{padding:10px 12px;border-radius:6px;font-size:11.5px;line-height:1.65;margin-top:10px}
+  .submit-state.ready{background:#f0fff4;border:1px solid #b7ebc5;color:#166b2e}
+  .submit-state.wait{background:#fffaf0;border:1px solid #f0d48a;color:#7d4e00}
+  .submit-state.done{background:#f7f5ff;border:1px solid #e4d2ff;color:#6639ba}
+  .submit-state.closed{background:#f6f8fa;border:1px solid var(--border-soft);color:var(--muted)}
+  .confirm-actions .btn{justify-content:flex-start}
+
+  /* ---------- 管理员审核 ---------- */
+  .step-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+  .step{position:relative;display:flex;align-items:flex-start;gap:9px;padding:13px 14px;min-width:0;border-right:1px solid var(--border-soft)}
+  .step:last-child{border-right:0}
+  .step.done{background:#f7fdf9}
+  .step.active{background:#f7faff}
+  .step.error{background:#fff8f8}
+  .step-index{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;background:#eaeef2;color:var(--muted);flex:0 0 auto;margin-top:1px}
+  .step.done .step-index{background:#2da44e;color:#fff}
+  .step.active .step-index{background:var(--primary);color:#fff}
+  .step.error .step-index{background:#cf222e;color:#fff}
+  .step-body{min-width:0}
+  .step-label{font-size:11.5px;font-weight:600;color:var(--text);line-height:1.5}
+  .step-meta{font-size:10px;color:var(--muted-2);line-height:1.55;margin-top:1px;word-break:break-word}
+  .review-actionbar{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:16px 18px;
+    background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow);margin-top:16px;
+  }
+  .action-gate{min-width:0}
+  .action-gate-title{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .action-gate-text{font-size:11.5px;color:var(--muted);line-height:1.65;margin-top:3px;max-width:600px}
+  .action-buttons{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto}
+  .review-result{border-radius:8px;padding:15px 16px;margin-bottom:16px;border:1px solid}
+  .review-result.archived{background:#f5fff8;border-color:#b7ebc5}
+  .review-result.returned{background:#fff7f7;border-color:#f5c2c0}
+  .review-result-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:7px;line-height:1.5}
+  .review-result p{font-size:12px;color:var(--muted);line-height:1.7;margin-top:3px}
+  .review-result .opinion-inline{margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #f5c2c0;border-radius:5px;color:#a40e26;font-size:12px}
+  .resolved-box{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;background:#f7fdf9;border:1px solid #b7ebc5;border-radius:7px;font-size:11.5px;color:#166b2e;line-height:1.65}
+  .snapshot-check{display:flex;align-items:center;gap:6px;color:#1a7f37;font-size:11px}
+  .action-reason{display:block;font-size:10.5px;color:#9a6700;margin-top:5px;line-height:1.45;max-width:210px;text-align:left}
+
+  /* ---------- 实验追溯 ---------- */
+  .trace-layout{display:grid;grid-template-columns:286px minmax(0,1fr);gap:16px;align-items:start}
+  .file-panel{position:sticky;top:78px}
+  .file-list{display:flex;flex-direction:column;gap:6px;padding:10px}
+  .trace-file-btn{
+    width:100%;display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid transparent;
+    border-radius:7px;background:transparent;text-align:left;transition:background .15s,border-color .15s;
+  }
+  .trace-file-btn:hover{background:#f8fafc;border-color:var(--border-soft)}
+  .trace-file-btn.active{background:#f1f7ff;border-color:#cfe2ff}
+  .trace-file-ico{width:31px;height:31px;border-radius:6px;display:grid;place-items:center;background:#fff;border:1px solid var(--border-soft);font-size:14px;flex:0 0 auto}
+  .trace-file-btn.active .trace-file-ico{background:#fff;border-color:#b6d4fe}
+  .trace-file-main{min-width:0;flex:1}
+  .trace-file-name{font-size:12px;font-weight:600;line-height:1.5;word-break:break-all;color:var(--text)}
+  .trace-file-meta{font-size:10px;color:var(--muted-2);line-height:1.5;margin-top:1px}
+  .trace-file-tag{display:inline-flex;margin-top:4px;font-size:9.5px;color:#0a4fa8;background:#eef4ff;border-radius:3px;padding:0 4px;line-height:1.6}
+  .trace-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .trace-header{padding:17px 19px}
+  .trace-header-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+  .trace-title{font-size:18px;font-weight:700;line-height:1.45}
+  .trace-sub{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.6}
+  .trace-chain{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:15px;padding:11px 12px;border:1px solid var(--border-soft);background:#fbfcfd;border-radius:7px}
+  .chain-node{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #d8dee4;border-radius:5px;background:#fff;font-size:10.5px;color:var(--muted);white-space:nowrap}
+  .chain-node strong{color:var(--text);font-size:10.5px}
+  .chain-node.highlight{border-color:#b6d4fe;background:#f1f7ff;color:#0a4fa8}
+  .chain-arrow{color:#9aa4b2;font-size:12px;line-height:1}
+  .version-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .version-card{border:1px solid var(--border);border-radius:7px;padding:12px 13px;background:#fff;min-width:0;position:relative;overflow:hidden}
+  .version-card.actual{border-color:#b6d4fe;background:linear-gradient(180deg,#f8fbff,#fff)}
+  .version-card.mismatch{border-color:#e5c65c;background:linear-gradient(180deg,#fffdf6,#fff)}
+  .version-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--muted-2)}
+  .actual-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:3px;background:#1f6feb;color:#fff;font-size:9px;font-weight:700;line-height:1.6;white-space:nowrap}
+  .mismatch .actual-chip{background:#9a6700}
+  .version-card b{display:block;font-size:21px;line-height:1.35;font-weight:700;margin-top:4px;letter-spacing:-.3px}
+  .version-card .version-file{font-size:10px;color:var(--muted);word-break:break-all;line-height:1.5;margin-top:1px}
+  .version-card .version-current{font-size:10px;color:var(--muted-2);line-height:1.5;margin-top:6px;border-top:1px dashed var(--border-soft);padding-top:5px}
+  .version-current strong{color:#8a5b00;font-weight:600}
+  .param-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .param-item{background:#f8fafc;border:1px solid var(--border-soft);border-radius:6px;padding:8px 10px;min-width:0}
+  .param-item span{display:block;font-size:10px;color:var(--muted-2)}
+  .param-item b{display:block;font-size:12px;font-weight:600;font-family:var(--mono);line-height:1.6;word-break:break-word}
+  .env-cards{display:flex;flex-wrap:wrap;gap:7px}
+  .env-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border-soft);background:#f8fafc;border-radius:5px;padding:3px 7px;font-size:10.5px;color:var(--muted)}
+  .env-chip b{font-weight:600;color:var(--text);font-family:var(--mono);font-size:10px}
+  .log-block{
+    max-height:300px;overflow:auto;background:#0f172a;color:#c9d5e4;border-radius:7px;padding:13px 14px;
+    font-family:var(--mono);font-size:11px;line-height:1.75;white-space:pre-wrap;word-break:break-word;
+    border:1px solid #1e293b;
+  }
+  .why-box{padding:11px 13px;border:1px solid #cfe2ff;background:#f7fbff;border-radius:7px;font-size:11.5px;color:var(--muted);line-height:1.7}
+  .why-box b{color:#0a4fa8}
+
+  /* ---------- 共享申请 ---------- */
+  .role-view-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);background:#f6f8fa;border:1px solid var(--border-soft);border-radius:4px;padding:2px 6px;font-weight:500}
+  .reason-text{font-size:11.5px;line-height:1.65;color:var(--muted);max-width:300px}
+  .download-cell{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+  .download-cell .inline-hint{font-size:10px}
+  .auth-status{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600}
+  .auth-status.granted{color:#1a7f37}
+  .auth-status.pending{color:#9a6700}
+  .auth-status.denied{color:#6e7781}
+  .approval-list{display:flex;flex-direction:column;gap:9px;padding:12px}
+  .approval-card{border:1px solid var(--border-soft);border-radius:7px;padding:12px 13px;background:#fff}
+  .approval-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .approval-main{min-width:0}
+  .approval-title{font-size:12.5px;font-weight:600;line-height:1.55}
+  .approval-meta{font-size:10.5px;color:var(--muted-2);line-height:1.55;margin-top:2px}
+  .approval-reason{font-size:11.5px;color:var(--muted);line-height:1.65;margin-top:8px;padding:7px 9px;background:#f8fafc;border-radius:5px;border-left:2px solid #d8dee4}
+  .approval-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto}
+  .empty-mini{padding:22px 16px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
+  .empty-mini span{display:block;font-size:24px;margin-bottom:5px;opacity:.7}
+
+  /* ---------- 人员与账号 ---------- */
+  .institute-logo{width:50px;height:50px;border-radius:9px;background:linear-gradient(145deg,#1f6feb,#0b4fc4);display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;letter-spacing:-.5px;box-shadow:0 8px 20px rgba(31,111,235,.22);flex:0 0 auto}
+  .institute-name{font-size:18px;font-weight:700;line-height:1.45}
+  .institute-code{font-family:var(--mono);font-size:10.5px;color:#0a4fa8;background:#fff;border:1px solid #cfe2ff;border-radius:4px;padding:1px 6px;display:inline-block;margin-left:6px;vertical-align:2px}
+  .account-cell{display:flex;align-items:center;gap:8px;min-width:155px}
+  .account-name{font-weight:600;white-space:nowrap}
+  .account-sub{font-size:10px;color:var(--muted-2);line-height:1.45}
+  .status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2da44e;box-shadow:0 0 0 2px #dafbe1}
+  .status-dot.off{background:#8b949e;box-shadow:0 0 0 2px #eaeef2}
+  .people-note{display:flex;align-items:flex-start;gap:8px;font-size:11.5px;color:var(--muted);line-height:1.65;margin-top:11px;padding:9px 11px;background:#f8fafc;border:1px solid var(--border-soft);border-radius:6px}
+
+  /* ---------- 动画 ---------- */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes modalIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+  @keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes toastOut{to{opacity:0;transform:translateY(5px)}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:1180px){
+    .main{padding-left:22px;padding-right:22px}
+    .confirm-layout{grid-template-columns:minmax(0,1fr) 300px}
+    .trace-layout{grid-template-columns:250px minmax(0,1fr)}
+    .login-aside{padding:36px 38px}
+  }
+  @media (max-width:1020px){
+    .step-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .step:nth-child(2){border-right:0}
+    .step:nth-child(-n+2){border-bottom:1px solid var(--border-soft)}
+    .login-page{grid-template-columns:minmax(340px,.9fr) minmax(430px,1.1fr)}
+    .login-title{font-size:26px}
+    .feature-list{grid-template-columns:1fr}
+    .login-copy{margin-top:8vh}
+  }
+  @media (max-width:900px){
+    .identity-label{display:none}
+    .brand-sub{display:none}
+    .env-tag{display:none}
+    .sidebar{width:204px}
+    .main{margin-left:204px;padding-left:18px;padding-right:18px}
+    .confirm-layout{grid-template-columns:1fr}
+    .confirm-side,.submission-card,.file-panel{position:static}
+    .trace-layout{grid-template-columns:1fr}
+    .file-panel{position:static}
+    .file-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .version-cards,.param-grid,.env-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .snapshot-grid,.version-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .todo-list{grid-template-columns:1fr}
+    .login-page{grid-template-columns:1fr}
+    .login-aside{display:none}
+    .login-main{padding:24px;min-height:100vh}
+    .login-logo-mobile{display:flex}
+    .login-copy{margin:0}
+  }
+  @media (max-width:760px){
+    .topbar{padding:0 12px}
+    .brand-name{max-width:210px;font-size:13px}
+    .identity-control{padding-left:6px}
+    .identity-select{min-width:138px;max-width:150px;font-size:12px}
+    .avatar{display:none}
+    .sidebar{width:184px;padding-left:8px;padding-right:8px}
+    .main{margin-left:184px;padding:76px 12px 36px}
+    .topbar{height:56px}
+    .sidebar{top:56px}
+    .main{padding-top:76px}
+    .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+    .page-head{flex-direction:column;gap:10px}
+    .page-actions{justify-content:flex-start;padding-top:0}
+    .paper-hero{flex-direction:column}
+    .paper-hero-side{align-items:flex-start}
+    .paper-badges{justify-content:flex-start}
+    .paper-title{font-size:18px}
+    .version-cards,.param-grid,.env-grid{grid-template-columns:1fr}
+    .version-summary,.snapshot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .file-list{grid-template-columns:1fr}
+    .login-card{padding:22px 18px 20px}
+    .demo-grid{grid-template-columns:1fr}
+    .action-buttons{justify-content:flex-start}
+    .review-actionbar{flex-direction:column}
+    .form-grid{grid-template-columns:1fr}
+    .form-field.full{grid-column:auto}
+    .batch-head{flex-direction:column}
+    .batch-actions{justify-content:flex-start}
+    .snapshot-grid{grid-template-columns:1fr}
+    .toast-root{right:12px;bottom:12px;max-width:calc(100vw - 24px)}
+    .modal-backdrop{padding:12px}
+    .login-title{font-size:24px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+<div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+<div id="modal-root"></div>
+<div id="app"></div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   1. Mock 数据（后续接真实接口时，只需替换这一块）
+   ========================================================= */
+const DB = {
+  meta: {
+    platformName: "科研论文原始数据汇交管理平台",
+    platformShort: "科研数据汇交",
+    orgLine: "智能计算研究所 · 科研数据治理",
+    version: "静态界面原型 v1.0",
+    demoDate: "2026 年 11 月 28 日"
+  },
+  institute: {
+    id: "ISC",
+    name: "智能计算研究所",
+    code: "ISC",
+    adminId: "admin",
+    intro: "面向智能计算、医学影像分析与可信数据治理的研究机构，负责论文成果与原始科研数据的统一汇交、版本留痕和受控共享。",
+    established: "2016 年",
+    contact: "ISC 科研数据管理办公室",
+    staffCount: 6
+  },
+  users: {
+    admin: {
+      id: "admin", name: "王建国", account: "wangjianguo", employeeNo: "2008001",
+      type: "内部", title: "研究员 / 平台管理员", role: "admin", roleLabel: "管理员",
+      inInstitute: "在所", accountStatus: "active", color: "#8250df"
+    },
+    lead: {
+      id: "lead", name: "李思远", account: "lisiyuan", employeeNo: "2019031",
+      type: "内部", title: "副教授", role: "lead", roleLabel: "负责人",
+      inInstitute: "在所", accountStatus: "active", color: "#1f6feb"
+    },
+    zhang: {
+      id: "zhang", name: "张敏", account: "zhangmin", employeeNo: "2020045",
+      type: "内部", title: "助理研究员", role: "coauthor", roleLabel: "共同作者",
+      inInstitute: "在所", accountStatus: "active", color: "#1a7f37"
+    },
+    chen: {
+      id: "chen", name: "陈浩", account: "chenhao", employeeNo: "2021108",
+      type: "内部", title: "助理研究员", role: "coauthor", roleLabel: "共同作者",
+      inInstitute: "在所", accountStatus: "active", color: "#bf8700"
+    },
+    zhao: {
+      id: "zhao", name: "赵一鸣", account: "zhaoyiming", employeeNo: "—",
+      type: "外部", title: "副教授", role: "coauthor", roleLabel: "共同作者",
+      inInstitute: "外单位", accountStatus: "active", color: "#cf222e",
+      institution: "清华大学"
+    },
+    viewer: {
+      id: "viewer", name: "刘洋", account: "liuyang", employeeNo: "—",
+      type: "外部", title: "外部数据使用者", role: "viewer", roleLabel: "数据使用者",
+      inInstitute: "外单位", accountStatus: "active", color: "#0e7490",
+      institution: "外部单位"
+    }
+  },
+  demoUsers: [
+    { userId: "admin", role: "管理员", caption: "审核批次 · 审批共享" },
+    { userId: "lead", role: "负责人", caption: "提交 B2 审核" },
+    { userId: "zhao", role: "共同作者", caption: "待确认 · 当前 3/4" },
+    { userId: "viewer", role: "数据使用者", caption: "共享申请与下载" }
+  ],
+  paper: {
+    id: "paper-1",
+    code: "P-2026-001",
+    title: "面向多模态医学影像的弱监督分割方法研究",
+    direction: "医学图像处理",
+    conference: "MICCAI 2026",
+    visibility: "研究所内部",
+    ownerId: "lead",
+    createdAt: "2026-09-12",
+    abstract: "针对多模态医学影像标注成本高、跨模态特征异质性强的问题，本文提出一种弱监督分割框架。方法利用影像级标签与跨模态一致性约束，联合学习模态共享表征和模态特有表征，并通过不确定性加权抑制噪声伪标签。实验在公开多模态医学影像数据上开展消融与对比研究，论文图 3 展示不同监督强度下的分割性能变化。"
+  },
+  authors: [
+    { userId: "lead", order: 1, role: "通讯作者", type: "内部", institution: "智能计算研究所", title: "副教授" },
+    { userId: "zhang", order: 2, role: "共同作者", type: "内部", institution: "智能计算研究所", title: "助理研究员" },
+    { userId: "chen", order: 3, role: "共同作者", type: "内部", institution: "智能计算研究所", title: "助理研究员" },
+    { userId: "zhao", order: 4, role: "共同作者", type: "外部", institution: "清华大学", title: "副教授" }
+  ],
+  batches: [
+    {
+      id: "B1", round: 1, status: "returned", ended: true,
+      freezeAt: "2026-10-18 09:30", deadline: "2026-10-20 18:00", deadlineHint: "已结束",
+      submittedAt: "2026-10-19 17:42", submittedBy: "lead",
+      returnedAt: "2026-10-21 10:05", reviewerId: "admin",
+      reviewOpinion: "运行环境说明缺少关键软件版本，请补充 CUDA、PyTorch 版本",
+      snapshot: {
+        paperVersion: "V1.1",
+        items: [
+          { key: "paper", type: "论文稿", version: "V1.1" },
+          { key: "code", type: "代码", version: "V1" },
+          { key: "data", type: "原始数据", version: "V1" },
+          { key: "config", type: "实验配置", version: "V1" },
+          { key: "log", type: "运行日志", version: "V1" },
+          { key: "result", type: "结果文件", version: "V1" }
+        ],
+        environment: "Ubuntu 22.04 / RTX 4090 / CUDA 未填写 / PyTorch 未填写"
+      },
+      confirmations: [
+        { userId: "lead", status: "confirmed", at: "2026-10-18 10:02" },
+        { userId: "zhang", status: "confirmed", at: "2026-10-18 13:26" },
+        { userId: "chen", status: "confirmed", at: "2026-10-18 15:48" },
+        { userId: "zhao", status: "confirmed", at: "2026-10-19 09:11" }
+      ]
+    },
+    {
+      id: "B2", round: 2, status: "awaiting_authors", ended: false,
+      freezeAt: "2026-11-20 09:40", deadline: "2026-11-30 18:00", deadlineHint: "剩余 2 天",
+      submittedAt: null, submittedBy: null,
+      returnedAt: null, reviewerId: null, reviewOpinion: "",
+      snapshot: {
+        paperVersion: "V2",
+        items: [
+          { key: "paper", type: "论文稿", version: "V2" },
+          { key: "code", type: "代码", version: "V1" },
+          { key: "data", type: "原始数据", version: "V1" },
+          { key: "config", type: "实验配置", version: "V1" },
+          { key: "log", type: "运行日志", version: "V1" },
+          { key: "result", type: "结果文件", version: "V1" }
+        ],
+        environment: "Ubuntu 22.04 / RTX 4090 / CUDA 12.1 / PyTorch 2.3.0"
+      },
+      confirmations: [
+        { userId: "lead", status: "confirmed", at: "2026-11-20 10:35" },
+        { userId: "zhang", status: "confirmed", at: "2026-11-20 14:12" },
+        { userId: "chen", status: "confirmed", at: "2026-11-21 09:08" },
+        { userId: "zhao", status: "pending", at: null }
+      ]
+    }
+  ],
+  materials: [
+    {
+      key: "paper", type: "论文稿", icon: "📄",
+      versions: [
+        {
+          version: "V1", uploadedBy: "lead", uploadedAt: "2026-09-28 14:20", note: "首次汇交版本",
+          files: [{ name: "P-2026-001_论文稿_V1.pdf", size: "3.6 MB", sha: "a1f5c9d27b4e8a630f2d9c7b51e84a036d7f9b2c8e4a1f6d3c9b7e2a5f8d1c40" }]
+        },
+        {
+          version: "V1.1", uploadedBy: "lead", uploadedAt: "2026-10-16 11:05", note: "补充实验设置说明",
+          files: [{ name: "P-2026-001_论文稿_V1.1.pdf", size: "3.9 MB", sha: "c2a7e41d8b6f3c950a7d2e8b4f1c6a39e5b7d2f8a4c1e6b3d9f7a2c5e8b1d64" }]
+        },
+        {
+          version: "V2", uploadedBy: "lead", uploadedAt: "2026-11-19 16:42", note: "按 B1 审核意见补充环境信息，形成 B2 送审稿",
+          files: [{ name: "P-2026-001_论文稿_V2.pdf", size: "4.2 MB", sha: "7c4e1b9a2d6f8c350e7a9b1d4f6c2e8a5b3d7f9c1e4a6b8d2f5c7a9e3b1d6f82" }]
+        }
+      ]
+    },
+    {
+      key: "code", type: "代码", icon: "💻",
+      versions: [
+        {
+          version: "V1", uploadedBy: "lead", uploadedAt: "2026-11-02 10:18", note: "弱监督分割训练与评估代码",
+          files: [{ name: "segmentation-code_V1.zip", size: "18.6 MB", sha: "e8b3d7a1c5f9e2b6d4a8c1f7e3b9d5a2c6f8e1b4d7a9c3f5e2b8d6a1c4f7e93" }]
+        }
+      ]
+    },
+    {
+      key: "data", type: "原始数据", icon: "🗂️",
+      versions: [
+        {
+          version: "V1", uploadedBy: "lead", uploadedAt: "2026-11-05 09:36", note: "B1 / B2 冻结范围内版本；R1 实际使用",
+          files: [{ name: "rawdata_medical_image_V1.zip", size: "2.4 GB", sha: "5d9c2e7a4b1f8d6c3a9e7b2f5c1d8a4e6f3b9c7d2a5e8f1c4b6d9a3e7c2f5b81" }]
+        },
+        {
+          version: "V2", uploadedBy: "lead", uploadedAt: "2026-11-22 15:10", note: "标注修正版，B2 冻结后追加，不属于 B2 冻结范围",
+          files: [{ name: "rawdata_medical_image_V2.zip", size: "2.7 GB", sha: "9a3f6c1e8b4d7a2f5c9e1b6d3a8f4c2e7b5d9a1f6c3e8b4d7a2f5c9e1b6d3a84" }]
+        }
+      ]
+    },
+    {
+      key: "config", type: "实验配置", icon: "⚙️",
+      versions: [
+        {
+          version: "V1", uploadedBy: "lead", uploadedAt: "2026-11-05 10:02", note: "R1 运行参数配置",
+          files: [{ name: "train_config_V1.yaml", size: "8 KB", sha: "b7e2a5c8d1f4b6a9e3c7f2d5a8b1e4c6f9d3a7b2e5c8f1d4a6b9e3c7f2d5a8b1" }]
+        }
+      ]
+    },
+    {
+      key: "log", type: "运行日志", icon: "🧾",
+      versions: [
+        {
+          version: "V1", uploadedBy: "lead", uploadedAt: "2026-11-08 16:05", note: "R1 运行日志",
+          files: [{ name: "run_R1_train.log", size: "1.2 MB", sha: "f1c4a7e2b5d8f3a6c9e1b4d7a2f5c8e3b6d9a1f4c7e2b5d8a3f6c9e1b4d7a2f5c8" }]
+        }
+      ]
+    },
+    {
+      key: "result", type: "结果文件", icon: "📊",
+      versions: [
+        {
+          version: "V1", uploadedBy: "lead", uploadedAt: "2026-11-08 16:18", note: "R1 结果，对应论文图 3",
+          files: [
+            { name: "res_metrics.csv", size: "12 KB", sha: "3c8e1b4d7a2f5c9e6b3d8a1f4c7e2b5d9a6f3c8e1b4d7a2f5c9e6b3d8a1f4c7e" },
+            { name: "fig3_curve.png", size: "486 KB", sha: "6f2b9d5a8c1e4b7d3f6a9c2e5b8d1f4a7c3e6b9d2f5a8c1e4b7d3f6a9c2e5b8d1" }
+          ]
+        }
+      ]
+    }
+  ],
+  experiment: {
+    id: "exp-1",
+    task: "弱监督分割消融实验",
+    runId: "R1",
+    status: "成功",
+    operatorId: "lead",
+    startedAt: "2026-11-08 09:12",
+    finishedAt: "2026-11-08 15:46",
+    codeVersion: "V1",
+    dataVersion: "V1",
+    configVersion: "V1",
+    params: [
+      { label: "batch size", value: "8" },
+      { label: "learning rate", value: "1e-4" },
+      { label: "epochs", value: "100" },
+      { label: "输入模态", value: "T1 / T2 / FLAIR" },
+      { label: "损失函数", value: "Dice + 一致性正则" },
+      { label: "随机种子", value: "2026" }
+    ],
+    env: {
+      os: "Ubuntu 22.04",
+      gpu: "NVIDIA RTX 4090 (24 GB)",
+      cuda: "CUDA 12.1",
+      pytorch: "PyTorch 2.3.0",
+      python: "Python 3.10.13",
+      driver: "Driver 535.129"
+    },
+    results: [
+      {
+        file: "res_metrics.csv", kind: "table", icon: "📈", size: "12 KB",
+        generatedAt: "2026-11-08 15:46", paperFigure: "论文图 3",
+        sha: "3c8e1b4d7a2f5c9e6b3d8a1f4c7e2b5d9a6f3c8e1b4d7a2f5c9e6b3d8a1f4c7e",
+        description: "消融实验指标汇总，包含不同监督强度下的 Dice 与 HD95，用于绘制论文图 3 曲线。"
+      },
+      {
+        file: "fig3_curve.png", kind: "chart", icon: "🖼️", size: "486 KB",
+        generatedAt: "2026-11-08 16:02", paperFigure: "论文图 3",
+        sha: "6f2b9d5a8c1e4b7d3f6a9c2e5b8d1f4a7c3e6b9d2f5a8c1e4b7d3f6a9c2e5b8d1",
+        description: "论文图 3 的曲线成图源文件，由 res_metrics.csv 经绘图脚本生成。"
+      }
+    ],
+    logs: [
+      "[2026-11-08 09:12:03] 操作人 lisiyuan 初始化运行 R1",
+      "[2026-11-08 09:12:18] 解析代码产物：segmentation-code V1（commit 7a3f9c2）",
+      "[2026-11-08 09:12:31] 挂载原始数据快照：rawdata_medical_image V1",
+      "[2026-11-08 09:12:46] 加载配置：train_config V1（bs=8, lr=1e-4, epochs=100）",
+      "[2026-11-08 09:13:02] 运行设备：NVIDIA RTX 4090 / CUDA 12.1 / PyTorch 2.3.0",
+      "[2026-11-08 10:47:55] 第 25/100 轮 | loss=0.4821 | 验证 Dice=0.8214",
+      "[2026-11-08 12:31:40] 第 50/100 轮 | loss=0.3917 | 验证 Dice=0.8498",
+      "[2026-11-08 14:18:22] 第 75/100 轮 | loss=0.3429 | 验证 Dice=0.8631",
+      "[2026-11-08 15:45:51] 第 100/100 轮 | loss=0.3184 | 验证 Dice=0.8712",
+      "[2026-11-08 15:46:03] 保存结果产物：res_metrics.csv（sha256=3c8e1b4d...）",
+      "[2026-11-08 15:46:04] 运行 R1 结束，状态：成功"
+    ].join("\n"),
+    metrics: [
+      { level: "10%", dice: "0.7812", hd95: "9.42" },
+      { level: "25%", dice: "0.8126", hd95: "8.17" },
+      { level: "50%", dice: "0.8453", hd95: "6.88" },
+      { level: "75%", dice: "0.8631", hd95: "6.09" },
+      { level: "100%", dice: "0.8712", hd95: "5.74" }
+    ]
+  },
+  requests: [
+    {
+      id: "REQ-2026-031", applicantId: "viewer", materialKey: "data", version: "V2",
+      reason: "复现论文图 3 的预处理流程；V2 为标注修正版，实验 R1 使用的是 V1", status: "pending",
+      submittedAt: "2026-11-24 10:18", reviewedAt: null, reviewerId: null, reviewNote: ""
+    }
+  ],
+  grants: [
+    {
+      id: "AUTH-2026-007", userId: "viewer", materialKey: "code", version: "V1",
+      grantedAt: "2026-11-10 15:20", grantedBy: "admin", source: "管理员历史授权"
+    }
+  ]
+};
+
+/* =========================================================
+   2. 运行状态与常量
+   ========================================================= */
+const state = {
+  db: JSON.parse(JSON.stringify(DB)),
+  currentUserId: null,
+  page: "todo",
+  paperTab: "overview",
+  traceFile: "res_metrics.csv",
+  expandedBatch: null,
+  modal: null,
+  loginAccount: ""
+};
+
+const STATUS_META = {
+  draft: { label: "草稿", cls: "gray" },
+  awaiting_authors: { label: "待共同作者确认", cls: "orange" },
+  confirm_complete: { label: "确认完成待提交", cls: "blue" },
+  pending_review: { label: "待管理员审核", cls: "purple" },
+  reviewing: { label: "审核中", cls: "cyan" },
+  archived: { label: "已归档", cls: "green" },
+  returned: { label: "退回修改", cls: "red" },
+  disputed: { label: "存在异议", cls: "red" },
+  withdrawn: { label: "已撤回", cls: "dark" }
+};
+
+const CONFIRM_META = {
+  confirmed: { label: "已确认", cls: "green" },
+  pending: { label: "待确认", cls: "orange" },
+  disputed: { label: "有异议", cls: "red" },
+  withdrawn: { label: "已撤回", cls: "dark" }
+};
+
+const REQUEST_META = {
+  pending: { label: "待审批", cls: "orange" },
+  approved: { label: "已通过", cls: "green" },
+  rejected: { label: "已驳回", cls: "red" }
+};
+
+const NAV_ITEMS = [
+  { id: "todo", label: "我的待办", icon: "🗂️", roles: ["admin", "lead", "coauthor", "viewer"] },
+  { id: "paper", label: "论文详情", icon: "📚", roles: ["admin", "lead", "coauthor", "viewer"] },
+  { id: "confirm", label: "作者确认", icon: "✍️", roles: ["lead", "coauthor"] },
+  { id: "review", label: "管理员审核", icon: "🛡️", roles: ["admin"] },
+  { id: "trace", label: "实验追溯", icon: "🔎", roles: ["admin", "lead", "coauthor", "viewer"] },
+  { id: "sharing", label: "共享申请", icon: "🔐", roles: ["admin", "lead", "coauthor", "viewer"] },
+  { id: "people", label: "人员与账号管理", icon: "👥", roles: ["admin"] }
+];
+
+/* =========================================================
+   3. 通用工具
+   ========================================================= */
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+  });
+}
+
+function nowText() {
+  const d = new Date();
+  const p = function (n) { return String(n).padStart(2, "0"); };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+
+function currentUser() {
+  return state.currentUserId ? state.db.users[state.currentUserId] : null;
+}
+
+function userById(id) {
+  return state.db.users[id] || null;
+}
+
+function authorByUserId(id) {
+  return state.db.authors.find(function (a) { return a.userId === id; }) || null;
+}
+
+function authorUser(author) {
+  return userById(author.userId);
+}
+
+function avatar(user, size) {
+  if (!user) return "";
+  size = size || "";
+  return '<span class="avatar ' + size + '" style="background:' + esc(user.color) + '" title="' + esc(user.name) + '">' + esc(user.name.slice(0, 1)) + "</span>";
+}
+
+function badge(status) {
+  const meta = STATUS_META[status] || STATUS_META.draft;
+  return '<span class="badge ' + meta.cls + '">' + esc(meta.label) + "</span>";
+}
+
+function confirmBadge(status) {
+  const meta = CONFIRM_META[status] || CONFIRM_META.pending;
+  return '<span class="badge ' + meta.cls + '">' + esc(meta.label) + "</span>";
+}
+
+function requestBadge(status) {
+  const meta = REQUEST_META[status] || REQUEST_META.pending;
+  return '<span class="badge ' + meta.cls + '">' + esc(meta.label) + "</span>";
+}
+
+function activeBatch() {
+  return state.db.batches.find(function (b) { return !b.ended; }) || null;
+}
+
+function latestBatch() {
+  return state.db.batches.slice().sort(function (a, b) { return b.round - a.round; })[0] || null;
+}
+
+function displayBatch() {
+  return activeBatch() || latestBatch();
+}
+
+/* ---------- 创建下一轮批次（负责人专属） ---------- */
+function deadlineText(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const p = function (n) { return String(n).padStart(2, "0"); };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " 18:00";
+}
+
+/* 任务书：批次结束（异议/退回/撤回/归档）后，由负责人按修改后的内容创建新批次。
+   负责人是「论文级」属性（paper.ownerId），不是「角色级」判断。 */
+function canCreateNextBatch(user, batch) {
+  if (!user) return { allowed: false, reason: "请先登录后再操作。" };
+  if (!batch) return { allowed: false, reason: "没有可参考的批次。" };
+  if (!batch.ended) return { allowed: false, reason: "当前批次尚未结束，不能创建新批次。" };
+  if (state.db.paper.ownerId !== user.id) {
+    const owner = userById(state.db.paper.ownerId);
+    return { allowed: false, reason: "仅论文负责人" + (owner ? " " + owner.name : "") + " 可创建新批次。" };
+  }
+  return { allowed: true, reason: "" };
+}
+
+function nextBatchButton(batch) {
+  if (!batch || !batch.ended) return "";
+  const check = canCreateNextBatch(currentUser(), batch);
+  return '<button class="btn btn-primary btn-sm" data-action="create-next-batch"' +
+    (check.allowed ? "" : ' disabled title="' + esc(check.reason) + '"') +
+    ">＋ 创建第 " + (batch.round + 1) + " 轮批次</button>";
+}
+
+/* 负责人整体撤回：任务书规则 5 —— 仅可撤回处于“待共同作者确认/确认完成待提交/待管理员审核”的批次，
+   进入“审核中”后只能由管理员退回。撤回后本轮结束，记录保留。 */
+function canWithdrawBatch(user, batch) {
+  if (!user || !batch) return false;
+  if (state.db.paper.ownerId !== user.id) return false;
+  if (batch.ended) return false;
+  return ["awaiting_authors", "confirm_complete", "pending_review"].includes(batch.status);
+}
+
+function withdrawBatchButton(batch) {
+  if (!canWithdrawBatch(currentUser(), batch)) return "";
+  return '<button class="btn btn-ghost btn-sm" data-action="withdraw-batch-open">↩️ 整体撤回本批次</button>';
+}
+
+function openWithdrawBatchModal() {
+  const batch = displayBatch();
+  const user = currentUser();
+  if (!canWithdrawBatch(user, batch)) {
+    showToast("当前身份或批次状态不允许整体撤回。", "warning");
+    return;
+  }
+  openModal({ type: "withdraw-batch" });
+}
+
+function createNextBatch() {
+  const prev = displayBatch();
+  const check = canCreateNextBatch(currentUser(), prev);
+  if (!check.allowed) {
+    showToast(check.reason, "warning");
+    return;
+  }
+  const keys = ["paper", "code", "data", "config", "log", "result"];
+  const nextRound = state.db.batches.reduce(function (m, b) { return Math.max(m, b.round); }, 0) + 1;
+  const items = keys.map(function (key) {
+    const m = materialByKey(key);
+    const v = m ? latestVersion(m) : null;
+    return { key: key, type: m ? m.type : key, version: v ? v.version : "V1" };
+  });
+  const nb = {
+    id: "B" + nextRound, round: nextRound, status: "awaiting_authors", ended: false,
+    freezeAt: nowText(), deadline: deadlineText(7), deadlineHint: "剩余 7 天",
+    submittedAt: null, submittedBy: null, returnedAt: null, reviewerId: null, reviewOpinion: "",
+    snapshot: {
+      paperVersion: (items[0] || {}).version || "V1",
+      items: items,
+      environment: prev.snapshot ? prev.snapshot.environment : ""
+    },
+    confirmations: state.db.authors.map(function (a) {
+      return { userId: a.userId, status: "pending", at: null };
+    })
+  };
+  state.db.batches.push(nb);
+  state.expandedBatch = null;
+  render();
+  showToast("已创建第 " + nextRound + " 轮批次 " + nb.id
+    + "：按当前材料库重新冻结（含最新版本），作者名单不变，等待全部作者重新确认。", "success");
+}
+
+function batchById(id) {
+  return state.db.batches.find(function (b) { return b.id === id; }) || null;
+}
+
+function confirmRecord(batch, userId) {
+  if (!batch) return null;
+  return batch.confirmations.find(function (c) { return c.userId === userId; }) || null;
+}
+
+function confirmedCount(batch) {
+  if (!batch) return 0;
+  return batch.confirmations.filter(function (c) { return c.status === "confirmed"; }).length;
+}
+
+function allConfirmed(batch) {
+  return Boolean(batch) && confirmedCount(batch) === state.db.authors.length;
+}
+
+function missingAuthorUsers(batch) {
+  if (!batch) return [];
+  return state.db.authors.filter(function (author) {
+    const rec = confirmRecord(batch, author.userId);
+    return !rec || rec.status !== "confirmed";
+  }).map(function (author) { return userById(author.userId); });
+}
+
+function missingAuthorNames(batch) {
+  return missingAuthorUsers(batch).map(function (u) { return u.name; }).join("、");
+}
+
+function batchConfirmationNarrative(batch) {
+  if (!batch) return "当前没有批次。";
+  const progress = confirmedCount(batch);
+  const total = state.db.authors.length;
+  if (!allConfirmed(batch)) {
+    return "作者确认 " + progress + "/" + total + "，" + (missingAuthorNames(batch) || "仍有作者") + "尚未确认；负责人提交与管理员受理均不可用。";
+  }
+  const map = {
+    confirm_complete: "4/4 作者已完成确认，负责人可提交审核。",
+    pending_review: "4/4 作者已确认，负责人已提交，等待管理员受理。",
+    reviewing: "4/4 作者已确认，管理员正在审核。",
+    archived: "4/4 作者已确认，本批次已通过审核并归档。",
+    returned: "4/4 作者已确认，本批次已被退回修改。"
+  };
+  return map[batch.status] || "4/4 作者已完成确认。";
+}
+
+function progressPercent(batch) {
+  return batch ? Math.round((confirmedCount(batch) / state.db.authors.length) * 100) : 0;
+}
+
+function progressBar(batch, extraClass) {
+  const cls = extraClass || "";
+  return '<div class="progress ' + cls + '"><span style="width:' + progressPercent(batch) + '%"></span></div>';
+}
+
+function confirmationEditable(batch) {
+  return Boolean(batch) && !batch.ended && ["awaiting_authors", "confirm_complete"].includes(batch.status);
+}
+
+function refreshConfirmationStatus(batch) {
+  if (!batch || batch.ended) return;
+  if (["pending_review", "reviewing"].includes(batch.status)) return;
+  batch.status = allConfirmed(batch) ? "confirm_complete" : "awaiting_authors";
+}
+
+function materialByKey(key) {
+  return state.db.materials.find(function (m) { return m.key === key; }) || null;
+}
+
+function materialVersion(key, version) {
+  const material = materialByKey(key);
+  if (!material) return null;
+  return material.versions.find(function (v) { return v.version === version; }) || null;
+}
+
+function latestVersion(material) {
+  if (!material || !material.versions.length) return null;
+  return material.versions[material.versions.length - 1];
+}
+
+function materialLabel(key, version) {
+  const m = materialByKey(key);
+  return m ? m.type + " " + version : key + " " + version;
+}
+
+/* 判断某版本是否在本批次的冻结清单里 */
+function inBatchSnapshot(batch, key, version) {
+  if (!batch || !batch.snapshot || !batch.snapshot.items) return false;
+  return batch.snapshot.items.some(function (item) {
+    return item.key === key && item.version === version;
+  });
+}
+
+/* 共享申请的可申请范围是「论文材料库」，不是「批次清单」。
+   这里给出该版本相对本轮送审批次的说明，供审批人判断：
+   ——在清单内返回空串（属于本批次，无需提示）；
+   ——冻结后新增 / 不在清单内，都说明"仅授予下载权限，不改变归档范围"。 */
+function versionScopeNote(key, version) {
+  const batch = displayBatch();
+  const v = materialVersion(key, version);
+  if (!batch || !v || inBatchSnapshot(batch, key, version)) return "";
+  if (batch.freezeAt && v.uploadedAt > batch.freezeAt) {
+    return "该版本为 " + batch.id + " 冻结后新增（" + v.uploadedAt + " 上传），不属于本轮送审内容；"
+      + "批准仅授予该版本下载权限，不改变归档范围。";
+  }
+  return "该版本不在 " + batch.id + " 的冻结清单中；批准仅授予该版本下载权限，不改变归档范围。";
+}
+
+function roleLabel(user) {
+  return user ? user.roleLabel : "";
+}
+
+function canAccessPage(pageId, user) {
+  const item = NAV_ITEMS.find(function (n) { return n.id === pageId; });
+  if (!item) return false;
+  const u = user || currentUser();
+  return Boolean(u) && item.roles.includes(u.role);
+}
+
+function pageTitle(pageId) {
+  const item = NAV_ITEMS.find(function (n) { return n.id === pageId; });
+  return item ? item.label : "工作台";
+}
+
+function isAdmin(user) {
+  return Boolean(user) && user.role === "admin";
+}
+
+function isViewer(user) {
+  return Boolean(user) && user.role === "viewer";
+}
+
+function canDownload(user, key, version) {
+  if (!user || user.role !== "viewer") return false;
+  return state.db.grants.some(function (g) {
+    return g.userId === user.id && g.materialKey === key && g.version === version;
+  });
+}
+
+function findGrant(key, version) {
+  return state.db.grants.find(function (g) {
+    return g.userId === "viewer" && g.materialKey === key && g.version === version;
+  }) || null;
+}
+
+function pendingRequests() {
+  return state.db.requests.filter(function (r) { return r.status === "pending"; });
+}
+
+function requestsForViewer() {
+  return state.db.requests.filter(function (r) { return r.applicantId === "viewer"; });
+}
+
+function showToast(message, type) {
+  const root = document.getElementById("toast-root");
+  if (!root) return;
+  type = type || "success";
+  const icons = { success: "✅", warning: "⚠️", error: "⛔", info: "ℹ️" };
+  const toast = document.createElement("div");
+  toast.className = "toast " + type;
+  toast.setAttribute("role", "status");
+  const icon = document.createElement("span");
+  icon.className = "toast-icon";
+  icon.textContent = icons[type] || "ℹ️";
+  const text = document.createElement("span");
+  text.className = "toast-msg";
+  text.textContent = message;
+  toast.appendChild(icon);
+  toast.appendChild(text);
+  root.appendChild(toast);
+  while (root.children.length > 3) root.removeChild(root.firstElementChild);
+  window.setTimeout(function () {
+    toast.classList.add("leaving");
+    window.setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 220);
+  }, 1800);
+}
+
+function showLoginError(message) {
+  const el = document.getElementById("login-error");
+  if (el) {
+    el.textContent = message;
+    el.classList.add("show");
+    el.classList.remove("shake");
+    void el.offsetWidth;
+    el.classList.add("shake");
+  } else {
+    showToast(message, "error");
+  }
+}
+
+function pageHead(eyebrow, title, desc, actions) {
+  return '<div class="page-head"><div class="page-head-main">' +
+    '<div class="eyebrow">' + esc(eyebrow) + "</div>" +
+    '<h1 class="page-title">' + title + "</h1>" +
+    (desc ? '<p class="page-desc">' + desc + "</p>" : "") +
+    '</div><div class="page-actions">' + (actions || "") + "</div></div>";
+}
+
+function lockBadge(batch) {
+  if (!batch) return "";
+  return '<span class="lock-badge"><span class="lock-ico">🔒</span>本批次已冻结 · ' + esc(batch.freezeAt) + "</span>";
+}
+
+function authorMiniList(batch) {
+  if (!batch) return "";
+  return state.db.authors.map(function (a) {
+    const u = authorUser(a);
+    const rec = confirmRecord(batch, a.userId);
+    const status = rec ? rec.status : "pending";
+    const cls = status === "confirmed" ? "done" : status === "disputed" ? "disputed" : "pending";
+    const mark = status === "confirmed" ? "✓" : status === "disputed" ? "!" : "…";
+    return '<span class="person-dot ' + cls + '" title="' + esc(u.name + "：" + (CONFIRM_META[status] || CONFIRM_META.pending).label) + '">' +
+      '<span class="avatar xs" style="background:' + esc(u.color) + '">' + esc(u.name.slice(0, 1)) + '</span>' +
+      '<span>' + esc(u.name) + '</span><span class="check">' + mark + "</span></span>";
+  }).join("");
+}
+
+function snapshotRows(batch) {
+  if (!batch) return [];
+  return batch.snapshot.items.map(function (item) {
+    const version = materialVersion(item.key, item.version);
+    return {
+      type: item.type,
+      key: item.key,
+      version: item.version,
+      files: version ? version.files : [],
+      uploadedAt: version ? version.uploadedAt : "—",
+      note: version ? version.note : ""
+    };
+  });
+}
+
+/* =========================================================
+   4. 登录页
+   ========================================================= */
+function renderLogin() {
+  const demoButtons = state.db.demoUsers.map(function (item) {
+    const u = userById(item.userId);
+    return '<button type="button" class="demo-btn" data-action="demo-login" data-user="' + esc(item.userId) + '" title="以' + esc(u.roleLabel + " " + u.name) + '身份进入">' +
+      '<span class="demo-avatar" style="background:' + esc(u.color) + '">' + esc(u.name.slice(0, 1)) + '</span>' +
+      '<span class="demo-btn-main"><span class="demo-role">' + esc(item.role) + '</span><span class="demo-name">' + esc(u.name) + '</span></span>' +
+      '<span class="demo-arrow">→</span></button>';
+  }).join("");
+
+  return '<div class="login-page">' +
+    '<aside class="login-aside">' +
+      '<div class="login-brand">' +
+        '<div class="brand-logo-lg">汇</div>' +
+        '<div class="login-brand-text"><b>科研论文原始数据汇交管理平台</b><span>智能计算研究所 · ISC</span></div>' +
+      '</div>' +
+      '<div class="login-copy">' +
+        '<div class="login-kicker"><span>🔐</span> 研究所科研数据可信汇交与受控共享</div>' +
+        '<h1 class="login-title">让每一次汇交<br><em>可确认 · 可追溯 · 可授权</em></h1>' +
+        '<p class="login-subtitle">围绕论文、批次、材料版本与实验运行建立全链路留痕。作者逐人确认，负责人统一提交，管理员受理审核，材料按授权范围共享。</p>' +
+      '</div>' +
+      '<div class="feature-list">' +
+        '<div class="feature-item"><span class="feature-icon">🔒</span><div><b>批次冻结</b><span>发起确认即锁定当次材料版本与作者名单</span></div></div>' +
+        '<div class="feature-item"><span class="feature-icon">✍️</span><div><b>逐人确认</b><span>4/4 全部确认后，负责人才可提交审核</span></div></div>' +
+        '<div class="feature-item"><span class="feature-icon">🔎</span><div><b>实验追溯</b><span>从结果文件反查运行时实际使用的版本</span></div></div>' +
+        '<div class="feature-item"><span class="feature-icon">🗝️</span><div><b>版本授权</b><span>按材料版本审批，下载范围严格受控</span></div></div>' +
+      '</div>' +
+      '<div class="login-side-foot"><span>智能计算研究所（ISC）</span><span>课程设计 · 静态界面原型</span></div>' +
+    '</aside>' +
+    '<main class="login-main">' +
+      '<div class="login-card">' +
+        '<div class="login-logo-mobile"><div class="brand-mark">汇</div><div><b>科研论文原始数据汇交管理平台</b><div class="small subtle">智能计算研究所 · ISC</div></div></div>' +
+        '<h2 class="login-heading">欢迎登录</h2>' +
+        '<p class="login-desc">请使用研究所统一账号登录，或选择下方演示身份快速进入对应工作台。</p>' +
+        '<form class="login-form" data-form="login" novalidate autocomplete="on">' +
+          '<div class="field"><label class="field-label" for="login-account">账号</label>' +
+            '<input class="input" id="login-account" name="account" type="text" placeholder="请输入账号，如 wangjianguo" value="' + esc(state.loginAccount) + '" autocomplete="username">' +
+          '</div>' +
+          '<div class="field"><label class="field-label" for="login-password">密码</label>' +
+            '<input class="input" id="login-password" name="password" type="password" placeholder="演示环境可输入任意密码" autocomplete="current-password">' +
+          '</div>' +
+          '<div class="login-error" id="login-error" role="alert" aria-live="polite"></div>' +
+          '<button class="btn btn-primary login-submit" type="submit"><span>登录平台</span><span>→</span></button>' +
+        '</form>' +
+        '<div class="demo-divider"><span>或使用四类演示身份一键进入</span></div>' +
+        '<div class="demo-grid">' + demoButtons + '</div>' +
+        '<p class="login-footnote">演示账号：<code>wangjianguo</code> / <code>lisiyuan</code> / <code>zhaoyiming</code> / <code>liuyang</code></p>' +
+      '</div>' +
+    '</main>' +
+  '</div>';
+}
+
+/* =========================================================
+   5. 应用外壳 / 导航
+   ========================================================= */
+function renderShell() {
+  const user = currentUser();
+  const todoCount = buildTodoItems(user).length;
+  const shellBatch = displayBatch();
+  const authorRecord = shellBatch ? confirmRecord(shellBatch, user.id) : null;
+  const pendingCount = pendingRequests().length;
+  const reviewAttention = shellBatch && !shellBatch.ended && ["pending_review", "reviewing"].includes(shellBatch.status) ? 1 : 0;
+
+  const navHtml = NAV_ITEMS.filter(function (item) {
+    return item.roles.includes(user.role);
+  }).map(function (item) {
+    let badgeText = "";
+    let badgeClass = "";
+    if (item.id === "todo" && todoCount > 0) {
+      badgeText = String(todoCount);
+    } else if (item.id === "confirm" && authorRecord && ["pending", "disputed"].includes(authorRecord.status)) {
+      badgeText = "!";
+      badgeClass = "warn";
+    } else if (item.id === "review" && reviewAttention > 0) {
+      badgeText = String(reviewAttention);
+      badgeClass = "approve";
+    } else if (item.id === "sharing" && ((isAdmin(user) && pendingCount > 0) || (isViewer(user) && requestsForViewer().some(function (r) { return r.status === "pending"; })))) {
+      badgeText = String(pendingCount || 1);
+      if (!isAdmin(user)) badgeClass = "warn";
+    }
+    return '<button type="button" class="nav-item ' + (state.page === item.id ? "active" : "") + '" data-action="navigate" data-page="' + item.id + '" aria-current="' + (state.page === item.id ? "page" : "false") + '">' +
+      '<span class="nav-icon">' + item.icon + '</span><span class="nav-text">' + item.label + '</span>' +
+      (badgeText ? '<span class="nav-badge ' + badgeClass + '">' + badgeText + "</span>" : "") +
+      "</button>";
+  }).join("");
+
+  const scopeText = {
+    admin: "可审核批次、审批共享、管理账号；作者确认页对管理员隐藏。",
+    lead: "可查看论文、确认签署记录并提交 B2；审核与人员管理仅管理员可见。",
+    coauthor: "可确认或撤回本人签署记录；共享下载仅对已获授权的数据使用者开放。",
+    viewer: "可查看论文与实验追溯、发起共享申请；下载按授权范围控制。"
+  }[user.role] || "";
+
+  const options = Object.keys(state.db.users).map(function (id) {
+    const u = state.db.users[id];
+    const disabled = u.accountStatus !== "active" && id !== user.id;
+    return '<option value="' + esc(id) + '"' + (id === user.id ? " selected" : "") + (disabled ? " disabled" : "") + '>' +
+      esc(u.name + " · " + u.roleLabel) + (disabled ? "（账号停用）" : "") + "</option>";
+  }).join("");
+
+  return '<div class="app-shell">' +
+    '<header class="topbar">' +
+      '<div class="topbar-left">' +
+        '<button type="button" class="brand" data-action="navigate" data-page="todo" title="返回工作台">' +
+          '<span class="brand-mark">汇</span>' +
+          '<span class="brand-text"><span class="brand-name">科研论文原始数据汇交管理平台</span><span class="brand-sub">智能计算研究所（ISC）· 科研数据治理</span></span>' +
+        '</button>' +
+        '<span class="env-tag">静态原型 · 演示数据</span>' +
+      '</div>' +
+      '<div class="topbar-right">' +
+        '<div class="identity-control">' +
+          '<span class="identity-label">当前身份</span>' +
+          '<select class="identity-select" id="identity-switch" aria-label="切换当前身份">' + options + '</select>' +
+          avatar(user) +
+        '</div>' +
+        '<button type="button" class="icon-btn" data-action="logout" title="退出登录">⏻ 退出</button>' +
+      '</div>' +
+    '</header>' +
+    '<aside class="sidebar">' +
+      '<div class="sidebar-block-label">工作台</div>' +
+      '<nav class="nav-list" aria-label="主导航">' + navHtml + '</nav>' +
+      '<div class="role-scope"><div class="role-scope-title"><span>🪪</span> 当前权限 · ' + esc(user.roleLabel) + '</div><div class="role-scope-text">' + esc(scopeText) + '</div></div>' +
+      '<div class="sidebar-foot">智能计算研究所（ISC）<br>' + esc(state.db.meta.version) + '<br>模拟数据 · 无外部依赖</div>' +
+    '</aside>' +
+    '<main class="main" id="main-content"><div class="content">' + renderPage(user) + '</div></main>' +
+  '</div>';
+}
+
+function renderPage(user) {
+  if (!canAccessPage(state.page, user)) return renderForbidden();
+  switch (state.page) {
+    case "todo": return renderTodoPage(user);
+    case "paper": return renderPaperPage(user);
+    case "confirm": return renderConfirmPage(user);
+    case "review": return renderReviewPage(user);
+    case "trace": return renderTracePage(user);
+    case "sharing": return renderSharingPage(user);
+    case "people": return renderPeoplePage(user);
+    default: return renderForbidden();
+  }
+}
+
+function renderForbidden() {
+  return '<div class="card"><div class="empty-state"><span class="empty-ico">🚫</span><strong>当前身份无权访问此页面</strong><p>请通过右上角切换身份，或返回我的待办。</p><div class="mt-16"><button class="btn btn-primary" data-action="navigate" data-page="todo">返回我的待办</button></div></div></div>';
+}
+
+/* =========================================================
+   6. 我的待办
+   ========================================================= */
+function buildTodoItems(user) {
+  const batch = activeBatch() || latestBatch();
+  const progress = batch ? confirmedCount(batch) : 0;
+  const total = state.db.authors.length;
+  const missingNames = missingAuthorNames(batch);
+  const items = [];
+
+  if (user.role === "admin") {
+    if (batch) {
+      if (batch.status === "awaiting_authors") {
+        items.push({
+          icon: "🛡️", title: "批次 " + batch.id + " 等待作者确认", tone: "orange",
+          desc: "当前作者确认进度 " + progress + "/" + total + "，" + (missingNames || "仍有作者") + "尚未确认。未达 4/4，管理员端不能受理。",
+          statusHtml: badge(batch.status), page: "review", actionLabel: "查看审核看板",
+          progress: true, deadline: "截止 " + batch.deadline
+        });
+      } else if (batch.status === "confirm_complete") {
+        items.push({
+          icon: "📨", title: "批次 " + batch.id + " 已确认完成，待负责人提交", tone: "blue",
+          desc: "全部作者已完成确认，待李思远提交审核后，管理员方可受理。",
+          statusHtml: badge(batch.status), page: "review", actionLabel: "查看批次状态",
+          progress: true, deadline: "批次冻结于 " + batch.freezeAt
+        });
+      } else if (batch.status === "pending_review") {
+        items.push({
+          icon: "🛡️", title: "批次 " + batch.id + " 待管理员受理", tone: "purple",
+          desc: "负责人已提交审核，请核对作者确认记录、材料版本与实验环境后受理。",
+          statusHtml: badge(batch.status), page: "review", actionLabel: "去审核",
+          progress: true, deadline: "提交于 " + batch.submittedAt
+        });
+      } else if (batch.status === "reviewing") {
+        items.push({
+          icon: "🔍", title: "批次 " + batch.id + " 审核中", tone: "blue",
+          desc: "已受理，正在核对冻结材料与实验环境；可作出通过或退回决定。",
+          statusHtml: badge(batch.status), page: "review", actionLabel: "继续审核",
+          progress: true, deadline: "受理于 " + (batch.acceptedAt || batch.freezeAt)
+        });
+      } else {
+        items.push({
+          icon: "📚", title: "批次 " + batch.id + " 已结束", tone: batch.status === "returned" ? "red" : "green",
+          desc: batch.status === "returned" ? "B2 已退回修改，旧批次与确认记录仍可查看。" : "B2 已通过并归档。",
+          statusHtml: badge(batch.status), page: "paper", actionLabel: "查看批次历史", tab: "batches",
+          progress: false, deadline: "查看历史快照"
+        });
+      }
+    }
+    const pending = pendingRequests();
+    if (pending.length) {
+      const r = pending[0];
+      items.push({
+        icon: "🗝️", title: "共享申请待审批", tone: "purple",
+        desc: "刘洋申请 " + materialLabel(r.materialKey, r.version) + "，理由：" + r.reason,
+        statusHtml: requestBadge("pending"), page: "sharing", actionLabel: "去审批",
+        progress: false, deadline: "提交于 " + r.submittedAt
+      });
+    }
+    items.push({
+      icon: "👥", title: "人员与账号状态巡检", tone: "blue",
+      desc: "核对内外部人员账号状态；停用账号后将无法登录或通过身份切换进入系统。",
+      statusHtml: '<span class="badge gray">账号管理</span>', page: "people", actionLabel: "打开人员管理",
+      progress: false, deadline: "按需巡检"
+    });
+    return items;
+  }
+
+  if (user.role === "lead") {
+    if (batch) {
+      if (batch.status === "awaiting_authors") {
+        items.push({
+          icon: "✍️", title: "批次 " + batch.id + " 等待共同作者确认", tone: "orange",
+          desc: "当前 " + progress + "/" + total + " 已确认，" + (missingNames || "仍有作者") + "尚未确认。未达 4/4 时，你的「提交审核」按钮保持禁用。",
+          statusHtml: badge(batch.status), page: "confirm", actionLabel: "查看确认进度",
+          progress: true, deadline: "截止 " + batch.deadline
+        });
+      } else if (batch.status === "confirm_complete") {
+        items.push({
+          icon: "🚀", title: "批次 " + batch.id + " 可提交审核", tone: "green",
+          desc: "全部作者已确认（4/4），冻结内容已锁定。请以负责人身份提交管理员审核。",
+          statusHtml: badge(batch.status), page: "confirm", actionLabel: "去提交审核",
+          progress: true, deadline: "截止 " + batch.deadline
+        });
+      } else if (["pending_review", "reviewing"].includes(batch.status)) {
+        items.push({
+          icon: "⏳", title: "批次 " + batch.id + (batch.status === "pending_review" ? " 等待管理员受理" : " 正在审核"), tone: "purple",
+          desc: "负责人已提交，等待王建国处理。冻结内容与确认记录当前只读。",
+          statusHtml: badge(batch.status), page: "paper", actionLabel: "查看批次快照", tab: "batches",
+          progress: true, deadline: "提交于 " + batch.submittedAt
+        });
+      } else {
+        items.push({
+          icon: batch.status === "archived" ? "🏁" : "↩️",
+          title: "批次 " + batch.id + (batch.status === "archived" ? " 已归档" : " 已被退回"),
+          tone: batch.status === "archived" ? "green" : "red",
+          desc: batch.status === "archived" ? "本批次审核通过并完成归档。" : "请查看管理员退回意见，旧批次快照仍完整保留。",
+          statusHtml: badge(batch.status), page: "paper", actionLabel: "查看批次历史", tab: "batches",
+          progress: false, deadline: "查询历史记录"
+        });
+      }
+    }
+    items.push({
+      icon: "🗂️", title: "原始数据 V2 已入库", tone: "blue",
+      desc: "V2 于 B2 冻结后上传，不属于 B2 冻结范围；实验 R1 仍按实际使用的数据 V1 追溯。",
+      statusHtml: '<span class="badge blue">版本提示</span>', page: "paper", actionLabel: "查看材料版本", tab: "materials",
+      progress: false, deadline: "材料库更新于 11 月 22 日"
+    });
+    return items;
+  }
+
+  if (user.role === "coauthor") {
+    const record = batch ? confirmRecord(batch, user.id) : null;
+    if (batch && record && ["pending", "disputed"].includes(record.status)) {
+      items.push({
+        icon: "✍️", title: "批次 " + batch.id + " 待你确认", tone: "orange",
+        desc: "本批次已冻结论文 V" + batch.snapshot.paperVersion.replace(/^V/, "") + "、代码 V1、数据 V1 等材料版本。你确认后进度将从 " + progress + "/" + total + " 变为 4/4。",
+        statusHtml: confirmBadge(record.status), page: "confirm", actionLabel: "去确认",
+        progress: true, deadline: "截止 " + batch.deadline
+      });
+    } else if (batch && record && record.status === "confirmed") {
+      items.push({
+        icon: "✅", title: "你已确认批次 " + batch.id, tone: batch.ended ? "green" : "blue",
+        desc: "确认时间：" + record.at + "。如需修改，可在批次结束前撤回确认后重新提交。",
+        statusHtml: confirmBadge("confirmed"), page: "confirm", actionLabel: "查看确认记录",
+        progress: true, deadline: "截止 " + batch.deadline
+      });
+    } else {
+      items.push({
+        icon: "📚", title: "查看论文汇交信息", tone: "blue",
+        desc: "查看论文、作者、材料版本与实验运行信息。",
+        statusHtml: batch ? badge(batch.status) : "", page: "paper", actionLabel: "打开论文详情",
+        progress: false, deadline: "只读"
+      });
+    }
+    items.push({
+      icon: "🔎", title: "实验追溯可查看", tone: "blue",
+      desc: "从 res_metrics.csv 反查运行 R1 实际使用的代码 V1 与数据 V1，不取当前最新版本。",
+      statusHtml: '<span class="badge blue">可追溯</span>', page: "trace", actionLabel: "查看实验追溯",
+      progress: false, deadline: "运行 R1 · 已成功"
+    });
+    return items;
+  }
+
+  if (user.role === "viewer") {
+    const req = requestsForViewer().find(function (r) { return r.status === "pending"; });
+    if (req) {
+      items.push({
+        icon: "🗝️", title: materialLabel(req.materialKey, req.version) + " 共享申请待审批", tone: "orange",
+        desc: "申请理由：" + req.reason + "。管理员审批通过后，下载按钮才会解锁。",
+        statusHtml: requestBadge("pending"), page: "sharing", actionLabel: "查看申请",
+        progress: false, deadline: "提交于 " + req.submittedAt
+      });
+    }
+    const grantCount = state.db.grants.filter(function (g) { return g.userId === user.id; }).length;
+    items.push({
+      icon: "📥", title: "已授权材料可下载", tone: "green",
+      desc: "当前授权 " + grantCount + " 项：代码 V1。授权按材料版本单独生效，未授权版本不可下载。",
+      statusHtml: '<span class="badge green">按版本授权</span>', page: "sharing", actionLabel: "查看授权范围",
+      progress: false, deadline: "下载受控"
+    });
+    items.push({
+      icon: "🔎", title: "论文图 3 可追溯", tone: "blue",
+      desc: "结果文件 res_metrics.csv / fig3_curve.png 可反查运行 R1 与运行时实际版本。",
+      statusHtml: '<span class="badge blue">只读</span>', page: "trace", actionLabel: "打开实验追溯",
+      progress: false, deadline: "运行 R1 · 已成功"
+    });
+    return items;
+  }
+
+  return items;
+}
+
+function renderTodoPage(user) {
+  const batch = displayBatch();
+  const progress = batch ? confirmedCount(batch) : 0;
+  const total = state.db.authors.length;
+  const items = buildTodoItems(user);
+
+  const todoCards = items.map(function (item) {
+    return '<article class="todo-card priority-' + esc(item.tone) + '" role="button" tabindex="0" data-action="navigate" data-page="' + esc(item.page) + '" data-tab="' + esc(item.tab || "") + '" aria-label="' + esc(item.title) + '">' +
+      '<div class="todo-card-top"><span class="todo-icon">' + item.icon + '</span>' + item.statusHtml + "</div>" +
+      '<h3 class="todo-title">' + esc(item.title) + "</h3>" +
+      '<p class="todo-desc">' + esc(item.desc) + "</p>" +
+      (item.progress ? '<div class="todo-progress"><div class="progress-head"><span>作者确认进度</span><b>' + progress + "/" + total + '</b></div>' + progressBar(batch, batch && batch.status === "awaiting_authors" ? "orange" : "") + '</div>' : "") +
+      '<div class="todo-meta"><span>🕘 ' + esc(item.deadline) + '</span><span class="card-link">' + esc(item.actionLabel) + " →</span></div>" +
+      "</article>";
+  }).join("");
+
+  return pageHead(
+    "工作台",
+    "我的待办",
+    "你好，" + esc(user.name) + "。以下事项与当前身份相关，点击卡片进入对应页面。",
+    '<span class="badge outline">' + esc(user.roleLabel) + '</span><span class="tag">' + esc(state.db.meta.demoDate) + "</span>"
+  ) +
+  '<div class="row-between mb-12"><div class="section-title">待处理事项</div><span class="tag blue">共 ' + items.length + ' 项</span></div>' +
+  '<div class="todo-list">' + todoCards + "</div>";
+}
+
+/* =========================================================
+   7. 论文详情
+   ========================================================= */
+function renderPaperPage(user) {
+  const batch = displayBatch();
+  const tabs = [
+    { id: "overview", label: "概览", count: "" },
+    { id: "authors", label: "作者", count: String(state.db.authors.length) },
+    { id: "materials", label: "材料版本", count: String(state.db.materials.length) },
+    { id: "experiments", label: "实验", count: "1" },
+    { id: "batches", label: "批次历史", count: String(state.db.batches.length) }
+  ];
+  const tabHtml = tabs.map(function (tab) {
+    return '<button type="button" class="tab ' + (state.paperTab === tab.id ? "active" : "") + '" data-action="paper-tab" data-tab="' + tab.id + '" role="tab" aria-selected="' + (state.paperTab === tab.id) + '">' +
+      tab.label + (tab.count ? '<span class="tab-count">' + tab.count + "</span>" : "") + "</button>";
+  }).join("");
+
+  let entryAction = "";
+  if (batch && !batch.ended) {
+    if (user.role === "admin") entryAction = '<button class="btn btn-primary" data-action="navigate" data-page="review">🛡️ 进入管理员审核</button>';
+    else if (["lead", "coauthor"].includes(user.role)) entryAction = '<button class="btn btn-primary" data-action="navigate" data-page="confirm">✍️ 进入作者确认</button>';
+  } else if (batch) {
+    if (user.role === "admin") entryAction = '<button class="btn btn-ghost" data-action="navigate" data-page="review">查看审核记录</button>';
+    else if (["lead", "coauthor"].includes(user.role)) entryAction = '<button class="btn btn-ghost" data-action="navigate" data-page="confirm">查看确认记录</button>';
+  }
+
+  return pageHead(
+    "论文 · " + esc(state.db.paper.code),
+    esc(state.db.paper.title),
+    '<span class="badge ' + (STATUS_META[batch.status] || STATUS_META.draft).cls + '">' + esc((STATUS_META[batch.status] || STATUS_META.draft).label) + '</span>' +
+    '<span class="meta-pill" style="margin-left:7px">🔐 公开级别：' + esc(state.db.paper.visibility) + '</span>',
+    entryAction + '<button class="btn btn-ghost" data-action="navigate" data-page="trace">🔎 实验追溯</button>'
+  ) +
+  '<div class="card"><div class="paper-hero"><div><div class="flex-center gap-8 wrap"><span class="paper-code">' + esc(state.db.paper.code) + '</span>' +
+    '<span class="meta-pill">🏷️ ' + esc(state.db.paper.direction) + '</span><span class="meta-pill">🎓 ' + esc(state.db.paper.conference) + '</span>' +
+    '<span class="meta-pill">👤 负责人：李思远</span></div>' +
+    '<div class="paper-meta"><span class="tag ' + (batch.ended ? "green" : "blue") + '">' + (activeBatch() ? "未结束批次唯一：" + batch.id : "当前无进行中批次") + '</span>' +
+    (batch ? lockBadge(batch) : "") + '</div></div>' +
+    '<div class="paper-hero-side"><div class="paper-badges"><span class="tag purple">作者 ' + state.db.authors.length + ' 人</span><span class="tag blue">材料 ' + state.db.materials.length + ' 类</span></div>' +
+    '<div class="small subtle">创建于 ' + esc(state.db.paper.createdAt) + '</div></div></div>' +
+    '<div class="tabs" role="tablist">' + tabHtml + '</div></div>' +
+  '<div class="section-gap">' + renderPaperTab(user, batch) + "</div>";
+}
+
+function renderPaperTab(user, batch) {
+  switch (state.paperTab) {
+    case "authors": return renderPaperAuthors(batch);
+    case "materials": return renderPaperMaterials(batch);
+    case "experiments": return renderPaperExperiments();
+    case "batches": return renderBatchHistory(user);
+    default: return renderPaperOverview(batch);
+  }
+}
+
+function renderPaperOverview(batch) {
+  const progress = confirmedCount(batch);
+  const total = state.db.authors.length;
+  return '<div class="stack-16">' +
+    '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">📘 论文摘要</div><div class="card-sub">信息随批次冻结；当前展示 B2 冻结快照</div></div>' + badge(batch.status) + '</div>' +
+      '<div class="card-body"><p class="abstract" style="max-width:900px">' + esc(state.db.paper.abstract) + '</p></div></div>' +
+    '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">📦 ' + (batch.ended ? "最近批次" : "当前批次") + '</div><div class="card-sub">同一时间仅一个未结束批次</div></div>' + lockBadge(batch) + '</div>' +
+      '<div class="card-body"><div class="row-between wrap"><div><div class="flex-center gap-8"><span class="batch-id">' + esc(batch.id) + '</span><b style="font-size:15px">第 ' + batch.round + ' 轮汇交</b>' + badge(batch.status) + '</div>' +
+      '<div class="small muted mt-8">发起确认：' + esc(batch.freezeAt) + ' · 截止：' + esc(batch.deadline) + '（' + esc(batch.deadlineHint) + '）</div></div>' +
+      '<button class="btn btn-sm btn-ghost" data-action="paper-tab" data-tab="batches">查看批次历史 →</button></div>' +
+      '<div class="mt-16"><div class="progress-head"><span>作者确认进度</span><b>' + progress + "/" + total + '</b></div>' + progressBar(batch, batch.status === "awaiting_authors" ? "orange" : "") + '</div>' +
+      '<div class="progress-people">' + authorMiniList(batch) + '</div>' +
+      '<div class="mt-12"><div class="banner ' + (allConfirmed(batch) ? (batch.status === "archived" ? "green" : "blue") : "orange") + '"><span class="banner-icon">' + (allConfirmed(batch) ? (batch.status === "archived" ? "🏁" : "✅") : "⏳") + '</span><div>' +
+        esc(batchConfirmationNarrative(batch)) + '</div></div></div>' +
+      '</div></div>' +
+  '</div>';
+}
+
+function renderPaperAuthors(batch) {
+  const rows = state.db.authors.map(function (author) {
+    const u = authorUser(author);
+    const rec = confirmRecord(batch, author.userId);
+    const status = rec ? rec.status : "pending";
+    return '<tr class="' + (currentUser().id === author.userId ? "current-row" : "") + '">' +
+      '<td class="num"><b>' + author.order + '</b></td>' +
+      '<td><div class="author-cell">' + avatar(u, "sm") + '<div><div class="author-name">' + esc(u.name) + (currentUser().id === author.userId ? ' <span class="tag blue">当前身份</span>' : "") + '</div><div class="author-sub">' + esc(u.employeeNo) + '</div></div></div></td>' +
+      '<td><span class="role-tag">' + esc(author.role) + '</span>' + (author.role === "通讯作者" ? ' <span class="tag blue">通讯</span>' : "") + '</td>' +
+      '<td><span class="type-badge ' + (author.type === "外部" ? "external" : "internal") + '">' + esc(author.type) + '</span></td>' +
+      '<td>' + esc(author.institution) + '<div class="small subtle">' + esc(author.title) + '</div></td>' +
+      '<td>' + confirmBadge(status) + '</td>' +
+      '<td class="small muted">' + esc(rec && rec.at ? rec.at : "—") + '</td>' +
+      "</tr>";
+  }).join("");
+
+  return '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">👥 作者名单与确认状态</div><div class="card-sub">作者顺序、内外部标记与角色以 B2 冻结快照为准</div></div>' + lockBadge(batch) + '</div>' +
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>顺序</th><th>姓名 / 工号</th><th>角色</th><th>类型</th><th>单位 / 职称</th><th>B2 确认状态</th><th>确认时间</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+    "</div>";
+}
+
+function renderPaperMaterials(batch) {
+  const rows = [];
+  state.db.materials.forEach(function (material) {
+    const latest = latestVersion(material);
+    if (!latest) return;
+    const afterFreeze = batch && latest.uploadedAt > batch.freezeAt;
+    latest.files.forEach(function (file, fileIndex) {
+      rows.push('<tr>' +
+        '<td>' + (fileIndex === 0 ? '<div class="file-cell"><span class="file-ico">' + material.icon + '</span><b>' + esc(material.type) + '</b></div>' : '<span class="small subtle">↳ 同版本文件</span>') + '</td>' +
+        '<td><div class="file-cell"><span class="file-ico">' + (file.name.endsWith(".csv") ? "📈" : file.name.endsWith(".png") ? "🖼️" : file.name.endsWith(".pdf") ? "📄" : file.name.endsWith(".zip") ? "🗜️" : file.name.endsWith(".yaml") ? "⚙️" : "🧾") + '</span><span class="file-name">' + esc(file.name) + '</span></div></td>' +
+        '<td><span class="version-tag">' + esc(latest.version) + '</span>' + (afterFreeze ? ' <span class="new-after-freeze">冻结后新增</span>' : "") + '</td>' +
+        '<td class="nowrap">' + esc(file.size) + '</td>' +
+        '<td><code class="hash" title="' + esc(file.sha) + '">' + esc(file.sha.slice(0, 12)) + "…</code></td>" +
+        '<td class="nowrap">' + esc(userById(latest.uploadedBy).name) + '</td>' +
+        '<td class="nowrap small muted">' + esc(latest.uploadedAt) + '</td>' +
+        '<td><button class="btn btn-sm btn-ghost" data-action="material-history" data-key="' + esc(material.key) + '">历史版本（' + material.versions.length + '）</button></td>' +
+        "</tr>");
+    });
+  });
+
+  return '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">🗂️ 材料版本库</div><div class="card-sub">当前版本、历史版本与 SHA-256 摘要；历史版本不可覆盖</div></div><span class="tag">当前展示最新版本</span></div>' +
+    '<div class="card-body" style="padding-bottom:0">' +
+      '<div class="freeze-note"><span class="lock-ico">🔒</span><div><b>B2 冻结快照：论文 V2 / 代码 V1 / 原始数据 V1 / 配置 V1 / 日志 V1 / 结果 V1</b><span>冻结时间 ' + esc(batch.freezeAt) + '。原始数据 V2 在该时间后上传，因此不属于 B2 冻结范围；旧版本仍完整保留。</span></div></div>' +
+    '</div>' +
+    '<div class="table-wrap"><table class="data-table" style="min-width:1040px"><thead><tr><th>材料类型</th><th>文件名</th><th>版本号</th><th>大小</th><th>SHA-256 缩写</th><th>上传人</th><th>上传时间</th><th>操作</th></tr></thead><tbody>' + rows.join("") + "</tbody></table></div>" +
+    "</div>";
+}
+
+function renderPaperExperiments() {
+  const exp = state.db.experiment;
+  return '<div class="stack-16">' +
+    '<div class="card"><div class="card-body"><div class="run-card"><div><div class="flex-center gap-8"><span class="tag purple">实验任务</span><span class="tag green">运行成功</span></div><div class="run-title mt-8">' + esc(exp.task) + '</div><div class="run-sub">运行 ' + esc(exp.runId) + ' · 操作人李思远 · ' + esc(exp.startedAt) + ' 至 ' + esc(exp.finishedAt) + '</div></div>' +
+      '<div class="run-status"><button class="btn btn-primary" data-action="navigate" data-page="trace">🔎 查看追溯</button></div></div></div></div>' +
+    '<div class="grid-2">' +
+      '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">🧪 运行 R1</div><div class="card-sub">按运行时实际使用版本登记</div></div><span class="badge green">成功</span></div><div class="table-wrap"><table class="data-table" style="min-width:650px"><thead><tr><th>运行</th><th>代码版本</th><th>数据版本</th><th>参数</th><th>结果</th></tr></thead><tbody><tr>' +
+        '<td><b>R1</b></td><td><span class="version-tag">V1</span></td><td><span class="version-tag">V1</span></td><td class="mono small">bs=8, lr=1e-4, epochs=100</td><td><button class="trace-link" data-action="navigate" data-page="trace" data-file="res_metrics.csv">res_metrics.csv →</button></td></tr></tbody></table></div></div>' +
+      '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">🖥️ 软硬件环境</div><div class="card-sub">B2 已补充 CUDA / PyTorch 版本</div></div><span class="tag green">完整</span></div><div class="card-body"><div class="env-grid">' +
+        '<div class="env-item"><span>操作系统</span><b>' + esc(exp.env.os) + '</b></div><div class="env-item"><span>GPU</span><b>RTX 4090</b></div><div class="env-item"><span>CUDA</span><b>' + esc(exp.env.cuda) + '</b></div>' +
+        '<div class="env-item"><span>PyTorch</span><b>' + esc(exp.env.pytorch) + '</b></div><div class="env-item"><span>Python</span><b>' + esc(exp.env.python) + '</b></div><div class="env-item"><span>驱动</span><b>' + esc(exp.env.driver) + '</b></div>' +
+      '</div></div></div>' +
+    '</div>' +
+    '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">📊 结果文件与论文图对应</div><div class="card-sub">结果文件可反查运行与实际版本</div></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>文件</th><th>类型</th><th>生成时间</th><th>对应论文</th><th>操作</th></tr></thead><tbody>' +
+      exp.results.map(function (r) {
+        return '<tr><td><div class="file-cell"><span class="file-ico">' + r.icon + '</span><b>' + esc(r.file) + '</b></div></td><td>' + (r.kind === "table" ? "指标表格" : "图像结果") + '</td><td class="small muted">' + esc(r.generatedAt) + '</td><td><span class="tag orange">' + esc(r.paperFigure) + '</span></td><td><button class="btn btn-sm btn-ghost" data-action="navigate" data-page="trace" data-file="' + esc(r.file) + '">追溯</button></td></tr>';
+      }).join("") +
+    "</tbody></table></div></div>" +
+  "</div>";
+}
+
+function renderBatchHistory(user) {
+  const batches = state.db.batches.slice().sort(function (a, b) { return a.round - b.round; });
+  const cards = batches.map(function (batch) {
+    const expanded = state.expandedBatch === batch.id;
+    const progress = confirmedCount(batch);
+    const total = state.db.authors.length;
+    const isActive = !batch.ended;
+    let action = '<button class="btn btn-sm btn-ghost" data-action="batch-toggle" data-batch="' + esc(batch.id) + '">' + (expanded ? "收起当时内容" : "展开当时内容") + "</button>";
+    if (isActive && user.role === "admin") action += '<button class="btn btn-sm btn-primary" data-action="navigate" data-page="review">进入审核</button>';
+    if (isActive && ["lead", "coauthor"].includes(user.role)) action += '<button class="btn btn-sm btn-primary" data-action="navigate" data-page="confirm">查看确认</button>';
+    return '<div class="card batch-card ' + esc(batch.status) + '">' +
+      '<div class="batch-head"><div style="min-width:0"><div class="batch-title-line"><span class="batch-id">' + esc(batch.id) + '</span><span class="batch-round">第 ' + batch.round + ' 轮汇交</span>' + badge(batch.status) +
+        (isActive ? '<span class="tag blue">唯一未结束批次</span>' : '<span class="tag">已结束</span>') + lockBadge(batch) + '</div>' +
+        '<div class="batch-meta"><span>🧊 冻结：' + esc(batch.freezeAt) + '</span><span>📄 论文稿 ' + esc(batch.snapshot.paperVersion) + '</span><span>💻 代码 ' + esc(batch.snapshot.items.find(function (i) { return i.key === "code"; }).version) + '</span><span>🗂️ 数据 ' + esc(batch.snapshot.items.find(function (i) { return i.key === "data"; }).version) + '</span><span>👥 确认 ' + progress + "/" + total + '</span></div>' +
+        '<div class="mt-12"><div class="progress-head"><span>作者确认进度</span><b>' + progress + "/" + total + '</b></div>' + progressBar(batch, batch.status === "returned" ? "red" : batch.status === "archived" ? "green" : "orange") + '</div></div>' +
+        '<div class="batch-actions">' + action + "</div></div>" +
+      '<div class="batch-open"><div class="progress-people">' + authorMiniList(batch) + '</div>' +
+        (batch.status === "returned" ? '<div class="opinion-box"><b>管理员退回意见 · ' + esc(batch.returnedAt) + '</b>' + esc(batch.reviewOpinion) + '</div>' : "") +
+        (batch.status === "archived" ? '<div class="archive-box"><b>✅ 归档完成 · ' + esc(batch.archivedAt || "") + '</b>本批次已通过审核并归档，材料版本与确认记录只读保留。</div>' : "") +
+        (expanded ? renderBatchSnapshot(batch) : "") +
+      "</div></div>";
+  }).join("");
+
+  return '<div class="stack-16">' + cards + "</div>";
+}
+
+function renderBatchSnapshot(batch) {
+  const rows = snapshotRows(batch);
+  return '<div class="snapshot-panel"><div class="snapshot-head"><div class="snapshot-title">🔒 批次冻结快照 · ' + esc(batch.id) + '</div><span class="tag">只读 · 不可修改</span></div>' +
+    '<div class="snapshot-grid">' + rows.map(function (row) {
+      return '<div class="snapshot-version"><div><span>' + esc(row.type) + '</span><b>' + esc(row.files.length ? row.files.map(function (f) { return f.name; }).join(" / ") : "—") + '</b></div><span class="version-tag">' + esc(row.version) + '</span></div>';
+    }).join("") + "</div>" +
+    '<div class="snapshot-table snapshot-scroll"><table><thead><tr><th>材料类型</th><th>冻结版本</th><th>文件</th><th>SHA-256</th></tr></thead><tbody>' + rows.map(function (row) {
+      const sha = row.files.length ? row.files[0].sha.slice(0, 16) + "…" : "—";
+      return '<tr><td>' + esc(row.type) + '</td><td><span class="version-tag">' + esc(row.version) + '</span></td><td>' + (row.files.length ? row.files.map(function (f) { return esc(f.name); }).join("<br>") : "—") + '</td><td><span class="hash">' + esc(sha) + "</span></td></tr>";
+    }).join("") + "</tbody></table></div>" +
+    '<div class="grid-2 mt-12" style="gap:12px"><div><div class="small" style="font-weight:600">确认记录</div><div class="snapshot-table mt-8"><table><thead><tr><th>作者</th><th>状态</th><th>确认时间</th></tr></thead><tbody>' + batch.confirmations.map(function (c) {
+      return '<tr><td>' + esc(userById(c.userId).name) + '</td><td>' + confirmBadge(c.status) + '</td><td class="small muted">' + esc(c.at || "—") + '</td></tr>';
+    }).join("") + "</tbody></table></div></div>" +
+    '<div><div class="small" style="font-weight:600">冻结环境说明</div><div class="snapshot-table" style="padding:10px 12px;font-size:11.5px;line-height:1.7;color:#57606a">' + esc(batch.snapshot.environment) + '<div class="mt-8 small subtle">提交：' + esc(batch.submittedAt || "尚未提交") + '</div></div></div></div>' +
+  "</div>";
+}
+
+/* =========================================================
+   8. 作者确认
+   ========================================================= */
+function leadSubmitAvailability(batch) {
+  const user = currentUser();
+  if (!batch) return { disabled: true, reason: "当前没有可提交的批次。" };
+  if (user.id !== state.db.paper.ownerId) {
+    return { disabled: true, reason: "仅负责人李思远可提交审核；请通过右上角切换身份。" };
+  }
+  if (batch.ended) {
+    return { disabled: true, reason: "批次已结束（" + (STATUS_META[batch.status] || STATUS_META.draft).label + "），不能再提交。" };
+  }
+  if (!allConfirmed(batch)) {
+    const missing = state.db.authors.filter(function (a) {
+      const rec = confirmRecord(batch, a.userId);
+      return !rec || rec.status !== "confirmed";
+    }).map(function (a) { return userById(a.userId).name; });
+    return { disabled: true, reason: "尚差 " + missing.length + " 位作者确认（" + missing.join("、") + "），未达 4/4，不能提交审核。" };
+  }
+  if (batch.status === "pending_review") return { disabled: true, reason: "批次已于 " + (batch.submittedAt || "") + " 提交，等待管理员受理。", done: true };
+  if (batch.status === "reviewing") return { disabled: true, reason: "管理员已受理，批次进入审核中。", done: true };
+  if (batch.status === "confirm_complete") return { disabled: false, reason: "" };
+  return { disabled: true, reason: "当前批次状态不可提交审核。" };
+}
+
+function renderConfirmPage(user) {
+  const batch = displayBatch();
+  if (!batch) {
+    return '<div class="card"><div class="empty-state"><span class="empty-ico">📦</span><strong>没有可查看的批次</strong><p>请返回论文详情查看批次历史。</p><button class="btn btn-primary mt-16" data-action="navigate" data-page="paper">返回论文详情</button></div></div>';
+  }
+  const rec = confirmRecord(batch, user.id);
+  if (!rec) return renderForbidden();
+  const progress = confirmedCount(batch);
+  const total = state.db.authors.length;
+  const editable = confirmationEditable(batch);
+  const allDone = allConfirmed(batch);
+  const confirmDisabled = !editable || rec.status === "confirmed";
+  const withdrawDisabled = !editable || rec.status !== "confirmed";
+  const disputeDisabled = !editable || rec.status === "confirmed" || rec.status === "disputed";
+
+  function disabledReason(kind) {
+    if (!editable) {
+      if (batch.ended) return "批次已结束（" + (STATUS_META[batch.status] || STATUS_META.draft).label + "），确认操作已关闭。";
+      if (["pending_review", "reviewing"].includes(batch.status)) return "负责人已提交审核，确认记录已锁定。";
+      return "当前批次状态不可修改确认。";
+    }
+    if (kind === "confirm" && rec.status === "confirmed") return "你已确认，如需修改请先撤回确认。";
+    if (kind === "withdraw" && rec.status !== "confirmed") return "你尚未确认，无法撤回。";
+    if (kind === "dispute" && rec.status === "confirmed") return "请先撤回确认，再提出异议。";
+    if (kind === "dispute" && rec.status === "disputed") return "你已提出异议，本轮已结束；请联系负责人创建新批次。";
+    return "";
+  }
+
+  const confirmReason = confirmDisabled ? disabledReason("confirm") : "";
+  const withdrawReason = withdrawDisabled ? disabledReason("withdraw") : "";
+  const disputeReason = disputeDisabled ? disabledReason("dispute") : "";
+  const submitState = leadSubmitAvailability(batch);
+  const signerStatusText = {
+    confirmed: "你已确认本批次冻结内容。",
+    pending: "请核对冻结内容后确认；确认后不可直接修改。",
+    disputed: "你已提出异议，本轮汇交因此结束；负责人需按修改后的内容创建新批次。",
+    withdrawn: "你已撤回确认。"
+  }[rec.status] || "请核对冻结内容。";
+
+  return pageHead(
+    "作者确认 · " + esc(batch.id),
+    "作者确认",
+    "按批次冻结时的论文版本、代码版本与数据版本逐人确认。任何一位作者未确认，负责人都不能提交审核。",
+    badge(batch.status) + (batch.ended ? '<span class="tag">已结束</span>' : '<span class="tag blue">' + esc(batch.deadlineHint || "") + '</span>') + withdrawBatchButton(batch) + nextBatchButton(batch)
+  ) +
+  (batch.ended ? '<div class="banner ' + (batch.status === "archived" ? "green" : (batch.status === "returned" || batch.status === "disputed") ? "red" : "blue") + '"><span class="banner-icon">' + (batch.status === "archived" ? "🏁" : "🔒") + '</span><div><b>本批次已结束：' + esc((STATUS_META[batch.status] || STATUS_META.draft).label) + '</b>' +
+    (batch.status === "returned" ? "。管理员退回意见：" + esc(batch.reviewOpinion)
+      : batch.status === "archived" ? "。本批次已通过管理员审核并归档，冻结快照与确认记录只读保留。"
+      : batch.status === "disputed" ? "。本轮因作者提出异议而结束" + (batch.endReason ? "（理由：" + esc(batch.endReason) + "）" : "") + "。确认、提交与审核均已关闭；负责人需按修改后的内容创建新批次，全部作者重新确认。旧快照与确认记录只读保留。"
+      : batch.status === "withdrawn" ? "。本轮已由负责人整体撤回" + (batch.endReason ? "（原因：" + esc(batch.endReason) + "）" : "") + "。确认与提交均已关闭；需要送审时由负责人创建新批次。旧快照与确认记录只读保留。"
+      : "。当前批次已退出确认流程，确认操作已关闭。") + '</div></div>' :
+    (["pending_review", "reviewing"].includes(batch.status) ? '<div class="banner purple"><span class="banner-icon">🔒</span><div><b>本批次已提交审核，确认记录已锁定。</b>负责人提交于 ' + esc(batch.submittedAt) + '，当前状态：' + esc((STATUS_META[batch.status] || STATUS_META.draft).label) + '。作者不能再确认、撤回或提出异议。</div></div>' : "")) +
+  '<div class="card mt-16"><div class="card-body" style="padding:16px 18px"><div class="row-between wrap"><div><div class="flex-center gap-8 wrap"><span class="batch-id">' + esc(batch.id) + '</span><b style="font-size:15px">第 ' + batch.round + ' 轮汇交</b>' + badge(batch.status) + lockBadge(batch) + '</div>' +
+    '<div class="small muted mt-8">' + (batch.ended
+      ? (function () {
+          const at = batch.endedAt || batch.archivedAt || batch.returnedAt || "";
+          return (at ? "本批次已于 " + esc(at) + " 结束" : "本批次已结束")
+            + " · 冻结内容与确认记录只读保留，需要送审请创建新批次";
+        })()
+      : "截止 " + esc(batch.deadline) + " · " + esc(batch.deadlineHint) + " · 冻结后论文、作者、材料版本均不可修改") + '</div></div>' +
+    '<div style="min-width:170px"><div class="progress-head"><span>作者确认</span><b>' + progress + "/" + total + '</b></div>' + progressBar(batch, allDone ? "green" : "orange") + '</div></div>' +
+    '<div class="progress-people">' + authorMiniList(batch) + '</div></div></div>' +
+  '<div class="confirm-layout mt-16">' +
+    '<div class="confirm-main stack-16">' +
+      '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">🔒 本批次冻结内容摘要</div><div class="card-sub">发起确认即冻结；内容只读，页面展示的是 ' + esc(batch.id) + ' 当时快照</div></div><span class="lock-badge"><span class="lock-ico">🔒</span>已冻结</span></div><div class="card-body">' +
+        '<div class="flex-center gap-10 wrap" style="justify-content:space-between"><div><div class="small subtle">论文题目</div><div style="font-weight:600;font-size:13px;line-height:1.6">' + esc(state.db.paper.title) + '</div></div><span class="paper-code">' + esc(state.db.paper.code) + '</span></div>' +
+        '<div class="version-summary mt-16">' +
+          ((batch.snapshot && batch.snapshot.items) || []).map(function (item) {
+            const labels = { paper: "论文稿版本", code: "代码版本", data: "原始数据版本",
+                             config: "实验配置", log: "运行日志", result: "结果文件" };
+            const v = materialVersion(item.key, item.version);
+            const file = v && v.files && v.files.length
+              ? v.files.map(function (f) { return f.name; }).join(" / ") : "";
+            return '<div class="version-box"><span>' + esc(labels[item.key] || item.type) + '</span><b>' + esc(item.version)
+              + '</b><small>' + esc(file) + '</small></div>';
+          }).join("") +
+        '</div>' +
+      '</div></div>' +
+      '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">🧾 本批次确认记录</div><div class="card-sub">记录会随确认 / 撤回 / 异议实时更新</div></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>作者</th><th>角色</th><th>确认状态</th><th>确认时间</th><th>说明</th></tr></thead><tbody>' +
+        batch.confirmations.map(function (c) {
+          const u = userById(c.userId);
+          return '<tr><td><div class="author-cell">' + avatar(u, "sm") + '<span class="author-name">' + esc(u.name) + '</span></div></td><td>' + esc(authorByUserId(c.userId).role) + '</td><td>' + confirmBadge(c.status) + '</td><td class="small muted">' + esc(c.at || "—") + '</td><td class="small muted">' + esc(c.note || "—") + '</td></tr>';
+        }).join("") +
+      "</tbody></table></div></div>" +
+    '</div>' +
+    '<div class="confirm-side">' +
+      '<div class="card signer-card"><div class="signer-head">' + avatar(user, "lg") + '<div><div class="signer-name">' + esc(user.name) + '</div><div class="signer-role">' + esc(user.roleLabel + " · " + user.title) + '</div></div></div>' +
+        '<div class="mt-12">' + confirmBadge(rec.status) + '</div><p class="small muted mt-8" style="line-height:1.7">' + esc(signerStatusText) + '</p>' +
+        '<div class="action-stack confirm-actions">' +
+          '<button class="btn btn-primary btn-block" data-action="confirm-author"' + (confirmDisabled ? ' disabled title="' + esc(confirmReason) + '"' : "") + '>✅ 确认本批次内容</button>' +
+          (confirmReason ? '<div class="disabled-reason">' + esc(confirmReason) + '</div>' : "") +
+          '<button class="btn btn-ghost btn-block" data-action="withdraw-confirm"' + (withdrawDisabled ? ' disabled title="' + esc(withdrawReason) + '"' : "") + '>↩️ 撤回确认</button>' +
+          (withdrawReason ? '<div class="disabled-reason">' + esc(withdrawReason) + '</div>' : "") +
+          '<button class="btn btn-danger btn-block" data-action="dispute-open"' + (disputeDisabled ? ' disabled title="' + esc(disputeReason) + '"' : "") + '>⚠️ 提出异议</button>' +
+          (disputeReason ? '<div class="disabled-reason">' + esc(disputeReason) + '</div>' : "") +
+        '</div>' +
+      '</div>' +
+      '<div class="card submission-card"><div class="card-head"><div class="card-title-group"><div class="card-title">📨 负责人提交</div><div class="card-sub">仅负责人李思远可执行</div></div><span class="tag ' + (submitState.disabled ? "orange" : "green") + '">' + (submitState.disabled ? "待满足条件" : "可提交") + '</span></div><div class="card-body">' +
+        '<div class="progress-head"><span>全批次作者确认</span><b>' + progress + "/" + total + '</b></div>' +
+        '<div class="submit-state ' + (submitState.disabled ? (submitState.done ? "done" : "wait") : "ready") + '">' + (submitState.disabled ? (submitState.done ? "⏳ 已提交，等待管理员受理。" : "⏳ 尚未满足提交条件。") : "✅ 4/4 已全部确认，现在可以提交管理员审核。") + '</div>' +
+        '<button class="btn btn-primary btn-block mt-12" data-action="lead-submit"' + (submitState.disabled ? ' disabled title="' + esc(submitState.reason) + '"' : "") + '>🚀 提交审核</button>' +
+        (submitState.disabled ? '<div class="disabled-reason">' + esc(submitState.reason) + '</div>' : '<div class="small muted mt-8">提交后冻结内容与确认记录将只读，等待管理员受理。</div>') +
+      "</div></div>" +
+    "</div>" +
+  "</div>";
+}
+
+/* =========================================================
+   9. 管理员审核
+   ========================================================= */
+function renderReviewPage(user) {
+  if (!isAdmin(user)) return renderForbidden();
+  const batch = displayBatch();
+  if (!batch) {
+    return pageHead("管理员审核", "管理员审核", "当前没有可审核的批次。", '<button class="btn btn-ghost" data-action="navigate" data-page="paper">查看论文详情</button>') +
+      '<div class="card"><div class="empty-state"><span class="empty-ico">🗃️</span><strong>当前没有未结束批次</strong><p>历史批次与审核意见可在论文详情中查看。</p></div></div>';
+  }
+  const progress = confirmedCount(batch);
+  const total = state.db.authors.length;
+  const allDone = allConfirmed(batch);
+  const submitted = Boolean(batch.submittedAt);
+  const reviewing = batch.status === "reviewing";
+  const actionState = {
+    accept: reviewActionAvailability("accept", batch),
+    pass: reviewActionAvailability("pass", batch),
+    return: reviewActionAvailability("return", batch)
+  };
+
+  const step1Class = allDone ? "done" : batch.status === "returned" && !allDone ? "error" : "active";
+  const step2Class = submitted ? "done" : allDone && !batch.ended ? "active" : "todo";
+  const step3Class = batch.acceptedAt ? "done" : batch.status === "pending_review" ? "active" : batch.status === "returned" && submitted ? "error" : "todo";
+  const step4Class = batch.status === "archived" ? "done" : reviewing ? "active" : batch.status === "returned" ? "error" : "todo";
+
+  const stepStrip = '<div class="step-strip">' +
+    reviewStep("1", "作者确认", progress + "/" + total + (allDone ? " · 已完成" : " · 待" + missingAuthorNames(batch)), step1Class) +
+    reviewStep("2", "负责人提交", submitted ? batch.submittedAt : "尚未提交", step2Class) +
+    reviewStep("3", "管理员受理", batch.acceptedAt ? batch.acceptedAt : batch.status === "pending_review" ? "待受理" : "未受理", step3Class) +
+    reviewStep("4", "通过并归档", batch.status === "archived" ? batch.archivedAt : batch.status === "returned" ? "已退回" : "待完成", step4Class) +
+  "</div>";
+
+  const resultBanner = batch.status === "archived"
+    ? '<div class="review-result archived"><div class="review-result-title">🏁 本批次已通过并归档</div><p>归档时间：' + esc(batch.archivedAt || "") + '。批次冻结内容、确认记录和审核结论均只读保留。</p></div>'
+    : batch.status === "returned"
+      ? '<div class="review-result returned"><div class="review-result-title">↩️ 本批次已退回修改</div><p>退回时间：' + esc(batch.returnedAt || "") + '。本批次已结束，旧快照仍完整保留。</p><div class="opinion-inline"><b>退回意见：</b>' + esc(batch.reviewOpinion) + '</div></div>'
+      : "";
+
+  const authorRows = state.db.authors.map(function (a) {
+    const u = authorUser(a);
+    const rec = confirmRecord(batch, a.userId);
+    return '<tr><td class="num"><b>' + a.order + '</b></td><td><div class="author-cell">' + avatar(u, "sm") + '<div><div class="author-name">' + esc(u.name) + '</div><div class="author-sub">' + esc(u.employeeNo) + '</div></div></div></td>' +
+      '<td><span class="role-tag">' + esc(a.role) + '</span></td><td><span class="type-badge ' + (a.type === "外部" ? "external" : "internal") + '">' + esc(a.type) + '</span></td>' +
+      '<td>' + confirmBadge(rec.status) + '</td><td class="small muted">' + esc(rec.at || "—") + '</td><td class="small muted">' + (rec.note ? esc(rec.note) : "—") + '</td></tr>';
+  }).join("");
+
+  const materialRows = snapshotRows(batch).map(function (row) {
+    const sha = row.files.length ? row.files[0].sha.slice(0, 16) + "…" : "—";
+    return '<tr><td><b>' + esc(row.type) + '</b></td><td><span class="version-tag">' + esc(row.version) + '</span></td><td>' + (row.files.length ? row.files.map(function (f) { return esc(f.name); }).join("<br>") : "—") + '</td><td><span class="hash">' + esc(sha) + '</span></td><td class="small muted">' + esc(row.uploadedAt) + '</td><td><span class="snapshot-check">🔒 冻结</span></td></tr>';
+  }).join("");
+
+  const gateText = !allDone
+    ? "当前作者确认 " + progress + "/" + total + "，未达 4/4。受理与通过按钮禁用；管理员端不能越过作者确认。"
+    : !submitted
+      ? "作者已 4/4 确认完成，等待负责人李思远提交审核后方可受理。"
+      : batch.status === "pending_review"
+        ? "负责人已提交，当前待受理。受理后可作出通过或退回决定。"
+        : batch.status === "reviewing"
+          ? "批次已受理，正在审核中。可核对材料与实验环境后通过归档，或退回修改。"
+          : batch.status === "archived"
+            ? "本批次已完成归档，审核操作已关闭。"
+            : "本批次已退回修改，审核操作已关闭。";
+
+  return pageHead(
+    "管理员审核 · " + esc(batch.id),
+    "管理员审核",
+    "核对作者逐人确认记录、冻结材料版本与实验环境信息，再作出受理、通过或退回决定。",
+    badge(batch.status) + '<button class="btn btn-ghost" data-action="navigate" data-page="paper" data-tab="batches">📚 论文与批次历史</button>'
+  ) +
+  resultBanner +
+  '<div class="banner ' + (allDone ? "green" : "orange") + '"><span class="banner-icon">' + (allDone ? "🔓" : "🔒") + '</span><div style="flex:1;min-width:0">' + lockBadge(batch) + '<span style="margin-left:8px">作者确认 <b>' + progress + "/" + total + '</b>' + (allDone ? " · 已全部确认" : " · " + esc(missingAuthorNames(batch)) + "待确认，未达 4/4") + '</span><div class="mt-8" style="max-width:560px">' + progressBar(batch, allDone ? "green" : "orange") + '</div></div></div>' +
+  '<div class="mt-16">' + stepStrip + "</div>" +
+  '<div class="grid-2 mt-16">' +
+    '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">👥 作者名单状态</div><div class="card-sub">姓名、角色、确认状态与确认时间</div></div><span class="badge ' + (allDone ? "green" : "orange") + '">' + progress + "/" + total + '</span></div><div class="table-wrap"><table class="data-table" style="min-width:760px"><thead><tr><th>顺序</th><th>姓名 / 工号</th><th>角色</th><th>类型</th><th>状态</th><th>确认时间</th><th>说明</th></tr></thead><tbody>' + authorRows + '</tbody></table></div></div>' +
+    '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">🖥️ 实验环境说明</div><div class="card-sub">B2 已补齐 B1 缺失的 CUDA / PyTorch 版本</div></div><span class="tag green">信息完整</span></div><div class="card-body">' +
+      '<div class="env-grid">' +
+        '<div class="env-item"><span>操作系统</span><b>Ubuntu 22.04</b></div><div class="env-item"><span>GPU</span><b>RTX 4090</b></div><div class="env-item"><span>CUDA</span><b>12.1</b></div>' +
+        '<div class="env-item"><span>PyTorch</span><b>2.3.0</b></div><div class="env-item"><span>Python</span><b>3.10.13</b></div><div class="env-item"><span>驱动</span><b>535.129</b></div>' +
+      '</div>' +
+      '<div class="resolved-box mt-16"><span>✅</span><div><b>已解决 B1 退回问题：</b>B1 退回意见为"运行环境说明缺少关键软件版本，请补充 CUDA、PyTorch 版本"；B2 已补充 CUDA 12.1 与 PyTorch 2.3.0。</div></div>' +
+    "</div></div>" +
+  "</div>" +
+  '<div class="card mt-16"><div class="card-head"><div class="card-title-group"><div class="card-title">🗂️ 冻结材料清单</div><div class="card-sub">仅展示 B2 冻结版本，不随后续材料上传变化</div></div><span class="lock-badge"><span class="lock-ico">🔒</span>已验证快照</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>材料类型</th><th>版本</th><th>文件</th><th>SHA-256 缩写</th><th>上传时间</th><th>状态</th></tr></thead><tbody>' + materialRows + "</tbody></table></div></div>" +
+  '<div class="review-actionbar"><div class="action-gate"><div class="action-gate-title">' + (allDone ? "✅" : "⏳") + " 审核操作门槛</div><div class=\"action-gate-text\">" + esc(gateText) + '</div></div>' +
+    '<div class="action-buttons">' +
+      '<div class="btn-wrap"><button class="btn btn-cyan" data-action="review-accept"' + (actionState.accept.disabled ? ' disabled title="' + esc(actionState.accept.reason) + '"' : "") + '>📥 受理</button>' + (actionState.accept.reason ? '<span class="action-reason">' + esc(actionState.accept.reason) + "</span>" : "") + "</div>" +
+      '<div class="btn-wrap"><button class="btn btn-green" data-action="review-pass-open"' + (actionState.pass.disabled ? ' disabled title="' + esc(actionState.pass.reason) + '"' : "") + '>✅ 通过</button>' + (actionState.pass.reason ? '<span class="action-reason">' + esc(actionState.pass.reason) + "</span>" : "") + "</div>" +
+      '<div class="btn-wrap"><button class="btn btn-danger" data-action="review-return-open"' + (actionState.return.disabled ? ' disabled title="' + esc(actionState.return.reason) + '"' : "") + '>↩️ 退回</button>' + (actionState.return.reason ? '<span class="action-reason">' + esc(actionState.return.reason) + "</span>" : "") + "</div>" +
+    "</div>" +
+  "</div>";
+}
+
+function reviewStep(index, label, meta, cls) {
+  const icon = cls === "done" ? "✓" : cls === "error" ? "!" : index;
+  return '<div class="step ' + cls + '"><span class="step-index">' + icon + '</span><div class="step-body"><div class="step-label">' + esc(label) + '</div><div class="step-meta">' + esc(meta) + "</div></div></div>";
+}
+
+function reviewActionAvailability(kind, batch) {
+  if (!batch) return { disabled: true, reason: "没有可审核的批次。" };
+  if (batch.ended) {
+    return { disabled: true, reason: "批次已结束（" + (STATUS_META[batch.status] || STATUS_META.draft).label + "），不能再次操作。" };
+  }
+  if (kind === "return") {
+    return { disabled: false, reason: "" };
+  }
+  if (!allConfirmed(batch)) {
+    return { disabled: true, reason: "作者确认未完成（" + confirmedCount(batch) + "/" + state.db.authors.length + "），未达 4/4，不能" + (kind === "accept" ? "受理" : "通过") + "。" };
+  }
+  if (!batch.submittedAt) {
+    return { disabled: true, reason: "负责人尚未提交审核，暂不能" + (kind === "accept" ? "受理" : "通过") + "。" };
+  }
+  if (kind === "accept") {
+    if (batch.status === "reviewing") return { disabled: true, reason: "本批次已受理，正在审核中。" };
+    if (batch.status !== "pending_review") return { disabled: true, reason: "当前状态不可受理。" };
+    return { disabled: false, reason: "" };
+  }
+  if (kind === "pass") {
+    if (batch.status === "pending_review") return { disabled: true, reason: "请先点击「受理」，再作出通过决定。" };
+    if (batch.status !== "reviewing") return { disabled: true, reason: "当前状态不可通过。" };
+    return { disabled: false, reason: "" };
+  }
+  return { disabled: true, reason: "未知操作。" };
+}
+
+/* =========================================================
+   10. 实验追溯
+   ========================================================= */
+function renderTracePage(user) {
+  const exp = state.db.experiment;
+  const result = exp.results.find(function (r) { return r.file === state.traceFile; }) || exp.results[0];
+
+  const fileButtons = exp.results.map(function (r) {
+    return '<button type="button" class="trace-file-btn ' + (r.file === result.file ? "active" : "") + '" data-action="trace-file" data-file="' + esc(r.file) + '" aria-pressed="' + (r.file === result.file) + '">' +
+      '<span class="trace-file-ico">' + r.icon + '</span><span class="trace-file-main"><span class="trace-file-name">' + esc(r.file) + '</span><span class="trace-file-meta">' + esc(r.kind === "table" ? "指标数据 · " : "图像结果 · ") + esc(r.size) + '</span><span class="trace-file-tag">' + esc(r.paperFigure) + "</span></span></button>";
+  }).join("");
+
+  return pageHead(
+    "实验 · 追溯",
+    "实验追溯",
+    "从结果文件反查实验运行，固定展示运行时实际使用的代码版本与数据版本，而不是材料库当前最新版。",
+    '<span class="badge green">R1 运行成功</span><button class="btn btn-ghost" data-action="navigate" data-page="paper">📚 论文详情</button>'
+  ) +
+  '<div class="trace-layout">' +
+    '<div class="card file-panel"><div class="card-head"><div class="card-title-group"><div class="card-title">📁 结果文件</div><div class="card-sub">结果版本 V1 · 共 ' + exp.results.length + ' 个</div></div><span class="tag orange">论文图 3</span></div><div class="file-list">' + fileButtons + '</div></div>' +
+    '<div class="trace-main">' +
+      '<div class="card"><div class="trace-header"><div class="trace-header-top"><div style="min-width:0"><div class="eyebrow" style="margin-bottom:3px">结果文件</div><div class="trace-title">' + esc(result.file) + '</div><div class="trace-sub">' + esc(result.description) + '</div></div><div class="text-right"><span class="tag orange">' + esc(result.paperFigure) + '</span><div class="small subtle mt-8">生成于 ' + esc(result.generatedAt) + '</div><div class="small subtle">SHA-256：' + esc(result.sha.slice(0, 12)) + "…</div></div></div>" +
+        '<div class="trace-chain"><span class="chain-node highlight"><strong>' + esc(result.file) + '</strong></span><span class="chain-arrow">→</span><span class="chain-node">运行 <strong>R1</strong></span><span class="chain-arrow">→</span><span class="chain-node highlight">代码 <strong>V1</strong></span><span class="chain-arrow">+</span><span class="chain-node highlight">数据 <strong>V1</strong></span><span class="chain-arrow">→</span><span class="chain-node">' + esc(result.paperFigure) + '</span></div>' +
+      '</div></div>' +
+      '<div class="version-cards">' +
+        '<div class="version-card actual"><div class="version-top"><span>实际使用代码版本</span><span class="actual-chip">运行时快照</span></div><b>V1</b><div class="version-file">segmentation-code_V1.zip</div><div class="version-current">当前最新：<strong>V1</strong> · 与运行版本一致</div></div>' +
+        '<div class="version-card actual mismatch"><div class="version-top"><span>实际使用数据版本</span><span class="actual-chip">固定使用</span></div><b>V1</b><div class="version-file">rawdata_medical_image_V1.zip</div><div class="version-current">当前最新：<strong>V2</strong> · 本次运行未使用</div></div>' +
+        '<div class="version-card actual"><div class="version-top"><span>实际使用配置版本</span><span class="actual-chip">运行时快照</span></div><b>V1</b><div class="version-file">train_config_V1.yaml</div><div class="version-current">当前最新：<strong>V1</strong> · 与运行版本一致</div></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">⚙️ 运行参数与软硬件环境</div><div class="card-sub">R1 实际运行登记</div></div></div><div class="card-body">' +
+        '<div class="param-grid">' + exp.params.map(function (p) { return '<div class="param-item"><span>' + esc(p.label) + '</span><b>' + esc(p.value) + '</b></div>'; }).join("") + '</div>' +
+        '<hr class="divider"><div class="section-title" style="font-size:13px">软硬件环境</div><div class="env-cards mt-8">' +
+          '<span class="env-chip">OS <b>' + esc(exp.env.os) + '</b></span><span class="env-chip">GPU <b>' + esc(exp.env.gpu) + '</b></span><span class="env-chip">CUDA <b>' + esc(exp.env.cuda) + '</b></span><span class="env-chip">PyTorch <b>' + esc(exp.env.pytorch) + '</b></span><span class="env-chip">Python <b>' + esc(exp.env.python) + '</b></span><span class="env-chip">驱动 <b>' + esc(exp.env.driver) + '</b></span>' +
+        '</div><div class="small subtle mt-12">运行窗口：' + esc(exp.startedAt) + ' 至 ' + esc(exp.finishedAt) + ' · 操作人李思远</div>' +
+      "</div></div>" +
+      '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">🧾 运行日志</div><div class="card-sub">run_R1_train.log · 版本 V1 · 只读片段</div></div><button class="btn btn-sm btn-ghost" data-action="material-history" data-key="log">查看日志历史版本</button></div><div class="card-body"><pre class="log-block">' + esc(exp.logs) + '</pre></div></div>' +
+      '<div class="why-box"><b>为什么显示 V1 而不是最新的数据 V2？</b>实验追溯以运行登记版本为准。R1 启动时挂载 rawdata_medical_image_V1，后续 V2 上传不会改变历史运行的版本记录；若需基于 V2 重跑，应创建新的运行并重新登记实际使用版本。<button class="btn-link" data-action="material-history" data-key="data">查看原始数据版本历史 →</button></div>' +
+    "</div>" +
+  "</div>";
+}
+
+/* =========================================================
+   11. 共享申请
+   ========================================================= */
+function renderSharingPage(user) {
+  const myRequests = requestsForViewer().slice().sort(function (a, b) { return b.submittedAt.localeCompare(a.submittedAt); });
+  const pending = pendingRequests();
+  const authRows = [
+    { key: "code", version: "V1" },
+    { key: "data", version: "V2" },
+    { key: "config", version: "V1" }
+  ];
+
+  const requestRows = myRequests.map(function (req) {
+    const downloadable = req.status === "approved" && canDownload(user, req.materialKey, req.version);
+    let downloadReason = "";
+    if (req.status === "pending") downloadReason = "申请审批通过后方可下载。";
+    else if (req.status === "rejected") downloadReason = "申请已驳回，无下载权限。";
+    else if (!isViewer(user)) downloadReason = "下载仅对已获授权的数据使用者开放。";
+    const label = materialLabel(req.materialKey, req.version);
+    const scopeNote = versionScopeNote(req.materialKey, req.version);
+    const scopeTag = scopeNote
+      ? '<div class="small subtle">非 ' + esc(displayBatch().id) + ' 冻结版本</div>' : "";
+    return '<tr><td><code>' + esc(req.id) + '</code></td><td><b>' + esc(label) + '</b>' + scopeTag + '</td><td><div class="reason-text">' + esc(req.reason) + '</div></td><td class="small muted nowrap">' + esc(req.submittedAt) + '</td><td>' + requestBadge(req.status) +
+      (req.reviewNote ? '<div class="small subtle" style="max-width:180px;margin-top:3px">' + esc(req.reviewNote) + '</div>' : "") + '</td>' +
+      '<td><div class="download-cell"><button class="btn btn-sm ' + (downloadable ? "btn-primary" : "btn-ghost") + '" data-action="sharing-download" data-key="' + esc(req.materialKey) + '" data-version="' + esc(req.version) + '" data-label="' + esc(label) + '"' + (downloadable ? "" : ' disabled title="' + esc(downloadReason) + '"') + '>⬇️ 下载</button>' +
+      (!downloadable ? '<span class="inline-hint">' + esc(downloadReason) + "</span>" : "") + "</div></td></tr>";
+  }).join("");
+
+  const authRowsHtml = authRows.map(function (row) {
+    const grant = findGrant(row.key, row.version);
+    const pendingReq = pending.find(function (r) { return r.materialKey === row.key && r.version === row.version; });
+    const label = materialLabel(row.key, row.version);
+    let statusHtml = '<span class="auth-status denied">未授权</span>';
+    if (grant) statusHtml = '<span class="auth-status granted">● 已授权</span>';
+    else if (pendingReq) statusHtml = '<span class="auth-status pending">● 审批中</span>';
+    let reason = "";
+    if (!grant) {
+      reason = pendingReq ? "审批通过后方可下载。" : "当前账号未获该版本授权，下载按钮已禁用。";
+    } else if (!isViewer(user)) {
+      reason = "下载仅对已获授权的数据使用者开放。";
+    }
+    const downloadable = Boolean(grant) && isViewer(user);
+    return '<tr><td><b>' + esc(label) + "</b><div class=\"small subtle\">" + esc(row.key === "code" ? "segmentation-code_V1.zip" : row.key === "data" ? "rawdata_medical_image_V2.zip" : "train_config_V1.yaml") + '</div></td><td>' + statusHtml + '</td>' +
+      '<td class="small muted">' + (grant ? esc(grant.source || "共享审批") + '<div class="small subtle">' + esc(grant.grantedAt) + "</div>" : pendingReq ? "审批中 · " + esc(pendingReq.id) : "—") + '</td>' +
+      '<td><div class="download-cell"><button class="btn btn-sm ' + (downloadable ? "btn-primary" : "btn-ghost") + '" data-action="sharing-download" data-key="' + esc(row.key) + '" data-version="' + esc(row.version) + '" data-label="' + esc(label) + '"' + (downloadable ? "" : ' disabled title="' + esc(reason) + '"') + '>⬇️ 下载</button>' +
+      (!downloadable ? '<span class="inline-hint">' + esc(reason) + "</span>" : "") + "</div></td></tr>";
+  }).join("");
+
+  const approvalCards = pending.length ? pending.map(function (req) {
+    const applicant = userById(req.applicantId);
+    const scopeNote = versionScopeNote(req.materialKey, req.version);
+    return '<div class="approval-card"><div class="approval-top"><div class="approval-main"><div class="approval-title">' + esc(applicant.name) + " 申请 " + esc(materialLabel(req.materialKey, req.version)) + '</div><div class="approval-meta">' + esc(req.id) + " · 提交于 " + esc(req.submittedAt) + '</div></div><div class="approval-actions">' +
+      '<button class="btn btn-sm btn-green" data-action="request-approve" data-request="' + esc(req.id) + '"' + (!isAdmin(user) ? ' disabled title="仅管理员可审批共享申请"' : "") + '>同意</button>' +
+      '<button class="btn btn-sm btn-danger" data-action="request-reject-open" data-request="' + esc(req.id) + '"' + (!isAdmin(user) ? ' disabled title="仅管理员可审批共享申请"' : "") + '>驳回</button></div></div>' +
+      '<div class="approval-reason"><b>申请理由：</b>' + esc(req.reason) + "</div>" +
+      (scopeNote ? '<div class="inline-warn mt-8">⚠ ' + esc(scopeNote) + "</div>" : "") +
+      (!isAdmin(user) ? '<div class="inline-warn mt-8">当前为' + esc(user.roleLabel) + '视角，仅管理员可审批。</div>' : "") + "</div>";
+  }).join("") : '<div class="empty-mini"><span>✅</span>当前没有待审批的共享申请。</div>';
+
+  return pageHead(
+    "共享 · 受控下载",
+    "共享申请",
+    "数据使用者按材料版本发起申请，管理员逐条审批；下载按钮严格按授权范围控制。",
+    '<button class="btn btn-primary" data-action="request-new-open"' + (!isViewer(user) ? ' disabled title="仅数据使用者可发起共享申请"' : "") + '>＋ 发起共享申请</button>'
+  ) +
+  '<div class="card"><div class="card-head"><div class="card-title-group"><div class="card-title">🧑‍💼 我的申请 <span class="role-view-tag">数据使用者视角 · 刘洋</span></div><div class="card-sub">申请审批通过后，对应材料版本才会出现在可下载授权范围</div></div></div>' +
+    '<div class="table-wrap mt-12"><table class="data-table" style="min-width:920px"><thead><tr><th>申请编号</th><th>材料版本</th><th>申请理由</th><th>提交时间</th><th>状态</th><th>下载</th></tr></thead><tbody>' + requestRows + "</tbody></table></div></div>" +
+  '<div class="card mt-16"><div class="card-head"><div class="card-title-group"><div class="card-title">📥 我的授权范围</div><div class="card-sub">已授权可下载，未授权按钮禁用并说明原因</div></div><span class="tag green">按版本授权</span></div><div class="table-wrap"><table class="data-table" style="min-width:760px"><thead><tr><th>材料版本</th><th>授权状态</th><th>授权来源 / 时间</th><th>下载</th></tr></thead><tbody>' + authRowsHtml + "</tbody></table></div></div>" +
+  '<div class="card mt-16"><div class="card-head"><div class="card-title-group"><div class="card-title">🛡️ 待我审批 <span class="role-view-tag">管理员视角 · 王建国</span></div><div class="card-sub">同意后立即授予对应材料版本下载权限；驳回需填写理由</div></div><span class="badge ' + (pending.length ? "orange" : "green") + '">' + pending.length + ' 条待审批</span></div><div class="approval-list">' + approvalCards + "</div></div>";
+}
+
+/* =========================================================
+   12. 人员与账号管理
+   ========================================================= */
+function renderPeoplePage(user) {
+  if (!isAdmin(user)) return renderForbidden();
+  const people = ["admin", "lead", "zhang", "chen", "zhao", "viewer"].map(function (id) { return state.db.users[id]; });
+  const internalCount = people.filter(function (p) { return p.type === "内部"; }).length;
+  const externalCount = people.length - internalCount;
+  const rows = people.map(function (p) {
+    const self = p.id === user.id;
+    const active = p.accountStatus === "active";
+    return '<tr><td><div class="account-cell">' + avatar(p, "sm") + '<div><div class="account-name">' + esc(p.name) + (self ? ' <span class="tag blue">当前</span>' : "") + '</div><div class="account-sub">' + esc(p.account) + '</div></div></div></td>' +
+      '<td class="mono">' + esc(p.employeeNo) + '</td>' +
+      '<td><span class="type-badge ' + (p.type === "外部" ? "external" : "internal") + '">' + esc(p.type) + '</span></td>' +
+      '<td>' + esc(p.title) + '</td>' +
+      '<td>' + esc(p.inInstitute) + '</td>' +
+      '<td><span class="flex-center gap-6"><span class="status-dot ' + (active ? "" : "off") + '"></span><span class="badge ' + (active ? "green" : "gray") + '">' + (active ? "正常" : "停用") + '</span></span></td>' +
+      '<td><span class="role-tag">' + esc(p.roleLabel) + '</span></td>' +
+      '<td><div class="download-cell"><button class="btn btn-sm ' + (active ? "btn-danger" : "btn-ghost") + '" data-action="people-toggle" data-user-id="' + esc(p.id) + '"' + (self ? ' disabled title="不能停用当前登录账号"' : "") + '>' + (active ? "停用账号" : "启用账号") + '</button>' + (self ? '<span class="inline-hint">当前登录账号</span>' : "") + "</div></td></tr>";
+  }).join("");
+
+  return pageHead(
+    "人员 · 账号",
+    "人员与账号管理",
+    "维护研究所内外部人员、角色与账号状态。账号停用后无法登录，也不能通过身份切换进入系统。",
+    '<span class="badge purple">管理员权限</span><button class="btn btn-ghost" data-action="navigate" data-page="todo">返回待办</button>'
+  ) +
+  '<div class="card"><div class="card-body tight"><div class="flex-center gap-12 wrap"><span class="institute-logo">ISC</span><span class="institute-name">' + esc(state.db.institute.name) + '<span class="institute-code">' + esc(state.db.institute.code) + '</span></span><span class="small muted">人员 ' + people.length + ' 人（内部 ' + internalCount + ' / 外部 ' + externalCount + '） · 负责人 王建国</span></div></div></div>' +
+  '<div class="card mt-16"><div class="card-head"><div class="card-title-group"><div class="card-title">👥 人员与账号清单</div><div class="card-sub">姓名、工号、类型、职称、在所状态、账号状态与角色</div></div><span class="tag">共 ' + people.length + ' 人</span></div><div class="table-wrap"><table class="data-table" style="min-width:1080px"><thead><tr><th>姓名 / 账号</th><th>工号</th><th>类型</th><th>职称</th><th>在所状态</th><th>账号状态</th><th>角色</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="card-foot"><div class="people-note">🔐 停用账号仅影响登录与身份切换，不删除历史确认、提交与审批记录。当前登录账号不能被自己停用。</div></div></div>';
+}
+
+/* =========================================================
+   13. 弹窗
+   ========================================================= */
+function modalShell(title, subtitle, body, footer, wide) {
+  return '<div class="modal-backdrop"><div class="modal ' + (wide ? "wide" : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+    '<div class="modal-head"><div><div class="modal-title">' + esc(title) + '</div>' + (subtitle ? '<div class="modal-sub">' + subtitle + "</div>" : "") + '</div><button type="button" class="modal-close" data-action="close-modal" aria-label="关闭">×</button></div>' +
+    '<div class="modal-body">' + body + '</div>' +
+    '<div class="modal-foot">' + footer + "</div></div></div>";
+}
+
+function renderModal() {
+  const root = document.getElementById("modal-root");
+  if (!root) return;
+  const modal = state.modal;
+  if (!modal) {
+    root.innerHTML = "";
+    document.body.classList.remove("modal-open");
+    return;
+  }
+  document.body.classList.add("modal-open");
+  let html = "";
+
+  if (modal.type === "material-history") {
+    const material = materialByKey(modal.key);
+    if (!material) {
+      state.modal = null;
+      root.innerHTML = "";
+      document.body.classList.remove("modal-open");
+      return;
+    }
+    const versions = material.versions.slice().reverse();
+    const body = '<div class="banner blue mb-12"><span class="banner-icon">🔒</span><div><b>历史版本只读，不可覆盖。</b>新版本以追加记录保存；每个版本保留独立文件、SHA-256、上传人和上传时间。</div></div>' +
+      versions.map(function (v) {
+        return '<div class="card mb-12" style="box-shadow:none"><div class="card-head" style="padding:11px 13px"><div class="card-title-group"><div class="card-title" style="font-size:13px"><span class="version-tag">' + esc(v.version) + "</span> " + esc(material.type) + '</div><div class="card-sub">' + esc(v.uploadedAt) + " · " + esc(userById(v.uploadedBy).name) + " · " + esc(v.note) + '</div></div>' + (v === latestVersion(material) ? '<span class="tag green">当前最新</span>' : '<span class="tag">历史版本</span>') + '</div><div class="card-body tight">' +
+          '<div class="table-wrap"><table class="data-table" style="min-width:600px"><thead><tr><th>文件</th><th>大小</th><th>SHA-256</th></tr></thead><tbody>' + v.files.map(function (f) {
+            return '<tr><td><div class="file-cell"><span class="file-ico">📄</span><span class="file-name">' + esc(f.name) + '</span></div></td><td class="nowrap">' + esc(f.size) + '</td><td><code class="hash" title="' + esc(f.sha) + '">' + esc(f.sha) + '</code></td></tr>';
+          }).join("") + "</tbody></table></div></div></div>";
+      }).join("");
+    html = modalShell(material.type + " · 历史版本", "共 " + material.versions.length + " 个版本 · 历史版本不可覆盖", body, '<button class="btn btn-ghost" data-action="close-modal">关闭</button>', true);
+  } else if (modal.type === "dispute") {
+    const batch = displayBatch();
+    const rec = batch ? confirmRecord(batch, currentUser().id) : null;
+    const body = '<div class="banner orange mb-12"><span class="banner-icon">⚠️</span><div>提出异议后，你的确认状态将变为「有异议」，本批次确认进度不增加。请说明具体问题，负责人和管理员可查看。</div></div>' +
+      '<div class="modal-note mb-12"><b>批次：</b>' + esc(batch.id) + "（第 " + batch.round + " 轮）<br><b>当前确认人：</b>" + esc(currentUser().name) + (rec ? " · " + esc((CONFIRM_META[rec.status] || CONFIRM_META.pending).label) : "") + "<br><b>冻结内容：</b>论文 " + esc(batch.snapshot.paperVersion) + " / 代码 V1 / 数据 V1 / 配置 V1</div>" +
+      '<form id="__dispute_form" data-form="dispute"><div class="form-field"><label class="field-label" for="dispute-reason">异议理由<span class="req">*</span></label><textarea class="textarea" id="dispute-reason" name="reason" placeholder="请具体说明对冻结内容、作者顺序、材料版本或实验信息的异议…" autofocus></textarea><div class="field-help">至少填写 4 个字；提交后会记录到本批次确认记录中。</div></div><div class="modal-error" role="alert"></div></form>';
+    html = modalShell("提出异议", "批次 " + esc(batch.id) + " · " + esc(state.db.paper.title), body, '<button class="btn btn-ghost" data-action="close-modal">取消</button><button class="btn btn-danger" type="submit" form="__dispute_form">提交异议</button>');
+  } else if (modal.type === "return-batch") {
+    const batch = displayBatch();
+    const body = '<div class="banner red mb-12"><span class="banner-icon">↩️</span><div>退回后本批次立即结束，状态变为「退回修改」。当前冻结快照、材料版本与确认记录会保留，可在批次历史中查看。</div></div>' +
+      '<div class="modal-note mb-12"><b>批次：</b>' + esc(batch.id) + " · 当前 " + confirmedCount(batch) + "/" + state.db.authors.length + " 已确认<br><b>提交时间：</b>" + esc(batch.submittedAt || "尚未提交") + "</div>" +
+      '<form id="__return_form" data-form="return-batch"><div class="form-field"><label class="field-label" for="return-reason">退回意见<span class="req">*</span></label><textarea class="textarea" id="return-reason" name="reason" placeholder="请说明需要补充或修改的内容，例如：运行环境缺少关键软件版本，请补充 CUDA、PyTorch 版本…" autofocus></textarea><div class="field-help">退回意见将展示给负责人，并保留在批次历史中。</div></div><div class="modal-error" role="alert"></div></form>';
+    html = modalShell("退回批次 " + batch.id, "填写退回意见", body, '<button class="btn btn-ghost" data-action="close-modal">取消</button><button class="btn btn-danger" type="submit" form="__return_form">确认退回</button>');
+  } else if (modal.type === "withdraw-batch") {
+    const batch = displayBatch();
+    const body = '<div class="banner red mb-12"><span class="banner-icon">↩️</span><div>撤回后本轮立即结束，状态变为「已撤回」。当前冻结快照与确认记录保留为只读；需要送审时由负责人创建新批次。</div></div>' +
+      '<div class="modal-note mb-12"><b>批次：</b>' + esc(batch.id) + " · 第 " + batch.round + " 轮<br><b>当前状态：</b>" + esc((STATUS_META[batch.status] || STATUS_META.draft).label) + "<br><b>作者确认：</b>" + confirmedCount(batch) + "/" + state.db.authors.length + "</div>" +
+      '<form id="__withdraw_form" data-form="withdraw-batch"><div class="form-field"><label class="field-label" for="withdraw-reason">撤回原因<span class="req">*</span></label><textarea class="textarea" id="withdraw-reason" name="reason" placeholder="请说明本轮撤回的原因，例如：原始数据标注需要重新整理，先撤回本轮重新送审…" autofocus></textarea><div class="field-help">撤回原因会保留在批次历史中，供作者与管理员查看。</div></div><div class="modal-error" role="alert"></div></form>';
+    html = modalShell("整体撤回 " + batch.id, "本轮将结束", body, '<button class="btn btn-ghost" data-action="close-modal">取消</button><button class="btn btn-danger" type="submit" form="__withdraw_form">确认撤回</button>');
+  } else if (modal.type === "approve-batch") {
+    const batch = displayBatch();
+    const body = '<div class="banner green mb-12"><span class="banner-icon">✅</span><div>确认通过后，批次将归档，状态变为「已归档」，材料版本与确认记录保持只读。</div></div>' +
+      '<div class="modal-note"><b>批次：</b>' + esc(batch.id) + ' · 第 ' + batch.round + ' 轮<br><b>作者确认：</b>' + confirmedCount(batch) + "/" + state.db.authors.length + '<br><b>论文稿：</b>' + esc(batch.snapshot.paperVersion) + '<br><b>运行环境：</b>' + esc(batch.snapshot.environment) + '<br><b>审核结论：</b>通过</div>' +
+      '<form id="__approve_form" data-form="approve-batch"></form>';
+    html = modalShell("确认通过并归档", "该操作会结束批次 B2", body, '<button class="btn btn-ghost" data-action="close-modal">取消</button><button class="btn btn-green" type="submit" form="__approve_form">确认通过</button>');
+  } else if (modal.type === "new-request") {
+    const options = [];
+    state.db.materials.forEach(function (m) {
+      m.versions.slice().reverse().forEach(function (v) {
+        options.push('<option value="' + esc(m.key + "::" + v.version) + '"' + (m.key === "data" && v.version === "V2" ? " selected" : "") + ">" + esc(m.type + " " + v.version + " · " + v.files.map(function (f) { return f.name; }).join(" / ")) + "</option>");
+      });
+    });
+    const body = '<div class="modal-note mb-12"><b>申请人：</b>刘洋（外部数据使用者）<br><b>审批人：</b>管理员王建国。审批通过后按所选材料版本授权，不会自动扩展到其他版本。</div>' +
+      '<form id="__new_request_form" data-form="new-request"><div class="form-grid"><div class="form-field full"><label class="field-label" for="request-material">申请材料版本<span class="req">*</span></label><select class="select" id="request-material" name="material">' + options.join("") + '</select></div><div class="form-field full"><label class="field-label" for="request-reason">申请理由<span class="req">*</span></label><textarea class="textarea" id="request-reason" name="reason" placeholder="请说明使用目的，例如：复现论文图 3 的预处理流程…" autofocus></textarea><div class="field-help">理由将提交给管理员审批。</div></div></div><div class="modal-error" role="alert"></div></form>';
+    html = modalShell("发起共享申请", "数据使用者视角 · 刘洋", body, '<button class="btn btn-ghost" data-action="close-modal">取消</button><button class="btn btn-primary" type="submit" form="__new_request_form">提交申请</button>');
+  } else if (modal.type === "reject-request") {
+    const req = state.db.requests.find(function (r) { return r.id === modal.requestId; });
+    const body = '<div class="modal-note mb-12"><b>申请编号：</b>' + esc(req.id) + "<br><b>申请人：</b>刘洋<br><b>材料版本：</b>" + esc(materialLabel(req.materialKey, req.version)) + "</div>" +
+      '<form id="__reject_request_form" data-form="reject-request"><div class="form-field"><label class="field-label" for="reject-reason">驳回理由<span class="req">*</span></label><textarea class="textarea" id="reject-reason" name="reason" placeholder="请说明驳回原因，便于申请人调整后重新申请…" autofocus></textarea></div><div class="modal-error" role="alert"></div></form>';
+    html = modalShell("驳回共享申请", "申请 " + esc(req.id), body, '<button class="btn btn-ghost" data-action="close-modal">取消</button><button class="btn btn-danger" type="submit" form="__reject_request_form">确认驳回</button>');
+  } else {
+    state.modal = null;
+    root.innerHTML = "";
+    document.body.classList.remove("modal-open");
+    return;
+  }
+
+  root.innerHTML = html;
+}
+
+/* =========================================================
+   14. 顶层渲染
+   ========================================================= */
+function render() {
+  const app = document.getElementById("app");
+  if (!app) return;
+  if (!state.currentUserId) {
+    app.innerHTML = renderLogin();
+    document.title = "登录 · 科研论文原始数据汇交管理平台";
+    state.modal = null;
+    renderModal();
+    return;
+  }
+  app.innerHTML = renderShell();
+  document.title = pageTitle(state.page) + " · 科研论文原始数据汇交管理平台";
+  renderModal();
+}
+
+/* =========================================================
+   15. 登录 / 身份 / 导航
+   ========================================================= */
+function startSession(user) {
+  state.currentUserId = user.id;
+  state.page = "todo";
+  state.paperTab = "overview";
+  state.traceFile = "res_metrics.csv";
+  state.expandedBatch = null;
+  state.modal = null;
+  state.loginAccount = user.account;
+  render();
+  showToast("已以" + user.roleLabel + "身份 " + user.name + " 登录", "success");
+}
+
+function loginAs(userId) {
+  const user = userById(userId);
+  if (!user) return;
+  if (user.accountStatus !== "active") {
+    showLoginError(user.name + " 的账号已停用，请联系管理员启用后再登录。");
+    return;
+  }
+  startSession(user);
+}
+
+function findUserByAccount(raw) {
+  const value = String(raw || "").trim();
+  if (!value) return null;
+  const lower = value.toLowerCase();
+  return Object.keys(state.db.users).map(function (id) { return state.db.users[id]; }).find(function (u) {
+    return u.account.toLowerCase() === lower || u.employeeNo === value || u.name === value;
+  }) || null;
+}
+
+function handleLoginSubmit(form) {
+  const account = form.elements.account ? form.elements.account.value : "";
+  const password = form.elements.password ? form.elements.password.value : "";
+  state.loginAccount = account.trim();
+  if (!account.trim()) {
+    showLoginError("请输入账号。你也可以直接使用下方四类演示身份进入。");
+    return;
+  }
+  if (!password) {
+    showLoginError("请输入密码（演示环境可填写任意密码）。");
+    return;
+  }
+  const user = findUserByAccount(account);
+  if (!user) {
+    showLoginError("账号不存在，请核对后重试。演示账号见下方提示。");
+    return;
+  }
+  if (user.accountStatus !== "active") {
+    showLoginError("该账号已停用，无法登录。请联系管理员王建国启用账号。");
+    return;
+  }
+  startSession(user);
+}
+
+function switchIdentity(userId) {
+  const user = userById(userId);
+  if (!user) return;
+  if (user.accountStatus !== "active") {
+    showToast(user.name + " 的账号已停用，无法切换进入。", "error");
+    render();
+    return;
+  }
+  if (state.currentUserId === userId) return;
+  state.currentUserId = userId;
+  state.modal = null;
+  if (!canAccessPage(state.page, user)) state.page = "todo";
+  render();
+  showToast("已切换为" + user.roleLabel + " · " + user.name, "info");
+}
+
+function logout() {
+  state.currentUserId = null;
+  state.page = "todo";
+  state.paperTab = "overview";
+  state.traceFile = "res_metrics.csv";
+  state.expandedBatch = null;
+  state.modal = null;
+  state.loginAccount = "";
+  render();
+  showToast("已退出登录，刷新页面可恢复全部演示数据。", "info");
+}
+
+function navigate(pageId, tab) {
+  const user = currentUser();
+  if (!user) return;
+  if (!canAccessPage(pageId, user)) {
+    showToast("当前身份无权访问「" + pageTitle(pageId) + "」。", "warning");
+    return;
+  }
+  state.page = pageId;
+  state.modal = null;
+  if (pageId === "paper" && tab) state.paperTab = tab;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function openModal(modal) {
+  state.modal = modal;
+  render();
+  window.setTimeout(function () {
+    const target = document.querySelector(".modal textarea[autofocus], .modal select, .modal input, .modal .modal-close");
+    if (target) target.focus();
+  }, 30);
+}
+
+function closeModal() {
+  if (!state.modal) return;
+  state.modal = null;
+  render();
+}
+
+function setFormError(form, message) {
+  const el = form.querySelector(".modal-error");
+  if (el) {
+    el.textContent = message;
+    el.classList.add("show");
+  } else {
+    showToast(message, "error");
+  }
+}
+
+/* =========================================================
+   16. 作者确认 / 审核动作
+   ========================================================= */
+function confirmCurrentAuthor() {
+  const batch = displayBatch();
+  const user = currentUser();
+  if (!batch || !user) return;
+  if (!confirmationEditable(batch)) {
+    showToast("批次已结束或已提交审核，确认操作已关闭。", "warning");
+    return;
+  }
+  const rec = confirmRecord(batch, user.id);
+  if (!rec) return;
+  if (rec.status === "confirmed") {
+    showToast("你已完成确认，无需重复操作。", "info");
+    return;
+  }
+  rec.status = "confirmed";
+  rec.at = nowText();
+  rec.note = "";
+  refreshConfirmationStatus(batch);
+  render();
+  if (allConfirmed(batch)) {
+    showToast("全部 4 位作者已确认！批次状态更新为「确认完成待提交」，负责人提交按钮已解除禁用。", "success");
+  } else {
+    showToast("确认成功，当前作者确认进度 " + confirmedCount(batch) + "/" + state.db.authors.length + "。", "success");
+  }
+}
+
+function withdrawConfirmation() {
+  const batch = displayBatch();
+  const user = currentUser();
+  if (!batch || !user) return;
+  if (!confirmationEditable(batch)) {
+    showToast("批次已结束或已提交审核，不能撤回确认。", "warning");
+    return;
+  }
+  const rec = confirmRecord(batch, user.id);
+  if (!rec || rec.status !== "confirmed") {
+    showToast("当前没有可撤回的确认记录。", "warning");
+    return;
+  }
+  rec.status = "pending";
+  rec.at = null;
+  rec.note = "";
+  refreshConfirmationStatus(batch);
+  render();
+  showToast("已撤回确认，当前进度 " + confirmedCount(batch) + "/" + state.db.authors.length + "。", "info");
+}
+
+function openDisputeModal() {
+  const batch = displayBatch();
+  const user = currentUser();
+  if (!batch || !user) return;
+  if (!confirmationEditable(batch)) {
+    showToast("批次已结束或已提交审核，不能提出异议。", "warning");
+    return;
+  }
+  const rec = confirmRecord(batch, user.id);
+  if (!rec || rec.status === "confirmed") {
+    showToast("请先撤回确认，再提出异议。", "warning");
+    return;
+  }
+  if (rec.status === "disputed") {
+    showToast("你已提出过异议，本轮已结束；请联系负责人创建新批次。", "info");
+    return;
+  }
+  openModal({ type: "dispute" });
+}
+
+function submitDispute(form) {
+  const batch = displayBatch();
+  const user = currentUser();
+  if (!batch || !user || !confirmationEditable(batch)) {
+    showToast("批次状态已变化，无法提交异议。", "warning");
+    closeModal();
+    return;
+  }
+  const rec = confirmRecord(batch, user.id);
+  if (!rec || rec.status === "confirmed") {
+    showToast("当前确认状态不允许提出异议。", "warning");
+    closeModal();
+    return;
+  }
+  const reason = String(form.elements.reason.value || "").trim();
+  if (reason.length < 4) {
+    setFormError(form, "请至少填写 4 个字的异议理由。");
+    return;
+  }
+  rec.status = "disputed";
+  rec.at = nowText();
+  rec.note = reason;
+  // 任务书规则 4：任一作者提出异议，本轮结束。批次转为终态，确认、提交、受理、审核全部关闭；
+  // 负责人需按修改后的内容创建新批次，全部作者重新确认。旧快照与确认记录只读保留。
+  batch.status = "disputed";
+  batch.ended = true;
+  batch.endedAt = nowText();
+  batch.endReason = reason;
+  state.modal = null;
+  render();
+  showToast("异议已提交，本轮汇交结束；负责人需按修改后的内容创建新批次。", "warning");
+}
+
+function submitLeadBatch() {
+  const batch = displayBatch();
+  if (!batch) return;
+  const availability = leadSubmitAvailability(batch);
+  if (availability.disabled) {
+    showToast(availability.reason, "warning");
+    return;
+  }
+  batch.status = "pending_review";
+  batch.submittedAt = nowText();
+  batch.submittedBy = state.db.paper.ownerId;
+  render();
+  showToast("批次 B2 已提交审核，等待管理员王建国受理。", "success");
+}
+
+function acceptBatch() {
+  const user = currentUser();
+  const batch = displayBatch();
+  if (!user || !isAdmin(user)) {
+    showToast("仅管理员可以受理批次。", "error");
+    return;
+  }
+  const availability = reviewActionAvailability("accept", batch);
+  if (availability.disabled) {
+    showToast(availability.reason, "warning");
+    return;
+  }
+  batch.status = "reviewing";
+  batch.acceptedAt = nowText();
+  render();
+  showToast("已受理批次 B2，现在可以核对并作出通过或退回决定。", "success");
+}
+
+function openPassModal() {
+  const batch = displayBatch();
+  const availability = reviewActionAvailability("pass", batch);
+  if (availability.disabled) {
+    showToast(availability.reason, "warning");
+    return;
+  }
+  openModal({ type: "approve-batch" });
+}
+
+function approveBatch() {
+  const batch = displayBatch();
+  const user = currentUser();
+  if (!user || !isAdmin(user) || !batch) return;
+  if (batch.status !== "reviewing") {
+    showToast("请先受理批次，再作出通过决定。", "warning");
+    state.modal = null;
+    render();
+    return;
+  }
+  batch.status = "archived";
+  batch.ended = true;
+  batch.archivedAt = nowText();
+  batch.endedAt = batch.archivedAt;
+  batch.reviewedAt = batch.archivedAt;
+  state.modal = null;
+  render();
+  showToast("批次 B2 已通过审核并归档，当前论文没有未结束批次。", "success");
+}
+
+function openReturnModal() {
+  const batch = displayBatch();
+  const availability = reviewActionAvailability("return", batch);
+  if (availability.disabled) {
+    showToast(availability.reason, "warning");
+    return;
+  }
+  openModal({ type: "return-batch" });
+}
+
+function submitReturnBatch(form) {
+  const batch = displayBatch();
+  const user = currentUser();
+  if (!user || !isAdmin(user) || !batch || batch.ended) {
+    showToast("当前批次不可退回。", "warning");
+    closeModal();
+    return;
+  }
+  const reason = String(form.elements.reason.value || "").trim();
+  if (reason.length < 4) {
+    setFormError(form, "请至少填写 4 个字的退回意见。");
+    return;
+  }
+  batch.status = "returned";
+  batch.ended = true;
+  batch.returnedAt = nowText();
+  batch.endedAt = batch.returnedAt;
+  batch.reviewOpinion = reason;
+  batch.reviewerId = user.id;
+  state.modal = null;
+  render();
+  showToast("批次 B2 已退回修改，冻结快照与确认记录仍保留。", "warning");
+}
+
+function submitWithdrawBatch(form) {
+  const batch = displayBatch();
+  const user = currentUser();
+  if (!canWithdrawBatch(user, batch)) {
+    showToast("当前身份或批次状态不允许整体撤回。", "warning");
+    closeModal();
+    return;
+  }
+  const reason = String(form.elements.reason.value || "").trim();
+  if (reason.length < 4) {
+    setFormError(form, "请至少填写 4 个字的撤回原因。");
+    return;
+  }
+  batch.status = "withdrawn";
+  batch.ended = true;
+  batch.withdrawnAt = nowText();
+  batch.endedAt = batch.withdrawnAt;
+  batch.endReason = reason;
+  batch.withdrawnBy = user.id;
+  state.modal = null;
+  render();
+  showToast("已整体撤回 " + batch.id + "，本轮结束；需要送审时请创建新批次。", "warning");
+}
+
+/* =========================================================
+   17. 共享 / 人员动作
+   ========================================================= */
+function openNewRequestModal() {
+  if (!isViewer(currentUser())) {
+    showToast("仅数据使用者可以发起共享申请。", "warning");
+    return;
+  }
+  openModal({ type: "new-request" });
+}
+
+function createShareRequest(form) {
+  const user = currentUser();
+  if (!user || !isViewer(user)) {
+    showToast("仅数据使用者可以提交共享申请。", "warning");
+    return;
+  }
+  const raw = String(form.elements.material.value || "");
+  const parts = raw.split("::");
+  const key = parts[0];
+  const version = parts[1];
+  const reason = String(form.elements.reason.value || "").trim();
+  if (!key || !version || !materialVersion(key, version)) {
+    setFormError(form, "请选择有效的材料版本。");
+    return;
+  }
+  if (reason.length < 4) {
+    setFormError(form, "请至少填写 4 个字的申请理由。");
+    return;
+  }
+  const duplicate = state.db.requests.some(function (r) {
+    return r.applicantId === user.id && r.materialKey === key && r.version === version && r.status === "pending";
+  });
+  if (duplicate) {
+    setFormError(form, "该材料版本的申请正在审批中，请勿重复提交。");
+    return;
+  }
+  let seq = 32 + state.db.requests.length;
+  let id = "";
+  do {
+    id = "REQ-2026-" + String(seq).padStart(3, "0");
+    seq += 1;
+  } while (state.db.requests.some(function (r) { return r.id === id; }));
+  state.db.requests.push({
+    id: id,
+    applicantId: user.id,
+    materialKey: key,
+    version: version,
+    reason: reason,
+    status: "pending",
+    submittedAt: nowText(),
+    reviewedAt: null,
+    reviewerId: null,
+    reviewNote: ""
+  });
+  state.modal = null;
+  render();
+  showToast("共享申请已提交，等待管理员审批。", "success");
+}
+
+function approveShareRequest(requestId) {
+  const user = currentUser();
+  if (!user || !isAdmin(user)) {
+    showToast("仅管理员可以审批共享申请。", "error");
+    return;
+  }
+  const req = state.db.requests.find(function (r) { return r.id === requestId; });
+  if (!req || req.status !== "pending") {
+    showToast("该申请已处理，不能重复审批。", "info");
+    return;
+  }
+  req.status = "approved";
+  req.reviewedAt = nowText();
+  req.reviewerId = user.id;
+  req.reviewNote = "管理员已同意，授权按材料版本生效。";
+  const exists = state.db.grants.some(function (g) {
+    return g.userId === req.applicantId && g.materialKey === req.materialKey && g.version === req.version;
+  });
+  if (!exists) {
+    state.db.grants.push({
+      id: "AUTH-" + req.id.replace("REQ-", ""),
+      userId: req.applicantId,
+      materialKey: req.materialKey,
+      version: req.version,
+      grantedAt: nowText(),
+      grantedBy: user.id,
+      source: "共享审批 " + req.id
+    });
+  }
+  render();
+  showToast("已同意刘洋的" + materialLabel(req.materialKey, req.version) + "共享申请。", "success");
+}
+
+function openRejectRequestModal(requestId) {
+  if (!isAdmin(currentUser())) {
+    showToast("仅管理员可以审批共享申请。", "error");
+    return;
+  }
+  const req = state.db.requests.find(function (r) { return r.id === requestId; });
+  if (!req || req.status !== "pending") {
+    showToast("该申请已处理。", "info");
+    return;
+  }
+  openModal({ type: "reject-request", requestId: requestId });
+}
+
+function rejectShareRequest(form) {
+  const user = currentUser();
+  if (!user || !isAdmin(user) || !state.modal) return;
+  const req = state.db.requests.find(function (r) { return r.id === state.modal.requestId; });
+  if (!req || req.status !== "pending") {
+    showToast("该申请已处理。", "info");
+    closeModal();
+    return;
+  }
+  const reason = String(form.elements.reason.value || "").trim();
+  if (reason.length < 4) {
+    setFormError(form, "请至少填写 4 个字的驳回理由。");
+    return;
+  }
+  req.status = "rejected";
+  req.reviewedAt = nowText();
+  req.reviewerId = user.id;
+  req.reviewNote = reason;
+  state.modal = null;
+  render();
+  showToast("已驳回刘洋的共享申请，未产生下载权限。", "warning");
+}
+
+function downloadSharedMaterial(key, version, label) {
+  const user = currentUser();
+  if (!canDownload(user, key, version)) {
+    showToast("当前账号未获该材料版本的下载授权。", "error");
+    return;
+  }
+  showToast("开始下载 " + label, "success");
+}
+
+function togglePersonAccount(userId) {
+  const admin = currentUser();
+  if (!admin || !isAdmin(admin)) {
+    showToast("仅管理员可以管理账号状态。", "error");
+    return;
+  }
+  if (userId === admin.id) {
+    showToast("不能停用当前登录账号。", "warning");
+    return;
+  }
+  const target = userById(userId);
+  if (!target) return;
+  if (target.accountStatus === "active") {
+    target.accountStatus = "inactive";
+    render();
+    showToast("已停用 " + target.name + " 的账号，该账号无法再登录或切换进入。", "warning");
+  } else {
+    target.accountStatus = "active";
+    render();
+    showToast("已启用 " + target.name + " 的账号。", "success");
+  }
+}
+
+/* =========================================================
+   18. 事件分发
+   ========================================================= */
+function handleAction(action, data) {
+  switch (action) {
+    case "demo-login":
+      loginAs(data.user);
+      break;
+    case "logout":
+      logout();
+      break;
+    case "navigate":
+      if (data.file) state.traceFile = data.file;
+      navigate(data.page, data.tab || null);
+      break;
+    case "paper-tab":
+      state.paperTab = data.tab;
+      render();
+      break;
+    case "batch-toggle":
+      state.expandedBatch = state.expandedBatch === data.batch ? null : data.batch;
+      render();
+      break;
+    case "material-history":
+      openModal({ type: "material-history", key: data.key });
+      break;
+    case "trace-file":
+      state.traceFile = data.file;
+      render();
+      break;
+    case "confirm-author":
+      confirmCurrentAuthor();
+      break;
+    case "withdraw-confirm":
+      withdrawConfirmation();
+      break;
+    case "dispute-open":
+      openDisputeModal();
+      break;
+    case "lead-submit":
+      submitLeadBatch();
+      break;
+    case "create-next-batch":
+      createNextBatch();
+      break;
+    case "withdraw-batch-open":
+      openWithdrawBatchModal();
+      break;
+    case "review-accept":
+      acceptBatch();
+      break;
+    case "review-pass-open":
+      openPassModal();
+      break;
+    case "review-return-open":
+      openReturnModal();
+      break;
+    case "request-new-open":
+      openNewRequestModal();
+      break;
+    case "request-approve":
+      approveShareRequest(data.request);
+      break;
+    case "request-reject-open":
+      openRejectRequestModal(data.request);
+      break;
+    case "sharing-download":
+      downloadSharedMaterial(data.key, data.version, data.label);
+      break;
+    case "people-toggle":
+      togglePersonAccount(data.userId);
+      break;
+    case "close-modal":
+      closeModal();
+      break;
+    default:
+      break;
+  }
+}
+
+document.addEventListener("click", function (event) {
+  if (event.target.classList && event.target.classList.contains("modal-backdrop")) {
+    closeModal();
+    return;
+  }
+  const trigger = event.target.closest("[data-action]");
+  if (!trigger) return;
+  if (trigger.disabled) return;
+  const action = trigger.getAttribute("data-action");
+  if (!action) return;
+  if (trigger.tagName === "A") event.preventDefault();
+  handleAction(action, trigger.dataset);
+});
+
+document.addEventListener("keydown", function (event) {
+  if (event.key === "Escape" && state.modal) {
+    closeModal();
+    return;
+  }
+  const target = event.target;
+  if (!target || !target.matches) return;
+  if ((event.key === "Enter" || event.key === " ") && target.matches('[role="button"][data-action]')) {
+    event.preventDefault();
+    target.click();
+  }
+});
+
+document.addEventListener("change", function (event) {
+  if (event.target && event.target.id === "identity-switch") {
+    switchIdentity(event.target.value);
+  }
+});
+
+document.addEventListener("input", function (event) {
+  if (event.target && (event.target.id === "login-account" || event.target.id === "login-password")) {
+    const error = document.getElementById("login-error");
+    if (error) error.classList.remove("show");
+  }
+  if (event.target && event.target.closest(".modal")) {
+    const form = event.target.closest("form");
+    const error = form ? form.querySelector(".modal-error") : null;
+    if (error) error.classList.remove("show");
+  }
+});
+
+document.addEventListener("submit", function (event) {
+  const form = event.target.closest("form[data-form]");
+  if (!form) return;
+  event.preventDefault();
+  const kind = form.getAttribute("data-form");
+  if (kind === "login") {
+    handleLoginSubmit(form);
+  } else if (kind === "dispute") {
+    submitDispute(form);
+  } else if (kind === "return-batch") {
+    submitReturnBatch(form);
+  } else if (kind === "withdraw-batch") {
+    submitWithdrawBatch(form);
+  } else if (kind === "approve-batch") {
+    approveBatch(form);
+  } else if (kind === "new-request") {
+    createShareRequest(form);
+  } else if (kind === "reject-request") {
+    rejectShareRequest(form);
+  }
+});
+
+/* =========================================================
+   19. 启动
+   ========================================================= */
+render();
+
+</script>
+</body>
+</html>

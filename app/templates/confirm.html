@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}作者确认 {{ batch.batch_id }} · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+{% set all_confirmed = author_total > 0 and confirmed_cnt == author_total %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">作者确认 · {{ batch.batch_id }}</div>
+    <h1 class="page-title">作者确认</h1>
+    <p class="page-desc">按批次冻结时的论文版本、代码版本与数据版本逐人确认。任何一位作者未确认，负责人都不能提交审核。</p>
+  </div>
+  <div class="card-actions">
+    <span class="badge {{ batch.status | status_class }}">{{ batch.status | status_label }}</span>
+    {% if batch.ended_at %}<span class="badge gray">已结束</span>
+    {% else %}<span class="badge blue">进行中</span>{% endif %}
+  </div>
+</div>
+
+{% if batch.ended_at %}
+<div class="banner red">
+  <b>本批次已结束：{{ batch.status | status_label }}</b><br>
+  {{ batch.end_reason or '本轮已结束。' }}
+  确认与提交均已关闭；需要送审时由负责人创建新批次，全部作者重新确认。旧快照与确认记录只读保留。
+</div>
+{% elif batch.status in ('PENDING_REVIEW', 'IN_REVIEW') %}
+<div class="banner purple">
+  <b>本批次已提交审核，确认记录已锁定。</b>
+  提交于 {{ batch.submitted_at or '—' }}，当前状态：{{ batch.status | status_label }}。作者不能再确认、撤回或提出异议。
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">批次 {{ batch.batch_id }} · 第 {{ batch.round_no }} 轮</div>
+      <div class="card-sub">冻结于 {{ batch.initiated_at or '尚未发起确认' }} · 论文 {{ batch.title }}</div>
+    </div>
+    <div class="small"><b>{{ confirmed_cnt }}</b>/{{ author_total }} 已确认</div>
+  </div>
+  <div class="card-body">
+    <div class="progress"><span style="width: {{ (confirmed_cnt / author_total * 100) | round | int if author_total else 0 }}%"></span></div>
+  </div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <div class="card-head"><div class="card-title">🔒 本批次冻结内容</div><span class="badge gray">只读</span></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>材料类型</th><th>版本</th><th>文件名</th><th>SHA-256</th></tr></thead>
+        <tbody>
+          {% for s in snapshot %}
+          <tr>
+            <td>{{ s.material_type }}</td>
+            <td><span class="badge blue">V{{ s.version_no }}</span></td>
+            <td class="small">{{ s.file_name }}</td>
+            <td><code class="hash" title="{{ s.sha256 }}">{{ s.sha256[:10] }}…</code></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4"><div class="empty">本批次没有冻结材料。</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="card-title">🧾 确认记录</div></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>顺序</th><th>作者</th><th>状态</th><th>时间</th><th>说明</th></tr></thead>
+        <tbody>
+          {% for a in authors %}
+          <tr>
+            <td class="num">{{ a.author_order }}</td>
+            <td><b>{{ a.name }}</b>
+              {% if a.author_type == 'EXTERNAL' %}<span class="badge gray">外部</span>{% endif %}
+            </td>
+            <td><span class="badge {{ a.status | confirm_class }}">{{ a.status | confirm_label }}</span></td>
+            <td class="small muted">{{ a.confirmed_at or '—' }}</td>
+            <td class="small muted">{{ a.comment or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="card-title">🧑‍💼 我的操作</div></div>
+  <div class="card-body">
+    {% if is_author %}
+      {% set mine = my_rec.status if my_rec else 'PENDING' %}
+      <p class="small muted">你当前的状态：
+        <span class="badge {{ mine | confirm_class }}">{{ mine | confirm_label }}</span>
+      </p>
+      {% if editable %}
+        <div class="row" style="margin-top:10px">
+          {% if mine != 'CONFIRMED' %}
+          <form method="post" action="{{ url_for('main.do_confirm', batch_id=batch.batch_id) }}">
+            <button class="btn btn-primary" type="submit">确认本批次内容</button>
+          </form>
+          {% endif %}
+          {% if mine == 'CONFIRMED' %}
+          <form method="post" action="{{ url_for('main.do_withdraw_confirm', batch_id=batch.batch_id) }}">
+            <button class="btn btn-ghost" type="submit">撤回确认</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('main.do_dispute', batch_id=batch.batch_id) }}" class="row" style="flex:1">
+            <input class="input" name="reason" placeholder="提出异议的理由（至少 4 个字）" style="flex:1; min-width:220px">
+            <button class="btn btn-danger" type="submit">提出异议</button>
+          </form>
+        </div>
+        <p class="hint" style="margin-top:8px">任意一位作者提出异议，本轮汇交即结束，需由负责人按修改后的内容创建新批次。</p>
+      {% else %}
+        <div class="hint">当前状态不可修改确认（本批次已结束或已提交审核）。</div>
+      {% endif %}
+    {% else %}
+      <div class="hint">你不是本批次作者，只能查看，不能确认、撤回或提出异议。</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">📨 负责人操作</div>
+      <div class="card-sub">仅论文负责人可执行</div>
+    </div>
+    {% if is_owner and not batch.ended_at %}
+      <span class="badge {{ 'green' if all_confirmed else 'orange' }}">{{ '可提交' if all_confirmed else '待满足条件' }}</span>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    {% if not is_owner %}
+      <div class="hint">仅论文负责人可以提交审核或整体撤回。</div>
+    {% elif batch.ended_at %}
+      <div class="hint">本批次已结束，无法提交或撤回。</div>
+      <form method="post" action="{{ url_for('main.do_new_batch', paper_id=batch.paper_id) }}" style="margin-top:10px">
+        <button class="btn btn-primary" type="submit">创建第 {{ batch.round_no + 1 }} 轮批次（发起确认）</button>
+      </form>
+    {% else %}
+      <div class="row">
+        <form method="post" action="{{ url_for('main.do_submit', batch_id=batch.batch_id) }}">
+          <button class="btn btn-primary" type="submit"
+            {% if not all_confirmed or batch.status != 'READY_TO_SUBMIT' %}disabled{% endif %}>提交审核</button>
+        </form>
+        <form method="post" action="{{ url_for('main.do_withdraw_batch', batch_id=batch.batch_id) }}" class="row" style="flex:1">
+          <input class="input" name="reason" placeholder="整体撤回的原因（至少 4 个字）" style="flex:1; min-width:220px">
+          <button class="btn btn-danger" type="submit">整体撤回本批次</button>
+        </form>
+      </div>
+      {% if not all_confirmed %}
+        <p class="hint" style="margin-top:8px">尚未满足提交条件：当前 {{ confirmed_cnt }}/{{ author_total }}，需全部作者确认。</p>
+      {% elif batch.status != 'READY_TO_SUBMIT' %}
+        <p class="hint" style="margin-top:8px">当前状态为「{{ batch.status | status_label }}」，不可提交。</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
