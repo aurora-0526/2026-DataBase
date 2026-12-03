@@ -23,7 +23,7 @@
       <tbody>
         {% for p in papers %}
         <tr>
-          <td class="mono small">{{ p.code }}</td>
+          <td class="mono small">{{ p.paper_id }}</td>
           <td><b>{{ p.title }}</b>
             <div class="small subtle">{{ p.research_field or '' }}{% if p.venue %} · {{ p.venue }}{% endif %}</div>
           </td>

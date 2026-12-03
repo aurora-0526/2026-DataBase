@@ -486,7 +486,7 @@ def do_new_batch(paper_id):
 def trace():
     papers = query(
         """
-        SELECT p.paper_id, p.title, p.code
+        SELECT p.paper_id, p.title
         FROM paper p WHERE p.institute_id = %s ORDER BY p.paper_id
         """,
         (g.user["institute_id"],),

@@ -6,7 +6,7 @@
 
 <div class="page-head">
   <div>
-    <div class="eyebrow">{{ paper.code }} · 负责人 {{ paper.owner_name }}</div>
+    <div class="eyebrow">论文 #{{ paper.paper_id }} · 负责人 {{ paper.owner_name }}</div>
     <h1 class="page-title">{{ paper.title }}</h1>
     <p class="page-desc">{{ paper.research_field or '研究方向未填写' }}{% if paper.venue %} · {{ paper.venue }}{% endif %}</p>
   </div>
@@ -33,7 +33,7 @@
     <div class="card-head"><div class="card-title">📘 论文信息</div></div>
     <div class="card-body">
       <dl class="kv">
-        <dt>论文编号</dt><dd class="mono">{{ paper.code }}</dd>
+        <dt>论文编号</dt><dd class="mono">{{ paper.paper_id }}</dd>
         <dt>负责人</dt><dd>{{ paper.owner_name }}</dd>
         <dt>研究方向</dt><dd>{{ paper.research_field or '—' }}</dd>
         <dt>投稿期刊/会议</dt><dd>{{ paper.venue or '—' }}</dd>

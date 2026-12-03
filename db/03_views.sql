@@ -10,7 +10,6 @@ CREATE OR REPLACE VIEW v_handover_overview AS
 SELECT
     p.paper_id,
     p.title,
-    p.code,
     p.institute_id,
     i.name                                   AS institute_name,
     o.name                                   AS owner_name,

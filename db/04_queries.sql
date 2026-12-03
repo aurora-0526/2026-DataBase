@@ -31,7 +31,6 @@ ORDER BY ba.author_order;
 -- 只取未结束批次（open_key 非空）
 SELECT
     p.paper_id,
-    p.code,
     p.title,
     b.batch_id,
     b.round_no,
@@ -47,7 +46,7 @@ JOIN person p2        ON p2.person_id = ba.person_id
 LEFT JOIN confirmation c
        ON c.batch_id = ba.batch_id AND c.person_id = ba.person_id
 WHERE p.institute_id = :institute_id
-GROUP BY p.paper_id, p.code, p.title, b.batch_id, b.round_no, b.status
+GROUP BY p.paper_id, p.title, b.batch_id, b.round_no, b.status
 HAVING 已确认数 < 作者总数
    AND EXISTS (
         SELECT 1 FROM batch_author x

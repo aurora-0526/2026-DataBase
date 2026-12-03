@@ -36,7 +36,7 @@ def index():
         LEFT JOIN role r ON r.role_id = ar.role_id
         WHERE p.institute_id = %s
         GROUP BY p.person_id, p.name, p.employee_no, p.person_type, p.title_grade,
-                 p.join_date, p.leave_date, p.status, a.account_id, a.login_name, a.account_status
+                 p.join_date, p.leave_date, p.status, a.account_id, a.login_name, a.status
         ORDER BY p.person_id
         """,
         (g.user["institute_id"],),
