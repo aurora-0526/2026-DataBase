@@ -25,6 +25,7 @@ REQUEST_META = {
     "PENDING": ("待审批", "orange"),
     "APPROVED": ("已通过", "green"),
     "REJECTED": ("已驳回", "red"),
+    "REVOKED": ("已撤销", "dark"),
 }
 
 ROLE_LABELS = {
@@ -45,9 +46,9 @@ def institute_id():
     return g.user["institute_id"] if g.user else None
 
 
-def list_papers(institute_id):
-    return query(
-        """
+def list_papers(institute_id, owner_id=None, author_id=None, batch_status=None, keyword=None):
+    """论文列表：支持按负责人、作者、汇交状态与关键字筛选。"""
+    sql = """
         SELECT p.*, o.name AS owner_name,
                b.batch_id, b.round_no, b.status AS batch_status, b.initiated_at, b.ended_at,
                (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
@@ -57,10 +58,106 @@ def list_papers(institute_id):
         JOIN person o ON o.person_id = p.owner_person_id
         LEFT JOIN batch b ON b.open_key = p.paper_id
         WHERE p.institute_id = %s
-        ORDER BY p.paper_id
+    """
+    args = [institute_id]
+    if owner_id:
+        sql += " AND p.owner_person_id = %s"
+        args.append(owner_id)
+    if author_id:
+        sql += (" AND EXISTS (SELECT 1 FROM paper_author pa"
+                " WHERE pa.paper_id = p.paper_id AND pa.person_id = %s)")
+        args.append(author_id)
+    if batch_status:
+        if batch_status == "NONE":
+            sql += " AND b.batch_id IS NULL"
+        else:
+            sql += " AND b.status = %s"
+            args.append(batch_status)
+    if keyword:
+        sql += " AND (p.title LIKE %s OR COALESCE(p.keywords, '') LIKE %s)"
+        like = "%%%s%%" % keyword
+        args.extend([like, like])
+    sql += " ORDER BY p.paper_id"
+    return query(sql, tuple(args))
+
+
+def paper_filter_options(institute_id):
+    """论文列表筛选下拉项：本所人员与被负责人。"""
+    people = query(
+        """
+        SELECT DISTINCT pp.person_id, pp.name
+        FROM person pp
+        WHERE pp.institute_id = %s
+           OR pp.person_id IN (
+                SELECT pa.person_id FROM paper_author pa
+                JOIN paper p ON p.paper_id = pa.paper_id
+                WHERE p.institute_id = %s)
+        ORDER BY pp.person_id
         """,
-        (institute_id,),
+        (institute_id, institute_id),
     )
+    return people
+
+
+def board_rows(institute_id, status=None):
+    """管理员看板：每个批次一行，含确认进度、未确认人员与异议人员。"""
+    sql = """
+        SELECT b.batch_id, b.round_no, b.status, b.initiated_at, b.ended_at,
+               p.paper_id, p.title, p.public_level, b.snap_author_count,
+               (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
+               (SELECT COUNT(*) FROM confirmation c
+                 WHERE c.batch_id = b.batch_id AND c.status = 'CONFIRMED') AS confirmed_cnt,
+               (SELECT GROUP_CONCAT(pp.name ORDER BY ba.author_order SEPARATOR '、')
+                  FROM batch_author ba
+                  JOIN person pp ON pp.person_id = ba.person_id
+                  LEFT JOIN confirmation c2
+                         ON c2.batch_id = ba.batch_id AND c2.person_id = ba.person_id
+                 WHERE ba.batch_id = b.batch_id
+                   AND (c2.status IS NULL OR c2.status IN ('WITHDRAWN', 'DISPUTED'))) AS unconfirmed_names,
+               (SELECT GROUP_CONCAT(CONCAT(pp.name, '：', COALESCE(c3.comment, ''))
+                                    ORDER BY ba.author_order SEPARATOR '；')
+                  FROM batch_author ba
+                  JOIN person pp ON pp.person_id = ba.person_id
+                  JOIN confirmation c3
+                    ON c3.batch_id = ba.batch_id AND c3.person_id = ba.person_id
+                 WHERE ba.batch_id = b.batch_id AND c3.status = 'DISPUTED') AS disputed_detail
+        FROM batch b
+        JOIN paper p ON p.paper_id = b.paper_id
+        WHERE p.institute_id = %s
+    """
+    args = [institute_id]
+    if status:
+        sql += " AND b.status = %s"
+        args.append(status)
+    sql += " ORDER BY b.status, b.initiated_at DESC, b.batch_id DESC"
+    return query(sql, tuple(args))
+
+
+def download_stats(paper_id):
+    """按材料版本统计下载次数与最近下载时间。"""
+    return query(
+        """
+        SELECT mv.version_id, mv.version_no, m.material_type, mv.file_name,
+               COUNT(dl.download_id) AS download_cnt,
+               MAX(dl.downloaded_at) AS last_download_at
+        FROM material_version mv
+        JOIN material m ON m.material_id = mv.material_id
+        LEFT JOIN download_log dl ON dl.version_id = mv.version_id
+        WHERE m.paper_id = %s
+        GROUP BY mv.version_id, mv.version_no, m.material_type, mv.file_name
+        ORDER BY m.material_type, mv.version_no DESC
+        """,
+        (paper_id,),
+    )
+
+
+def next_version_no(material_id):
+    row = query(
+        "SELECT COALESCE(MAX(version_no), 0) + 1 AS next_no FROM material_version WHERE material_id = %s",
+        (material_id,),
+        one=True,
+    )
+    return row["next_no"]
 
 
 def get_paper(paper_id):
@@ -257,3 +354,67 @@ def experiment_of(paper_id):
             (run["run_id"],),
         )
     return {"task": task, "runs": runs}
+
+
+def trace_graph(experiment):
+    """把追溯链路整理成 SVG 可渲染的节点与连线：结果版本 → 实验运行 → 实际使用版本。
+
+    仅做几何布局，数据仍来自 experiment_of()，保证图中版本与表格一致。
+    """
+    runs = (experiment or {}).get("runs") or []
+    if not runs:
+        return {"width": 0, "height": 0, "nodes": [], "edges": [], "labels": []}
+
+    row_h = 230
+    width = 960
+    nodes, edges, labels = [], [], []
+    for idx, run in enumerate(runs):
+        top = 30 + idx * row_h
+        results = run["results"] or [None]
+
+        # 结果版本（左列）
+        result_nodes = []
+        for j, r in enumerate(results):
+            y = top + j * 76
+            title = ("结果 V%s" % r["version_no"]) if r else "结果版本"
+            sub = (r["file_name"] if r else "未登记结果")
+            nodes.append({
+                "kind": "result", "x": 20, "y": y, "w": 230, "h": 62,
+                "title": title, "lines": [sub, (r["figure_no"] if r and r["figure_no"] else "")],
+            })
+            result_nodes.append((20, y, 230, 62))
+
+        mid_y = top + (len(results) * 76) / 2 - 36
+        nodes.append({
+            "kind": "run", "x": 330, "y": mid_y, "w": 190, "h": 82,
+            "title": "运行 R%s" % run["run_no"],
+            "lines": [
+                "%s → %s" % (str(run["started_at"] or "")[5:16], str(run["ended_at"] or "")[5:16]),
+                run["run_status"],
+            ],
+        })
+        for (rx, ry, rw, rh) in result_nodes:
+            edges.append((rx + rw, ry + rh / 2, 330, mid_y + 41))
+
+        # 实际使用版本（右列）
+        versions = run.get("versions") or []
+        for j, v in enumerate(versions):
+            vy = top + j * 54
+            nodes.append({
+                "kind": "version", "x": 590, "y": vy, "w": 250, "h": 46,
+                "title": "%s V%s" % (v["kind"], v["version_no"]),
+                "lines": [v["file_name"]],
+            })
+            edges.append((520, mid_y + 41, 590, vy + 23))
+
+        labels.append({
+            "x": 330, "y": top + (len(results) * 76) + 16,
+            "text": "参数：%s" % (run["params_text"] or "—"),
+        })
+        labels.append({
+            "x": 330, "y": top + (len(results) * 76) + 34,
+            "text": "环境：%s / %s" % (run["hw_env"] or "—", run["sw_env"] or "—"),
+        })
+
+    height = 30 + len(runs) * row_h
+    return {"width": width, "height": height, "nodes": nodes, "edges": edges, "labels": labels}

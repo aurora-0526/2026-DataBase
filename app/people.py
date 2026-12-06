@@ -2,6 +2,7 @@
 """人员与账号管理：启停用、角色分配（含权限变更历史）。"""
 
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from werkzeug.security import generate_password_hash
 
 from .db import execute, query
 from .security import has_role, login_required
@@ -14,6 +15,70 @@ def _require_admin():
         flash("仅研究所管理员可以维护人员与账号。", "error")
         return False
     return True
+
+
+@bp.route("/new", methods=("GET", "POST"))
+@login_required
+def new_person():
+    """录入人员并开通账号（同一事务内完成，人员与账号一一对应）。"""
+    if not _require_admin():
+        return redirect(url_for("main.todo"))
+    roles = query("SELECT * FROM role ORDER BY role_id")
+
+    if request.method == "GET":
+        return render_template("people_new.html", roles=roles)
+
+    form = {
+        "name": (request.form.get("name") or "").strip(),
+        "employee_no": (request.form.get("employee_no") or "").strip(),
+        "contact": (request.form.get("contact") or "").strip(),
+        "person_type": request.form.get("person_type") or "INTERNAL",
+        "title_grade": (request.form.get("title_grade") or "").strip(),
+        "join_date": (request.form.get("join_date") or "").strip(),
+        "login_name": (request.form.get("login_name") or "").strip(),
+        "password": request.form.get("password") or "123456",
+    }
+    errors = []
+    if not form["name"]:
+        errors.append("姓名不能为空。")
+    if not form["employee_no"]:
+        errors.append("工号/学号不能为空。")
+    if not form["login_name"]:
+        errors.append("登录名不能为空。")
+    if form["person_type"] not in ("INTERNAL", "EXTERNAL"):
+        errors.append("人员类别不合法。")
+    if query("SELECT 1 FROM account WHERE login_name = %s", (form["login_name"],), one=True):
+        errors.append("登录名已被占用。")
+    if query(
+        "SELECT 1 FROM person WHERE institute_id = %s AND employee_no = %s",
+        (g.user["institute_id"], form["employee_no"]),
+        one=True,
+    ):
+        errors.append("该工号/学号在本所已存在。")
+    if errors:
+        for message in errors:
+            flash(message, "error")
+        return render_template("people_new.html", roles=roles, form=form)
+
+    person_id = execute(
+        """INSERT INTO person (institute_id, name, employee_no, contact, person_type,
+                               title_grade, join_date, status)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, 'ACTIVE')""",
+        (g.user["institute_id"], form["name"], form["employee_no"], form["contact"] or None,
+         form["person_type"], form["title_grade"] or None, form["join_date"] or None),
+    )
+    account_id = execute(
+        "INSERT INTO account (person_id, login_name, password_hash, status) VALUES (%s, %s, %s, 'ENABLED')",
+        (person_id, form["login_name"], generate_password_hash(form["password"])),
+    )
+    role_ids = [int(r) for r in request.form.getlist("role_ids") if str(r).isdigit()]
+    for role_id in role_ids:
+        execute(
+            "INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)",
+            (account_id, role_id, g.user["person_id"]),
+        )
+    flash("已录入人员「%s」并开通账号 %s。" % (form["name"], form["login_name"]), "success")
+    return redirect(url_for("people.index"))
 
 
 @bp.route("/")

@@ -8,6 +8,45 @@
     <h1 class="page-title">论文与材料</h1>
     <p class="page-desc">本研究所的论文项目及其当前汇交批次进度。</p>
   </div>
+  {% if 'AUTHOR_OWNER' in g.roles or 'ADMIN' in g.roles %}
+  <div class="card-actions">
+    <a class="btn btn-primary btn-sm" href="{{ url_for('main.new_paper') }}">＋ 新建论文</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div><div class="card-title">🔍 筛选条件</div>
+      <div class="card-sub">按负责人、作者、汇交状态或标题关键词查询</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <form method="get" action="{{ url_for('main.papers') }}" class="row" style="flex-wrap:wrap;gap:8px">
+      <input class="input" name="q" value="{{ filters.q }}" placeholder="标题或关键词" style="min-width:180px">
+      <select class="select" name="owner_id" style="min-width:150px">
+        <option value="">全部负责人</option>
+        {% for p in people %}
+        <option value="{{ p.person_id }}" {% if filters.owner_id == p.person_id %}selected{% endif %}>{{ p.name }}</option>
+        {% endfor %}
+      </select>
+      <select class="select" name="author_id" style="min-width:150px">
+        <option value="">全部作者</option>
+        {% for p in people %}
+        <option value="{{ p.person_id }}" {% if filters.author_id == p.person_id %}selected{% endif %}>{{ p.name }}</option>
+        {% endfor %}
+      </select>
+      <select class="select" name="status" style="min-width:150px">
+        <option value="">全部汇交状态</option>
+        <option value="NONE" {% if filters.status == 'NONE' %}selected{% endif %}>无未结束批次</option>
+        {% for code, meta in status_options.items() %}
+        <option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{{ meta[0] }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-primary btn-sm" type="submit">筛选</button>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('main.papers') }}">重置</a>
+    </form>
+  </div>
 </div>
 
 <div class="card">

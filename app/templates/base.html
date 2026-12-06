@@ -19,6 +19,10 @@
     <div class="nav-label">工作台</div>
     <a class="nav-item {% if request.endpoint == 'main.todo' %}active{% endif %}"
        href="{{ url_for('main.todo') }}">🗂️ 我的待办</a>
+    {% if 'ADMIN' in g.roles %}
+    <a class="nav-item {% if request.endpoint == 'main.board' %}active{% endif %}"
+       href="{{ url_for('main.board') }}">📊 汇交看板</a>
+    {% endif %}
     <a class="nav-item {% if request.endpoint in ('main.papers', 'main.paper_detail') %}active{% endif %}"
        href="{{ url_for('main.papers') }}">📚 论文与材料</a>
     <a class="nav-item {% if request.endpoint == 'main.trace' %}active{% endif %}"
@@ -30,8 +34,8 @@
        href="{{ url_for('people.index') }}">👥 人员与账号</a>
     {% endif %}
     <div class="sidebar-foot">
-      第一阶段交付：任务书 / E-R / 逻辑结构 / 原型<br>
-      当前为服务端运行版（Flask + MySQL）
+      第二阶段：完整实现 + 索引分析 + 测试材料<br>
+      运行版本（Flask + MySQL 8.0）
     </div>
   </aside>
 

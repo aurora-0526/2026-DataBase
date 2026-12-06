@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}登记实验 · {{ paper.title }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">论文 #{{ paper.paper_id }} · 实验</div>
+    <h1 class="page-title">登记实验任务与运行</h1>
+    <p class="page-desc">运行必须绑定本次实际使用的代码版本与数据版本；配置、日志与结果版本可选，用于后续反向追溯。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id, tab='experiments') }}">返回实验页</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="card-title">🧪 实验信息</div></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('main.new_experiment', paper_id=paper.paper_id) }}">
+      <div class="field">
+        <label for="purpose">实验目的 *</label>
+        <input class="input" id="purpose" name="purpose" required placeholder="例如：弱监督分割消融实验">
+      </div>
+      <div class="grid two">
+        <div class="field">
+          <label for="plan">实验方案</label>
+          <textarea class="textarea" id="plan" name="plan" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="metric">评价指标</label>
+          <textarea class="textarea" id="metric" name="metric" rows="3" placeholder="例如：Dice、HD95"></textarea>
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border-soft);margin:18px 0">
+      <div class="grid two">
+        <div class="field">
+          <label for="code_version_id">代码版本 *</label>
+          <select class="select" id="code_version_id" name="code_version_id" required>
+            {% for v in code_versions %}
+            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
+            {% else %}<option value="">（请先上传 CODE 材料）</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="data_version_id">数据版本 *</label>
+          <select class="select" id="data_version_id" name="data_version_id" required>
+            {% for v in data_versions %}
+            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
+            {% else %}<option value="">（请先上传 RAW_DATA 材料）</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="config_version_id">配置版本</label>
+          <select class="select" id="config_version_id" name="config_version_id">
+            <option value="">（不指定）</option>
+            {% for v in config_versions %}
+            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="log_version_id">日志版本</label>
+          <select class="select" id="log_version_id" name="log_version_id">
+            <option value="">（不指定）</option>
+            {% for v in log_versions %}
+            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="params_text">运行参数</label>
+        <input class="input" id="params_text" name="params_text" placeholder="batch size=8, lr=1e-4, epochs=100">
+      </div>
+      <div class="grid two">
+        <div class="field">
+          <label for="hw_env">硬件环境</label>
+          <input class="input" id="hw_env" name="hw_env" placeholder="NVIDIA RTX 4090 (24 GB)">
+        </div>
+        <div class="field">
+          <label for="sw_env">软件环境</label>
+          <input class="input" id="sw_env" name="sw_env" placeholder="Ubuntu 22.04 / CUDA 12.1 / PyTorch 2.3.0">
+        </div>
+        <div class="field">
+          <label for="started_at">开始时间</label>
+          <input class="input" id="started_at" name="started_at" type="datetime-local">
+        </div>
+        <div class="field">
+          <label for="ended_at">结束时间</label>
+          <input class="input" id="ended_at" name="ended_at" type="datetime-local">
+        </div>
+      </div>
+      <div class="field">
+        <label for="run_status">运行状态</label>
+        <select class="select" id="run_status" name="run_status">
+          <option value="SUCCESS">成功</option>
+          <option value="FAILED">失败</option>
+          <option value="RUNNING">运行中</option>
+        </select>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border-soft);margin:18px 0">
+      <div class="grid two">
+        <div class="field">
+          <label for="result_version_id">结果版本（可选）</label>
+          <select class="select" id="result_version_id" name="result_version_id">
+            <option value="">（暂不登记结果）</option>
+            {% for v in result_versions %}
+            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="figure_no">论文图表编号</label>
+          <input class="input" id="figure_no" name="figure_no" placeholder="论文图 3">
+        </div>
+        <div class="field">
+          <label for="metric_value">指标值</label>
+          <input class="input" id="metric_value" name="metric_value" placeholder="Dice 0.8712 / HD95 5.74">
+        </div>
+        <div class="field">
+          <label for="conclusion">结论说明</label>
+          <input class="input" id="conclusion" name="conclusion">
+        </div>
+      </div>
+
+      <button class="btn btn-primary" type="submit">保存实验与运行</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

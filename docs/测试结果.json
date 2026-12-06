@@ -1,0 +1,851 @@
+{
+  "meta": {
+    "base_url": "http://127.0.0.1:5000",
+    "elapsed_seconds": 88.1,
+    "generated_at": "2026-12-06 11:32:24"
+  },
+  "results": [
+    {
+      "suite": "录入与创建",
+      "name": "打开录入人员页",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "管理员录入人员并开通账号",
+      "expected": "包含「已录入人员」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "新账号可登录",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "重复登录名被拒绝",
+      "expected": "包含「登录名已被占用」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "负责人创建论文",
+      "expected": "包含「论文已创建」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "论文写入数据库",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "非负责人创建论文被拒",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "打开作者维护页",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "保存作者名单",
+      "expected": "包含「作者名单已保存」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "作者名单写入 2 人",
+      "expected": "2",
+      "actual": "2",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "通讯作者标记正确",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "作者顺序重复被拒绝",
+      "expected": "包含「顺序不能重复」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "非负责人不能修改作者名单",
+      "expected": "包含「没有维护该论文作者名单的权限」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "上传 CODE 材料",
+      "expected": "包含「已新建材料」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "上传 RAW_DATA 材料",
+      "expected": "包含「已新建材料」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "上传 RESULT 材料",
+      "expected": "包含「已新建材料」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "非法扩展名被拒绝",
+      "expected": "包含「不支持的文件类型」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "打开实验登记页",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺少版本选择时拒绝",
+      "expected": "包含「必须选择本次运行实际使用的代码版本与数据版本」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "登记实验与运行",
+      "expected": "包含「实验与运行已登记」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "运行记录绑定代码/数据版本",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "结果记录关联到运行",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "实验页展示运行与结果",
+      "expected": "包含「测试图 1」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "跨论文的材料版本不能用于本次运行",
+      "expected": "包含「代码版本必须选择本论文」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤1 管理员/负责人/作者/数据使用者均可登录",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤1 演示论文有 4 位作者（3 内部 + 1 外部）",
+      "expected": "4",
+      "actual": "4",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤1 外部作者 1 人",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤1 论文含论文稿/代码/数据/配置/日志/结果 6 类材料版本",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤1 已登记实验运行并绑定代码/数据版本",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤2 批次 2 状态为待共同作者确认",
+      "expected": "PENDING_AUTHORS",
+      "actual": "PENDING_AUTHORS",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤2 确认进度为 3/4",
+      "expected": "(3, 4)",
+      "actual": "(3, 4)",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤2 未全员确认时负责人提交被拒",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤2 拒绝原因：未达可提交状态",
+      "expected": "包含「当前状态不可提交」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤2 未提交时管理员受理被拒",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤2 拒绝原因：不在待受理状态",
+      "expected": "包含「不在待受理状态」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤2 未受理时管理员通过被拒",
+      "expected": "包含「未处于审核中」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤3 最后一位作者确认",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤3 确认成功提示",
+      "expected": "包含「已确认本批次冻结内容」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤3 批次进入确认完成待提交",
+      "expected": "READY_TO_SUBMIT",
+      "actual": "READY_TO_SUBMIT",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤3 负责人提交审核",
+      "expected": "包含「已提交审核」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤3 批次进入待管理员审核",
+      "expected": "PENDING_REVIEW",
+      "actual": "PENDING_REVIEW",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤3 管理员受理",
+      "expected": "包含「已受理」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤3 批次进入审核中",
+      "expected": "IN_REVIEW",
+      "actual": "IN_REVIEW",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 管理员退回并填写意见",
+      "expected": "包含「已退回修改」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 批次状态为退回修改",
+      "expected": "RETURNED",
+      "actual": "RETURNED",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 批次已记录结束时间",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 论文本身不因退回而改变投稿状态",
+      "expected": "UNDER_REVIEW",
+      "actual": "UNDER_REVIEW",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 负责人补充后创建新批次",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 新批次已创建且为第 3 轮",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 新批次回到待共同作者确认",
+      "expected": "PENDING_AUTHORS",
+      "actual": "PENDING_AUTHORS",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 旧批次材料快照保持不变",
+      "expected": "[{'version_id': 2}, {'version_id': 3}, {'version_id': 4}, {'version_id': 6}, {'version_id': 7}, {'version_id': 8}]",
+      "actual": "[{'version_id': 2}, {'version_id': 3}, {'version_id': 4}, {'version_id': 6}, {'version_id': 7}, {'version_id': 8}]",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 负责人 在第二批次重新确认",
+      "expected": "包含「已确认本批次冻结内容」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 张敏 在第二批次重新确认",
+      "expected": "包含「已确认本批次冻结内容」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 陈浩 在第二批次重新确认",
+      "expected": "包含「已确认本批次冻结内容」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 赵一鸣 在第二批次重新确认",
+      "expected": "包含「已确认本批次冻结内容」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 第二批次全员确认",
+      "expected": "READY_TO_SUBMIT",
+      "actual": "READY_TO_SUBMIT",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 负责人再次提交",
+      "expected": "包含「已提交审核」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 管理员再次受理",
+      "expected": "包含「已受理」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 管理员审核通过并归档",
+      "expected": "包含「已生成档案」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 第二批次状态为已归档",
+      "expected": "ARCHIVED",
+      "actual": "ARCHIVED",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 归档记录已生成",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 论文当前档案指向本次归档",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 旧批次仍可查询",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 旧批次显示退回状态",
+      "expected": "包含「退回修改」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤5 旧批次仍显示当时的冻结材料",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 数据使用者申请未公开的数据版本",
+      "expected": "包含「申请已提交」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 申请进入待审批",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 审批前不能下载未授权版本",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 管理员批准并设置 30 天有效期",
+      "expected": "包含「已批准」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 批准后可下载授权版本",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 下载内容为演示文件",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 过期授权版本仍不可下载",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 已撤销授权版本仍不可下载",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 未获授权的其他版本不可下载",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 下载写入下载日志",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 打开实验追溯页",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 追溯图显示结果版本",
+      "expected": "包含「结果 V」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 追溯显示运行时使用的代码版本",
+      "expected": "包含「代码 V1」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 追溯显示运行时使用的数据版本",
+      "expected": "包含「数据 V1」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 追溯不使用材料库最新版本（V2 不出现在链路中）",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 管理员撤销授权",
+      "expected": "包含「已撤销」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤6 撤销后不可再下载",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "前置：批次 2 为 3/4 待确认",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常1 未全员确认时提交被拒",
+      "expected": "包含「当前状态不可提交」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常1 未提交时受理被拒",
+      "expected": "包含「不在待受理状态」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常1 未受理时通过被拒",
+      "expected": "包含「未处于审核中」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常1 被拒后未产生审核记录",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常2 空作者名单不能通过提交校验",
+      "expected": "包含「作者名单为空」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常2 空批次状态未被改变",
+      "expected": "READY_TO_SUBMIT",
+      "actual": "READY_TO_SUBMIT",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常3 材料库新增版本",
+      "expected": "包含「已上传新版本」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常3 已冻结批次的材料清单不变",
+      "expected": "[{'version_id': 2}, {'version_id': 3}, {'version_id': 4}, {'version_id': 6}, {'version_id': 7}, {'version_id': 8}]",
+      "actual": "[{'version_id': 2}, {'version_id': 3}, {'version_id': 4}, {'version_id': 6}, {'version_id': 7}, {'version_id': 8}]",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常3 新材料版本未自动进入旧批次",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常3 作者名单变更提示需新批次生效",
+      "expected": "包含「当前批次快照不受影响」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常3 旧批次作者快照仍为 4 人",
+      "expected": "4",
+      "actual": "4",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常4 非本批次作者不能确认（防代替确认）",
+      "expected": "包含「你不是本批次作者」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常4 管理员可查看但不能代确认",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常4 非作者确认未写入任何记录",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常5 外所材料下载被拒",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常5 跨所查看论文被拒",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常5 跨所审核批次被拒",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常5 看板不显示外所批次",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常6 重复确认只保留一条有效记录",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常6 重复确认不产生重复确认人数",
+      "expected": "4",
+      "actual": "4",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常6 重复提交被拒",
+      "expected": "包含「当前状态不可提交」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常6 只产生一条审核记录",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常7 归档失败时返回错误提示",
+      "expected": "包含「操作失败」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常7 失败后批次仍为审核中",
+      "expected": "IN_REVIEW",
+      "actual": "IN_REVIEW",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常7 审核结论被回滚（未留下 PASS 记录）",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常7 未留下半条归档记录",
+      "expected": "0",
+      "actual": "0",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常8 获批某版本后下载其他版本被拒",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "异常8 已授权版本仍可下载",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发A-1 送审与撤回确认互斥且结果合法",
+      "expected": "批次回到待确认，张三已撤回，送审被拒（无审核记录）",
+      "actual": "status=PENDING_AUTHORS, 张三=WITHDRAWN, review=0",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发A-2 送审与撤回确认互斥且结果合法",
+      "expected": "批次回到待确认，张三已撤回，送审被拒（无审核记录）",
+      "actual": "status=PENDING_AUTHORS, 张三=WITHDRAWN, review=0",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发A-3 送审与撤回确认互斥且结果合法",
+      "expected": "批次回到待确认，张三已撤回，送审被拒（无审核记录）",
+      "actual": "status=PENDING_AUTHORS, 张三=WITHDRAWN, review=0",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发A 两种顺序均被观察到或至少结果一致（无死锁/500）",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发B-1 重复提交只成功一次且只产生一条审核记录",
+      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW",
+      "actual": "review=1, 被拒=1, status=PENDING_REVIEW",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发B-2 重复提交只成功一次且只产生一条审核记录",
+      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW",
+      "actual": "review=1, 被拒=1, status=PENDING_REVIEW",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发B-3 重复提交只成功一次且只产生一条审核记录",
+      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW",
+      "actual": "review=1, 被拒=1, status=PENDING_REVIEW",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发C 同一作者并发确认只保留一条有效记录",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "并发",
+      "name": "并发D 并发结束后批次处于合法状态",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    }
+  ],
+  "total": 120,
+  "passed": 120
+}

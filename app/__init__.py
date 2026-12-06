@@ -3,12 +3,19 @@
 import os
 
 from dotenv import load_dotenv
-from flask import Flask, g, redirect, url_for
+from flask import Flask, g, redirect, render_template, url_for
 
 
 def create_app(test_config=None):
     load_dotenv()
     app = Flask(__name__, template_folder="templates", static_folder="static")
+
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    upload_dir = os.getenv("UPLOAD_DIR", os.path.join(project_root, "uploads"))
+    # Flask 的 send_file 按 app.root_path 解析相对路径，这里统一转成绝对路径，
+    # 避免“存在性检查通过、发送时却 404”的不一致。
+    if not os.path.isabs(upload_dir):
+        upload_dir = os.path.abspath(os.path.join(project_root, upload_dir))
 
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY", "dev-secret-change-me"),
@@ -17,9 +24,9 @@ def create_app(test_config=None):
         DB_USER=os.getenv("DB_USER", "root"),
         DB_PASSWORD=os.getenv("DB_PASSWORD", ""),
         DB_NAME=os.getenv("DB_NAME", "paper_hj"),
-        UPLOAD_DIR=os.getenv(
-            "UPLOAD_DIR", os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
-        ),
+        UPLOAD_DIR=upload_dir,
+        # 普通上传的大小上限（默认 100 MB），超过时返回 413 并给出友好提示
+        MAX_CONTENT_LENGTH=int(os.getenv("UPLOAD_MAX_MB", "100")) * 1024 * 1024,
     )
     if test_config:
         app.config.update(test_config)
@@ -46,5 +53,12 @@ def create_app(test_config=None):
     @app.route("/")
     def index():
         return redirect(url_for("main.todo"))
+
+    @app.errorhandler(413)
+    def too_large(_err):
+        limit_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+        return render_template(
+            "error.html", message="上传文件超过大小上限（%d MB），请压缩后重试。" % limit_mb
+        ), 413
 
     return app

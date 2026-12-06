@@ -7,6 +7,7 @@ USE paper_hj;
 
 DROP TRIGGER IF EXISTS trg_confirmation_audit;
 DROP TRIGGER IF EXISTS trg_material_version_immutable;
+DROP TRIGGER IF EXISTS trg_material_version_audit;
 DROP TRIGGER IF EXISTS trg_review_decision_audit;
 
 DELIMITER $$
@@ -29,6 +30,17 @@ FOR EACH ROW
 BEGIN
     SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = '材料版本只增不改：请新增版本，而不是修改历史版本。';
+END$$
+
+-- 材料新增版本留痕：上传形成新版本时自动写审计日志（只增）
+CREATE TRIGGER trg_material_version_audit
+AFTER INSERT ON material_version
+FOR EACH ROW
+BEGIN
+    INSERT INTO operation_log (operator_person_id, object_type, object_id, action, detail)
+    VALUES (NEW.uploader_id, 'MATERIAL_VERSION', NEW.version_id, 'CREATE',
+            CONCAT('材料 ', NEW.material_id, ' 新增版本 V', NEW.version_no,
+                   '，文件：', NEW.file_name));
 END$$
 
 -- 审核结论留痕

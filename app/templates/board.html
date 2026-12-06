@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}汇交看板 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">管理员 · 进度</div>
+    <h1 class="page-title">汇交看板</h1>
+    <p class="page-desc">本研究所全部批次的确认进度：已确认人数、作者总数、未确认人员与提出异议的人员；支持按状态筛选。</p>
+  </div>
+  <div class="card-actions">
+    <span class="badge gray">{{ rows | length }} 个批次</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">🔍 状态筛选</div>
+  </div>
+  <div class="card-body">
+    <form method="get" action="{{ url_for('main.board') }}" class="row" style="flex-wrap:wrap;gap:8px">
+      <select class="select" name="status" style="min-width:190px">
+        <option value="">全部状态</option>
+        {% for code, meta in status_options.items() %}
+        <option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ meta[0] }}（{{ code }}）</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-primary btn-sm" type="submit">应用筛选</button>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('main.board') }}">重置</a>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">📊 批次进度</div>
+    <span class="badge blue">本所数据</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>批次</th><th>论文</th><th>状态</th><th>确认进度</th><th>未确认人员</th><th>异议人员</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><b>#{{ r.batch_id }}</b><div class="small subtle">第 {{ r.round_no }} 轮</div></td>
+          <td>
+            <a href="{{ url_for('main.paper_detail', paper_id=r.paper_id) }}"><b>{{ r.title }}</b></a>
+            <div class="small subtle">{{ r.public_level }}</div>
+          </td>
+          <td><span class="badge {{ r.status | status_class }}">{{ r.status | status_label }}</span></td>
+          <td style="min-width:150px">
+            <div class="small">{{ r.confirmed_cnt }}/{{ r.author_total }} 已确认</div>
+            <div class="progress" style="margin-top:6px">
+              <span style="width: {{ (r.confirmed_cnt / r.author_total * 100) | round | int if r.author_total else 0 }}%"></span>
+            </div>
+          </td>
+          <td class="small">
+            {% if r.unconfirmed_names %}<span class="badge orange">{{ r.unconfirmed_names }}</span>{% else %}<span class="subtle">—</span>{% endif %}
+          </td>
+          <td class="small">
+            {% if r.disputed_detail %}<span class="badge red">{{ r.disputed_detail }}</span>{% else %}<span class="subtle">—</span>{% endif %}
+          </td>
+          <td>
+            {% if r.status in ('PENDING_AUTHORS', 'READY_TO_SUBMIT') %}
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('main.confirm_page', batch_id=r.batch_id) }}">查看确认</a>
+            {% elif r.status in ('PENDING_REVIEW', 'IN_REVIEW') %}
+            <a class="btn btn-sm btn-primary" href="{{ url_for('main.review_page', batch_id=r.batch_id) }}">去审核</a>
+            {% else %}
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('main.paper_detail', paper_id=r.paper_id) }}">查看详情</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="empty">当前筛选条件下没有批次。</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

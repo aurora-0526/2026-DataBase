@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}录入人员 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">组织 · 录入</div>
+    <h1 class="page-title">录入人员并开通账号</h1>
+    <p class="page-desc">人员档案与登录账号一一对应；外部共同作者也在此录入（人员类别选“外部”）。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('people.index') }}">返回人员列表</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="card-title">🧾 人员信息</div></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('people.new_person') }}">
+      <div class="grid two">
+        <div class="field">
+          <label for="name">姓名 *</label>
+          <input class="input" id="name" name="name" value="{{ form.name if form else '' }}" required>
+        </div>
+        <div class="field">
+          <label for="employee_no">工号 / 学号 *</label>
+          <input class="input" id="employee_no" name="employee_no" value="{{ form.employee_no if form else '' }}" required>
+        </div>
+        <div class="field">
+          <label for="contact">联系方式</label>
+          <input class="input" id="contact" name="contact" value="{{ form.contact if form else '' }}" placeholder="邮箱或电话">
+        </div>
+        <div class="field">
+          <label for="person_type">人员类别</label>
+          <select class="select" id="person_type" name="person_type">
+            <option value="INTERNAL" {% if form and form.person_type == 'INTERNAL' %}selected{% endif %}>内部成员</option>
+            <option value="EXTERNAL" {% if form and form.person_type == 'EXTERNAL' %}selected{% endif %}>外部共同作者</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="title_grade">职称 / 年级</label>
+          <input class="input" id="title_grade" name="title_grade" value="{{ form.title_grade if form else '' }}">
+        </div>
+        <div class="field">
+          <label for="join_date">加入时间</label>
+          <input class="input" id="join_date" name="join_date" type="date" value="{{ form.join_date if form else '' }}">
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border-soft);margin:18px 0">
+      <div class="grid two">
+        <div class="field">
+          <label for="login_name">登录名 *</label>
+          <input class="input" id="login_name" name="login_name" value="{{ form.login_name if form else '' }}" required>
+        </div>
+        <div class="field">
+          <label for="password">初始口令</label>
+          <input class="input" id="password" name="password" value="123456">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>角色（可多选）</label>
+        <div class="row" style="flex-wrap:wrap;gap:14px">
+          {% for r in roles %}
+          <label class="small" style="display:flex;align-items:center;gap:6px">
+            <input type="checkbox" name="role_ids" value="{{ r.role_id }}">{{ r.role_name }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <button class="btn btn-primary" type="submit">保存并开通账号</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

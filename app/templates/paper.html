@@ -81,14 +81,17 @@
   <div class="card-head">
     <div>
       <div class="card-title">👥 作者名单</div>
-      <div class="card-sub">{% if batch %}以 {{ batch.batch_id }} 冻结快照为准{% else %}以论文当前作者名单为准{% endif %}</div>
+      <div class="card-sub">{% if batch %}以 {{ batch.batch_id }} 冻结快照为准{% else %}论文当前作者名单（尚未发起批次）{% endif %}</div>
     </div>
+    {% if can_edit %}
+    <a class="btn btn-sm btn-ghost" href="{{ url_for('main.paper_authors_page', paper_id=paper.paper_id) }}">维护作者名单</a>
+    {% endif %}
   </div>
   <div class="table-wrap">
     <table class="table">
       <thead><tr><th>顺序</th><th>姓名</th><th>工号/学号</th><th>类型</th><th>通讯</th><th>署名单位</th></tr></thead>
       <tbody>
-        {% for a in authors %}
+        {% for a in (authors if batch else current_authors) %}
         <tr>
           <td class="num">{{ a.author_order }}</td>
           <td><b>{{ a.name }}</b></td>
@@ -98,7 +101,7 @@
           <td class="small">{{ a.affiliation or '—' }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="6"><div class="empty">当前批次没有作者记录。</div></td></tr>
+        <tr><td colspan="6"><div class="empty">还没有作者记录，请先维护作者名单。</div></td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -106,6 +109,69 @@
 </div>
 
 {% elif tab == 'materials' %}
+{% if can_edit %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">⬆️ 上传材料</div>
+      <div class="card-sub">保存时自动计算 SHA-256 与文件大小；已有版本只读，更新即新增版本</div>
+    </div>
+    <span class="badge blue">仅负责人 / 管理员 / 授权维护成员</span>
+  </div>
+  <div class="card-body">
+    <div class="grid two">
+      <form method="post" action="{{ url_for('main.upload_material', paper_id=paper.paper_id) }}"
+            enctype="multipart/form-data">
+        <div class="small subtle" style="margin-bottom:6px"><b>新建材料</b>（自动生成 V1）</div>
+        <div class="field">
+          <label for="material_type">材料类型</label>
+          <select class="select" id="material_type" name="material_type">
+            {% for t in material_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="name">材料名称</label>
+          <input class="input" id="name" name="name" placeholder="例如：论文修改稿" required>
+        </div>
+        <div class="field">
+          <label for="note_new">说明</label>
+          <input class="input" id="note_new" name="change_note" placeholder="版本说明（至少 2 个字）" required>
+        </div>
+        <div class="field">
+          <label for="file_new">文件</label>
+          <input class="input" id="file_new" type="file" name="file" required>
+        </div>
+        <button class="btn btn-primary btn-sm" type="submit">新建并上传</button>
+      </form>
+
+      <form method="post" action="{{ url_for('main.upload_material', paper_id=paper.paper_id) }}"
+            enctype="multipart/form-data">
+        <div class="small subtle" style="margin-bottom:6px"><b>为已有材料上传新版本</b></div>
+        <div class="field">
+          <label for="material_id">选择材料</label>
+          <select class="select" id="material_id" name="material_id" required>
+            {% for m in material_list %}
+            <option value="{{ m.material_id }}">{{ m.material_type }} · {{ m.name }}</option>
+            {% else %}
+            <option value="">（尚无材料，请先在左侧新建）</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="note_ver">修改说明</label>
+          <input class="input" id="note_ver" name="change_note" placeholder="例如：按退回意见补充软件版本" required>
+        </div>
+        <div class="field">
+          <label for="file_ver">文件</label>
+          <input class="input" id="file_ver" type="file" name="file" required>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="submit">上传新版本</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <div class="card">
   <div class="card-head">
     <div>
@@ -115,19 +181,28 @@
   </div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>材料类型</th><th>版本</th><th>文件名</th><th>SHA-256</th><th>上传人</th><th>上传时间</th></tr></thead>
+      <thead><tr><th>材料类型</th><th>版本</th><th>文件名</th><th>SHA-256</th><th>上传人</th><th>上传时间</th><th>下载</th><th>操作</th></tr></thead>
       <tbody>
         {% for m in material_rows %}
         <tr>
           <td>{{ m.material_type }}</td>
-          <td><span class="badge blue">V{{ m.version_no }}</span></td>
-          <td class="small">{{ m.file_name }}</td>
-          <td><code class="hash" title="{{ m.sha256 }}">{{ m.sha256[:12] }}…</code></td>
+          <td>{% if m.version_id %}<span class="badge blue">V{{ m.version_no }}</span>{% else %}<span class="subtle">—</span>{% endif %}</td>
+          <td class="small">{{ m.file_name or '（暂无版本）' }}</td>
+          <td>{% if m.sha256 %}<code class="hash" title="{{ m.sha256 }}">{{ m.sha256[:12] }}…</code>{% else %}—{% endif %}</td>
           <td class="small">{{ m.uploader_name or '—' }}</td>
-          <td class="small muted">{{ m.uploaded_at }}</td>
+          <td class="small muted">{{ m.uploaded_at or '—' }}</td>
+          <td class="small">
+            {% set st = material_stats.get(m.version_id) %}
+            {% if st %}{{ st.download_cnt }} 次{% else %}—{% endif %}
+          </td>
+          <td>
+            {% if m.version_id %}
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('sharing.download', version_id=m.version_id) }}">下载</a>
+            {% else %}<span class="subtle">—</span>{% endif %}
+          </td>
         </tr>
         {% else %}
-        <tr><td colspan="6"><div class="empty">还没有材料。</div></td></tr>
+        <tr><td colspan="8"><div class="empty">还没有材料。</div></td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -135,6 +210,17 @@
 </div>
 
 {% elif tab == 'experiments' %}
+{% if can_edit %}
+<div class="card">
+  <div class="card-body tight">
+    <div class="row">
+      <span class="small muted">登记新的实验任务与运行，绑定本次实际使用的代码 / 数据 / 配置 / 日志版本。</span>
+      <span class="spacer"></span>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('main.new_experiment', paper_id=paper.paper_id) }}">＋ 登记实验</a>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% if experiment %}
 <div class="card">
   <div class="card-head">

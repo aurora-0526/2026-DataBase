@@ -1,9 +1,10 @@
 # 科研论文原始数据汇交管理平台
 
-数据库应用开发课程综合项目。以「汇交批次」为核心组织论文成果与科研材料的汇交、逐人确认、
-管理员审核、归档与按版本共享，重点解决"论文结论用了哪一版数据、谁能确认、谁能下载"三个问题。
+数据库应用开发课程综合项目（第二阶段：完整实现 + 测试 + 文档）。以「汇交批次」为核心组织论文成果与
+科研材料的汇交、逐人确认、管理员审核、归档与按版本共享，重点解决"论文结论用了哪一版数据、谁能确认、
+谁能下载"三个问题。
 
-技术栈：MySQL 8.0.16+ / Python 3 + Flask / Jinja2 服务端渲染。
+技术栈：MySQL 8.0.16+ / Python 3.10+ / Flask 3.1.3 / PyMySQL / Jinja2 服务端渲染（无前端构建）。
 
 ---
 
@@ -12,30 +13,41 @@
 ```
 2026-DataBase/
 ├─ app/                          # Flask 应用（后端 + 服务端渲染页面）
-│  ├─ __init__.py                # 应用工厂、模板过滤器
-│  ├─ config 相关                 # 配置来自 .env（见 .env.example）
-│  ├─ db.py                      # PyMySQL 连接与查询封装
+│  ├─ __init__.py                # 应用工厂、模板过滤器、413 处理
+│  ├─ db.py                      # PyMySQL 连接、查询封装、显式事务 tx()
 │  ├─ security.py                # 登录态、口令校验、权限装饰器
-│  ├─ services.py                # 业务查询封装与状态字典
+│  ├─ services.py                # 查询封装、状态字典、看板/下载统计/追溯图布局
 │  ├─ auth.py                    # 登录 / 退出
-│  ├─ main.py                    # 待办、论文详情、作者确认、审核、实验追溯
-│  ├─ sharing.py                 # 共享申请、审批、受控下载
-│  ├─ people.py                  # 人员与账号、角色分配
-│  ├─ templates/                 # 11 个 Jinja 模板
-│  └─ static/css/app.css         # 样式（与静态原型同一套设计语言）
+│  ├─ main.py                    # 待办、论文、作者、材料上传、确认、审核、实验、追溯、看板
+│  ├─ sharing.py                 # 共享申请、审批、有效期、撤销、受控下载、下载统计
+│  ├─ people.py                  # 人员与账号、角色分配、录入新人员
+│  ├─ templates/                 # 17 个 Jinja 模板
+│  └─ static/css/app.css          # 样式（与静态原型同一套设计语言）
 ├─ db/
-│  ├─ 01_schema.sql              # 23 张表：主键/外键/唯一/CHECK/索引
-│  ├─ 02_init_data.sql           # 演示数据（1 所 6 人 1 论文 2 批次 1 运行 2 申请）
+│  ├─ 01_schema.sql              # 24 张表：主键/外键/唯一/CHECK/索引
+│  ├─ 02_init_data.sql           # 演示数据（2 所 9 人 3 论文 3 批次 4 申请）
 │  ├─ 03_views.sql               # 汇交总览视图、论文版本视图
 │  ├─ 04_queries.sql             # 三类查询（确认明细 / 未完成确认论文 / 结果反向追溯）
 │  ├─ 05_procedures.sql          # 提交审核、受理、通过归档、退回（事务 + 条件校验）
-│  └─ 06_triggers.sql            # 确认审计、材料版本只增不改、审核结论留痕
-├─ prototype/index.html          # 第一阶段静态界面原型（无需环境，双击可看）
-├─ docs/                         # 第一阶段报告（docx/pdf）、E-R 图、汇报 PPT
-├─ scripts/                      # 生成 E-R 图、状态图、报告与 PPT 的脚本
+│  ├─ 06_triggers.sql            # 确认审计、材料版本只增不改、上传审计、审核结论留痕
+│  └─ 07_explain.sql             # 四类代表查询的执行计划
+├─ tests/                        # 自动化测试（可重复执行）
+│  ├─ common.py                  # 数据库重置、HTTP 会话、断言记录
+│  ├─ test_setup_flow.py         # 录入与创建流程
+│  ├─ test_main_flow.py          # 任务书第七节主流程 6 步
+│  ├─ test_exception.py          # 异常场景 8 条
+│  ├─ test_concurrency.py        # 送审 vs 撤回、重复提交、重复确认
+│  └─ run_all.py                 # 入口：python tests/run_all.py
+├─ scripts/
+│  ├─ make_demo_files.py         # 生成演示材料占位文件（下载可演示）
+│  └─ md_to_docx.py              # 报告 Markdown 合并进 Word
+├─ prototype/index.html          # 第一阶段静态界面原型
+├─ docs/                         # 报告、E-R 图、执行计划、测试报告、部署说明、演示分工
+├─ uploads/                      # 材料文件落盘目录（库内只存元数据）
 ├─ requirements.txt
 ├─ .env.example
-└─ run.py
+├─ start.bat                     # 一键启动（Windows）
+└─ run.py                        # 开发服务器入口
 ```
 
 ## 二、快速开始
@@ -48,11 +60,12 @@ mysql -u root -p paper_hj < db/02_init_data.sql
 mysql -u root -p paper_hj < db/03_views.sql
 mysql -u root -p paper_hj < db/05_procedures.sql
 mysql -u root -p paper_hj < db/06_triggers.sql
+python scripts/make_demo_files.py      # 生成演示材料文件，否则下载会提示文件缺失
 ```
 
-`04_queries.sql` 是三类查询的语句集（含参数占位），不需要导入，直接在客户端里替换参数执行。
+`04_queries.sql` 是三类查询的语句集（含参数占位），不需要导入；`07_explain.sql` 用于执行计划分析。
 
-> 要求 MySQL 8.0.16 及以上（需要 CHECK 约束与生成列）。
+> 要求 MySQL 8.0.16 及以上（CHECK 约束与生成列）。
 
 ### 2. 安装依赖并配置
 
@@ -63,35 +76,44 @@ pip install -r requirements.txt
 copy .env.example .env          # 按本机情况改数据库账号口令
 ```
 
-`.env` 中可配置 `SECRET_KEY`、`DB_HOST/PORT/USER/PASSWORD/NAME`、`UPLOAD_DIR`。
+`.env` 可配置 `SECRET_KEY`、`DB_HOST/PORT/USER/PASSWORD/NAME`、`UPLOAD_DIR`、`UPLOAD_MAX_MB`。
 
 ### 3. 启动
 
 ```bash
-python run.py
+python run.py                   # 或双击 start.bat
 ```
 
-浏览器打开 <http://127.0.0.1:5000>，用下列演示账号登录（口令统一 `123456`）：
+必须从项目根目录启动（`load_dotenv()` 读当前工作目录的 `.env`；`start.bat` 已自动切目录）。
+浏览器打开 <http://127.0.0.1:5000>。
 
-| 账号 | 姓名 | 角色 | 用途 |
-|---|---|---|---|
-| `wangjianguo` | 王建国 | 研究所管理员 | 审核批次、审批共享、管理账号 |
-| `lisiyuan` | 李思远 | 论文负责人 + 共同作者 | 提交审核、整体撤回、创建新批次 |
-| `zhangmin` / `chenhao` | 张敏 / 陈浩 | 共同作者 | 确认 / 撤回 / 提异议 |
-| `zhaoyiming` | 赵一鸣 | 共同作者（外部） | **B2 当前未确认的那位**，用于演示 3/4 → 4/4 |
-| `liuyang` | 刘洋 | 数据使用者 | 共享申请与受控下载 |
+演示账号（口令统一 `123456`）：
+
+| 账号 | 姓名 | 角色 | 所属研究所 | 用途 |
+|---|---|---|---|---|
+| `wangjianguo` | 王建国 | 研究所管理员 | 智能计算研究所 | 审核批次、审批/撤销共享、管理账号 |
+| `lisiyuan` | 李思远 | 论文负责人 + 共同作者 | 智能计算研究所 | 创建论文、提交审核、创建新批次 |
+| `zhangmin` / `chenhao` | 张敏 / 陈浩 | 共同作者 | 智能计算研究所 | 确认 / 撤回 / 提异议 |
+| `zhaoyiming` | 赵一鸣 | 共同作者（外部） | 智能计算研究所 | **B2 当前未确认者**，演示 3/4 → 4/4 |
+| `liuyang` | 刘洋 | 数据使用者（外部） | 智能计算研究所 | 共享申请与受控下载 |
+| `sunli` | 孙立 | 研究所管理员 | 数据科学研究所 | 对照所管理员，验证跨所隔离 |
+| `zhoumin` / `wudi` | 周敏 / 吴迪 | 负责人 / 共同作者 | 数据科学研究所 | 对照论文（越权测试目标） |
 
 ## 三、功能与实现对应
 
 | 功能 | 页面 | 关键实现 |
 |---|---|---|
 | 登录与个人待办 | `/login`、`/todo` | 会话 + `account_role` 取角色；待办按身份聚合四类事项 |
-| 论文与材料 | `/papers`、`/papers/<id>` | 5 个 Tab：概览、作者、材料版本、实验、批次历史 |
-| 作者确认 | `/batches/<id>/confirm` | 确认 / 撤回 / 提异议；异议即结束本轮（`DISPUTED`） |
-| 管理员审核 | `/batches/<id>/review` | 受理、通过归档、退回；三条约束均由存储过程校验 |
-| 实验追溯 | `/trace` | 结果版本 → 运行 → 实际使用的代码/数据/配置/日志版本 |
-| 共享授权 | `/sharing` | 按版本申请、审批、下载鉴权（精确到 `version_id`） |
-| 人员与账号 | `/people/` | 账号启停用、角色分配（撤销写 `revoked_at`，保留历史） |
+| 论文列表与筛选 | `/papers` | 按负责人、作者、汇交状态、标题关键词筛选（动态 WHERE + 复合索引） |
+| 论文详情与维护 | `/papers/<id>`、`/papers/new`、`/papers/<id>/authors` | 5 个 Tab；创建论文、维护作者顺序与通讯作者 |
+| 材料上传与版本 | `/papers/<id>?tab=materials` | 上传即新增版本，自动 SHA-256/大小/存储标识；触发器禁止改历史版本 |
+| 实验登记 | `/papers/<id>/experiments/new` | 任务 + 运行（代码/数据/配置/日志版本）+ 结果（图表编号/指标/结论） |
+| 作者确认 | `/batches/<id>/confirm` | 确认 / 撤回 / 异议；异议即结束本轮；行锁保证与送审互斥 |
+| 管理员审核 | `/batches/<id>/review` | 受理、通过归档、退回；三条约束由存储过程校验 |
+| 汇交看板 | `/board` | 确认进度、未确认人员、异议人员，按状态筛选，按所隔离 |
+| 实验追溯 | `/trace` | SVG 链路图：结果版本 → 运行 → 实际使用的代码/数据/配置/日志版本 |
+| 共享授权 | `/sharing`、`/download/<version_id>` | 按版本申请与审批、有效期 1–365 天、撤销、下载统计与日志 |
+| 人员与账号 | `/people/`、`/people/new` | 录入人员并开通账号、启停用、角色分配（撤销写 `revoked_at` 保留历史） |
 
 ## 四、数据库设计要点
 
@@ -101,26 +123,50 @@ python run.py
   `batch_author(batch_id, person_id)`，两个独立外键做不到这一点。
 - **每篇论文只有一个未结束批次**：`batch.open_key` 生成列 + 唯一索引。
 - **一篇论文可多次归档**：`archive.batch_id` 唯一、`paper_id` 不重复约束；`paper.current_archive_id` 以循环外键指向档案。
-- **授权到版本**：`access_request_item(request_id, version_id)`，新增版本不自动继承授权。
-- **约束分层**：C1—C20 为声明式约束（表结构已生效）；跨表规则由触发器与存储过程实现，
-  清单见报告第三章表 3-8 与 `01_schema.sql` 末尾注释。
+- **授权到版本**：`access_request_item(request_id, version_id, valid_until)`，新增版本不自动继承授权；
+  `access_request.revoked_at` 支持撤销；`download_log` 记录每次下载用于统计与审计。
+- **多研究所隔离**：论文、批次、材料都带 `institute_id` 维度，服务端在每个入口校验，不依赖页面隐藏。
+- **约束分层**：C1—C20 为声明式约束；跨表规则由触发器与存储过程实现，清单见 `01_schema.sql` 末尾注释。
 
-## 五、第一阶段交付物
+## 五、数据库编程
+
+| 对象 | 文件 | 说明 |
+|---|---|---|
+| 视图 | `03_views.sql` | `v_handover_overview`（汇交总览）、`v_paper_version`（论文版本） |
+| 查询 | `04_queries.sql` | 确认明细（关联）、未完成确认论文（聚合 + 存在性判断）、结果反向追溯（多次自连接） |
+| 存储过程 | `05_procedures.sql` | 提交审核 / 受理 / 通过归档 / 退回；`SELECT ... FOR UPDATE` 锁批次行，`SIGNAL 45000` 报业务错误 |
+| 触发器 | `06_triggers.sql` | 确认审计、材料版本只增不改、上传审计、审核结论留痕 |
+| 索引分析 | `07_explain.sql` + `docs/执行计划分析.md` | 复合索引、覆盖索引与 2 万行数据量实验 |
+
+## 六、测试
+
+```bash
+python tests/run_all.py            # 全部四个套件（会重建数据库）
+python tests/run_all.py main       # 只跑主流程
+```
+
+- 每个套件开始前重建 `paper_hj` 并重新生成演示文件，测试互不影响、可重复执行。
+- 结果写入 `docs/测试结果.json` 与 `docs/测试结果.md`；详细报告见 `docs/测试报告.md`。
+- 当前规模：120 项用例全部通过（录入创建 24 / 主流程 58 / 异常 29 / 并发 9）。
+
+## 七、第二阶段交付物
 
 | 交付物 | 位置 |
 |---|---|
-| 阶段性成果报告（33 页：任务书 / E-R / 逻辑结构 / 界面设计） | `docs/阶段性成果报告-第一阶段.docx` / `.pdf` |
-| E-R 图（1 张总览 + 4 张分域）、状态流转图 | `docs/er-*.png`、`docs/state-flow.png` |
-| 可交互界面原型（离线单文件） | `prototype/index.html` |
-| 汇报 PPT（12 页，含讲稿备注） | `docs/科研数据汇交平台-第一阶段汇报.pptx` |
-| 完整数据字典（23 表 / 179 字段） | 报告附录 A |
-| 图、报告、PPT 的生成脚本 | `scripts/` |
+| 项目报告（续写第一阶段，合并为完整版） | `docs/科研论文原始数据汇交管理平台-最终报告.docx` / `.pdf` |
+| 测试报告 | `docs/测试报告.docx` / `.md`、`docs/测试结果.json` |
+| 执行计划与索引分析 | `docs/执行计划分析.md`、`db/07_explain.sql` |
+| 部署说明 | `docs/部署说明.md` |
+| 演示脚本与分工说明 | `docs/演示与分工说明.md` |
+| 自动化测试 | `tests/`（`python tests/run_all.py`） |
+| 演示材料占位文件 | `uploads/`（由 `scripts/make_demo_files.py` 生成） |
 
-## 六、已知限制
+## 八、已知限制
 
-- 演示数据中的材料文件本体未随仓库提供，`download` 在文件缺失时返回提示页；
-  `material_version.storage_key` 记录文件应存放的相对路径，把文件放进 `uploads/` 即可下载。
-- 口令在初始化脚本中以 `SHA2('123456',256)` 存放，便于一行 SQL 造数据；
-  应用层同时兼容 werkzeug 的加盐哈希，生产环境应改用后者。
-- 并发控制目前依赖存储过程中的行锁（`SELECT ... FOR UPDATE`），高并发压测与死锁重试留到第二阶段。
-- 第二阶段待办：执行计划分析、并发测试脚本、上传接口与文件落地、部署脚本。
+- `uploads/` 中的演示文件是脚本生成的**合成占位文件**，体积与库中记录的原始 `file_size` 不一致；
+  材料版本按“只增不改”原则不可回写，故保留汇交时的原始元数据。
+- 口令在初始化脚本中以 `SHA2('123456',256)` 存放，便于一行 SQL 造数据；应用层同时兼容 werkzeug
+  加盐哈希（`/people/new` 生成），生产环境应统一改用后者。
+- 并发控制依赖 InnoDB 行锁；高并发压测与死锁重试策略未实现（当前并发测试覆盖送审/撤回/重复提交）。
+- 提高要求中未实现：邮件提醒与催办、大文件断点续传、对象存储；已实现多研究所隔离、
+  授权有效期与撤销与下载统计、可视化追溯。

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}作者名单 · {{ paper.title }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">论文 #{{ paper.paper_id }} · 作者</div>
+    <h1 class="page-title">维护作者名单</h1>
+    <p class="page-desc">填写作者顺序（留空表示不是作者）；通讯作者可多选。修改只影响后续批次，已冻结批次的作者快照保持不变。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id, tab='authors') }}">返回详情</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">👥 本所人员</div>
+    <span class="badge gray">{{ persons | length }} 人</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>姓名</th><th>类别</th><th>工号 / 学号</th><th>作者顺序</th><th>通讯作者</th><th>单位</th></tr></thead>
+      <tbody>
+        <form method="post" action="{{ url_for('main.paper_authors_page', paper_id=paper.paper_id) }}">
+        {% for p in persons %}
+        <tr>
+          <td>
+            <b>{{ p.name }}</b>
+            <input type="hidden" name="person_id" value="{{ p.person_id }}">
+          </td>
+          <td><span class="badge {{ 'gray' if p.person_type == 'INTERNAL' else 'blue' }}">{{ '内部' if p.person_type == 'INTERNAL' else '外部' }}</span></td>
+          <td class="mono small">{{ p.employee_no }}</td>
+          <td>
+            <input class="input" name="author_order" style="width:82px"
+                   value="{{ current[p.person_id].author_order if p.person_id in current else '' }}"
+                   {% if not can_edit %}disabled{% endif %}>
+          </td>
+          <td>
+            <input type="checkbox" name="corresponding" value="{{ p.person_id }}"
+                   {% if p.person_id in current and current[p.person_id].is_corresponding %}checked{% endif %}
+                   {% if not can_edit %}disabled{% endif %}>
+          </td>
+          <td>
+            <input class="input" name="affiliation"
+                   value="{{ (current[p.person_id].affiliation or '') if p.person_id in current else '' }}"
+                   {% if not can_edit %}disabled{% endif %}>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td colspan="6">
+            {% if can_edit %}
+            <button class="btn btn-primary" type="submit">保存作者名单</button>
+            {% else %}
+            <span class="hint">你没有维护该论文作者名单的权限，仅可查看。</span>
+            {% endif %}
+          </td>
+        </tr>
+        </form>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

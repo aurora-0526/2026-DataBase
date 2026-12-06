@@ -29,6 +29,45 @@
   <b>追溯口径</b>：以下版本为运行 R{{ experiment.runs[0].run_no if experiment.runs else '' }} 当时实际使用的版本；材料库后续新增的版本不会覆盖本次运行记录。
 </div>
 
+{% if graph and graph.nodes %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">🧭 版本链路图</div>
+      <div class="card-sub">结果版本 → 实验运行 → 运行当时实际使用的代码 / 数据 / 配置 / 日志版本</div>
+    </div>
+    <span class="badge green">固定为运行快照</span>
+  </div>
+  <div class="card-body" style="overflow-x:auto">
+    <svg viewBox="0 0 {{ graph.width }} {{ graph.height }}" width="100%"
+         style="min-width:780px" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+        </marker>
+      </defs>
+      {% for e in graph.edges %}
+      <path d="M {{ e[0] }} {{ e[1] }} C {{ (e[0] + e[2]) / 2 }} {{ e[1] }}, {{ (e[0] + e[2]) / 2 }} {{ e[3] }}, {{ e[2] }} {{ e[3] }}"
+            fill="none" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arrow)"/>
+      {% endfor %}
+      {% for n in graph.nodes %}
+      <rect x="{{ n.x }}" y="{{ n.y }}" width="{{ n.w }}" height="{{ n.h }}" rx="10"
+            fill="{{ '#eef4ff' if n.kind == 'result' else ('#e8f8ef' if n.kind == 'run' else '#fff7e6') }}"
+            stroke="{{ '#8fb3ff' if n.kind == 'result' else ('#7fd3a2' if n.kind == 'run' else '#f0c987') }}"/>
+      <text x="{{ n.x + 12 }}" y="{{ n.y + 22 }}" font-size="13" font-weight="700" fill="#16324f">{{ n.title }}</text>
+      {% for line in n.lines if line %}
+      <text x="{{ n.x + 12 }}" y="{{ n.y + 42 + loop.index0 * 15 }}" font-size="11" fill="#5b6b7c">{{ line[:44] }}</text>
+      {% endfor %}
+      {% endfor %}
+      {% for l in graph.labels %}
+      <text x="{{ l.x }}" y="{{ l.y }}" font-size="10.5" fill="#6b7a8c">{{ l.text[:96] }}</text>
+      {% endfor %}
+    </svg>
+  </div>
+</div>
+{% endif %}
+
 <div class="card">
   <div class="card-head">
     <div>

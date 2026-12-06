@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}新建论文 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">论文 · 新建</div>
+    <h1 class="page-title">新建论文项目</h1>
+    <p class="page-desc">创建后先维护作者名单，再上传论文与材料，最后发起批次确认。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.papers') }}">返回论文列表</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="card-title">📘 论文信息</div></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('main.new_paper') }}">
+      <div class="field">
+        <label for="title">标题 *</label>
+        <input class="input" id="title" name="title" required placeholder="例如：面向多模态医学影像的弱监督分割方法研究">
+      </div>
+      <div class="field">
+        <label for="abstract">摘要</label>
+        <textarea class="textarea" id="abstract" name="abstract" rows="4"></textarea>
+      </div>
+      <div class="grid two">
+        <div class="field">
+          <label for="keywords">关键词</label>
+          <input class="input" id="keywords" name="keywords" placeholder="用分号分隔">
+        </div>
+        <div class="field">
+          <label for="research_field">研究方向</label>
+          <input class="input" id="research_field" name="research_field">
+        </div>
+        <div class="field">
+          <label for="venue">期刊 / 会议</label>
+          <input class="input" id="venue" name="venue">
+        </div>
+        <div class="field">
+          <label for="doi">DOI</label>
+          <input class="input" id="doi" name="doi">
+        </div>
+        <div class="field">
+          <label for="submission_status">投稿状态</label>
+          <select class="select" id="submission_status" name="submission_status">
+            <option value="DRAFT">草稿</option>
+            <option value="UNDER_REVIEW">审稿中</option>
+            <option value="ACCEPTED">已录用</option>
+            <option value="PUBLISHED">已发表</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="public_level">公开级别</label>
+          <select class="select" id="public_level" name="public_level">
+            <option value="INSTITUTE">研究所内部</option>
+            <option value="PUBLIC">公开</option>
+            <option value="PROJECT">项目成员</option>
+            <option value="CUSTOM">指定人员</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="owner_person_id">负责人 *</label>
+        <select class="select" id="owner_person_id" name="owner_person_id" required>
+          {% for p in persons %}
+          <option value="{{ p.person_id }}" {% if p.person_id == g.user.person_id %}selected{% endif %}>
+            {{ p.name }}（{{ p.title_grade or p.person_type }}）
+          </option>
+          {% endfor %}
+        </select>
+        <div class="small subtle" style="margin-top:4px">负责人是论文级属性；负责人是否计入作者名单由作者维护页决定。</div>
+      </div>
+      <button class="btn btn-primary" type="submit">创建论文</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

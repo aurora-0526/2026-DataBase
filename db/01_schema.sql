@@ -116,6 +116,7 @@ CREATE TABLE paper (
   PRIMARY KEY (paper_id),
   KEY idx_paper_owner (owner_person_id),
   KEY idx_paper_institute (institute_id),
+  KEY idx_paper_inst_owner (institute_id, owner_person_id) COMMENT '论文列表按负责人筛选',
   KEY idx_paper_submission (submission_status),
   CONSTRAINT fk_paper_institute FOREIGN KEY (institute_id)    REFERENCES institute (institute_id),
   CONSTRAINT fk_paper_owner     FOREIGN KEY (owner_person_id) REFERENCES person (person_id)
@@ -253,6 +254,7 @@ CREATE TABLE confirmation (
   PRIMARY KEY (confirmation_id),
   UNIQUE KEY uk_conf_batch_person (batch_id, person_id) COMMENT '同一批次同一作者仅一个当前有效状态',
   KEY idx_conf_person_status (person_id, status),
+  KEY idx_conf_batch_status (batch_id, status) COMMENT '批次确认进度聚合',
   -- 关键约束：确认记录必须是本批次名单中的作者（复合外键，而不是两个独立外键）
   CONSTRAINT fk_conf_batch_author FOREIGN KEY (batch_id, person_id)
       REFERENCES batch_author (batch_id, person_id),
@@ -404,10 +406,13 @@ CREATE TABLE access_request (
   applicant_person_id BIGINT      NOT NULL,
   paper_id            BIGINT      NOT NULL,
   reason              VARCHAR(500) NOT NULL COMMENT '申请理由',
-  status              ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
+  status              ENUM('PENDING','APPROVED','REJECTED','REVOKED') NOT NULL DEFAULT 'PENDING'
+                      COMMENT '待审批/已批准/已驳回/已撤销（提高项：授权撤销）',
   reviewer_person_id  BIGINT      NULL,
   reviewed_at         DATETIME    NULL,
   comment             VARCHAR(500) NULL COMMENT '审批意见',
+  revoked_at          DATETIME    NULL COMMENT '授权撤销时间（提高项）',
+  revoked_by          BIGINT      NULL COMMENT '撤销操作人（管理员）',
   created_at          DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (request_id),
   KEY idx_req_applicant (applicant_person_id, status),
@@ -415,9 +420,13 @@ CREATE TABLE access_request (
   CONSTRAINT fk_req_applicant FOREIGN KEY (applicant_person_id) REFERENCES person (person_id),
   CONSTRAINT fk_req_paper     FOREIGN KEY (paper_id)            REFERENCES paper (paper_id),
   CONSTRAINT fk_req_reviewer  FOREIGN KEY (reviewer_person_id)  REFERENCES person (person_id),
+  CONSTRAINT fk_req_revoker   FOREIGN KEY (revoked_by)          REFERENCES person (person_id),
   -- 已审批的申请必须有审批人与审批时间
   CONSTRAINT ck_req_reviewed CHECK (status = 'PENDING'
-                                OR (reviewer_person_id IS NOT NULL AND reviewed_at IS NOT NULL))
+                                OR (reviewer_person_id IS NOT NULL AND reviewed_at IS NOT NULL)),
+  -- 只有已批准的申请才谈得上撤销，且必须记录撤销时间与操作人
+  CONSTRAINT ck_req_revoked CHECK (status <> 'REVOKED'
+                                OR (revoked_at IS NOT NULL AND revoked_by IS NOT NULL))
 ) ENGINE=InnoDB COMMENT='材料访问申请';
 
 -- 授权精确到材料版本：申请 A 版本不等于获得 B 版本，也不随材料更新自动扩大
@@ -431,6 +440,23 @@ CREATE TABLE access_request_item (
   CONSTRAINT fk_ari_request FOREIGN KEY (request_id) REFERENCES access_request (request_id),
   CONSTRAINT fk_ari_version FOREIGN KEY (version_id) REFERENCES material_version (version_id)
 ) ENGINE=InnoDB COMMENT='申请明细与按版本的授权范围';
+
+-- 下载日志：下载统计与授权使用情况审计（提高项）
+CREATE TABLE download_log (
+  download_id   BIGINT      NOT NULL AUTO_INCREMENT,
+  version_id    BIGINT      NOT NULL COMMENT '被下载的材料版本',
+  person_id     BIGINT      NOT NULL COMMENT '下载人',
+  request_id    BIGINT      NULL COMMENT '若通过授权申请下载，记录来源申请；内部成员为空',
+  ip_addr       VARCHAR(45) NULL COMMENT '来源地址',
+  downloaded_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (download_id),
+  KEY idx_dl_version (version_id, downloaded_at),
+  KEY idx_dl_person (person_id, downloaded_at),
+  KEY idx_dl_request (request_id),
+  CONSTRAINT fk_dl_version FOREIGN KEY (version_id) REFERENCES material_version (version_id),
+  CONSTRAINT fk_dl_person  FOREIGN KEY (person_id)  REFERENCES person (person_id),
+  CONSTRAINT fk_dl_request FOREIGN KEY (request_id) REFERENCES access_request (request_id)
+) ENGINE=InnoDB COMMENT='材料下载日志（只增，用于下载统计）';
 
 CREATE TABLE operation_log (
   log_id             BIGINT      NOT NULL AUTO_INCREMENT,
