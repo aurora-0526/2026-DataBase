@@ -35,7 +35,7 @@ BEGIN
         LEFT JOIN batch_material cfg ON cfg.batch_id=bid AND cfg.version_id=r.config_version_id AND cfg.material_type_snap='CONFIG'
         LEFT JOIN batch_material lg ON lg.batch_id=bid AND lg.version_id=r.log_version_id AND lg.material_type_snap='LOG'
         WHERE br.batch_id=bid AND (
-            t.paper_id<>pid OR br.code_version_id<>r.code_version_id OR br.data_version_id<>r.data_version_id
+            t.paper_id<>pid
             OR c.version_id IS NULL OR d.version_id IS NULL OR cfg.version_id IS NULL OR lg.version_id IS NULL
             OR r.started_at IS NULL OR r.ended_at IS NULL OR r.run_status='RUNNING'
             OR NULLIF(TRIM(r.hw_env),'') IS NULL OR NULLIF(TRIM(r.sw_env),'') IS NULL

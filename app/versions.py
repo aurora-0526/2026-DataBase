@@ -74,8 +74,7 @@ def save_selection(paper_id, person_id, form):
                     or not (run["sw_env"] or "").strip() or len(run["versions"]) != 4):
                 raise BusinessError(f"运行 #{rid} 的登记信息不完整，请登记含时间、环境、配置和日志的完整运行。")
             snapshots.append((rid, _text(form, f"params_{rid}", run["params_text"], 16000),
-                              _text(form, f"env_{rid}", run["environment"], 16000),
-                              run["code_version_id"], run["data_version_id"]))
+                              _text(form, f"env_{rid}", run["environment"], 16000)))
         if len(citations) != len(selected) or not frozen <= options["versions"].keys():
             raise BusinessError("请核对实验结果及其文件是否属于本论文。")
         cur.execute("DELETE FROM paper_version_result WHERE paper_version_id=%s", (manuscript,))
@@ -108,8 +107,8 @@ def save_selection(paper_id, person_id, form):
         cur.executemany("INSERT INTO batch_material (batch_id,version_id,material_type_snap) VALUES (%s,%s,%s)",
                         [(bid, vid, options["versions"][vid]["material_type"]) for vid in sorted(frozen)])
         cur.executemany("""INSERT INTO batch_run
-                           (batch_id,run_id,params_snap,env_snap,code_version_id,data_version_id)
-                           VALUES (%s,%s,%s,%s,%s,%s)""", [(bid, *row) for row in snapshots])
+                           (batch_id,run_id,params_snap,env_snap)
+                           VALUES (%s,%s,%s,%s)""", [(bid, *row) for row in snapshots])
         cur.executemany("""INSERT INTO batch_result (batch_id,paper_version_id,result_id,figure_no,conclusion)
                            VALUES (%s,%s,%s,%s,%s)""", [(bid, *row) for row in citations])
         cur.execute("CALL sp_check_snapshot(%s)", (bid,))
@@ -117,7 +116,7 @@ def save_selection(paper_id, person_id, form):
 
 
 def frozen_results(batch_id):
-    return query("""SELECT x.*,br.run_id,br.params_snap,br.env_snap,br.code_version_id,br.data_version_id,
+    return query("""SELECT x.*,br.run_id,br.params_snap,br.env_snap,r.code_version_id,r.data_version_id,
                     r.config_version_id,r.log_version_id,er.result_version_id,er.metric_value,
                     v.file_name,v.version_no,pv.file_name AS manuscript,pv.version_no AS manuscript_no
                     FROM batch_result x JOIN experiment_result er USING(result_id)

@@ -207,11 +207,11 @@ INSERT INTO experiment_run (run_id, task_id, run_no, code_version_id, data_versi
 INSERT INTO experiment_result (result_id, run_id, result_version_id, metric_value, figure_no, conclusion) VALUES
 (1, 1, 8, 'Dice 0.8712 / HD95 5.74', '论文图 3', '25% 监督强度下达到全监督 94% 的性能');
 
-INSERT INTO batch_run (batch_id, run_id, params_snap, env_snap, code_version_id, data_version_id) VALUES
+INSERT INTO batch_run (batch_id, run_id, params_snap, env_snap) VALUES
 (1, 1, 'batch size=8, lr=1e-4, epochs=100, 随机种子=2026',
- 'Ubuntu / RTX 4090 / CUDA / PyTorch', 3, 4),
+ 'Ubuntu / RTX 4090 / CUDA / PyTorch'),
 (2, 1, 'batch size=8, lr=1e-4, epochs=100, 随机种子=2026',
- 'Ubuntu 22.04 / RTX 4090 / CUDA / PyTorch', 3, 4);
+ 'Ubuntu 22.04 / RTX 4090 / CUDA / PyTorch');
 
 INSERT INTO paper_version_result (paper_version_id,result_id,figure_no,conclusion)
 SELECT v.version_id, r.result_id, r.figure_no, r.conclusion FROM experiment_result r

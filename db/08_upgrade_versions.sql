@@ -42,4 +42,4 @@ JOIN (SELECT batch_id, MIN(version_id) vid FROM batch_material
   ON pv.batch_id=br.batch_id;
 SELECT b.batch_id,b.status FROM batch b WHERE NOT EXISTS
   (SELECT 1 FROM batch_result r WHERE r.batch_id=b.batch_id);
--- 接着重新导入 05_procedures.sql 和 06_triggers.sql。无法还原的旧批次保留原状。
+-- 接着导入 06_triggers.sql、09_normalize_batch_run.sql 和 05_procedures.sql。无法还原的旧批次保留原状。

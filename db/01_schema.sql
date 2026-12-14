@@ -373,14 +373,10 @@ CREATE TABLE batch_run (
   run_id          BIGINT NOT NULL,
   params_snap     TEXT   NULL COMMENT '当时的参数快照',
   env_snap        TEXT   NULL COMMENT '当时的软硬件环境快照',
-  code_version_id BIGINT NOT NULL,
-  data_version_id BIGINT NOT NULL,
   PRIMARY KEY (batch_id, run_id),
   KEY idx_br_run (run_id),
   CONSTRAINT fk_br_batch   FOREIGN KEY (batch_id)        REFERENCES batch (batch_id),
-  CONSTRAINT fk_br_run     FOREIGN KEY (run_id)          REFERENCES experiment_run (run_id),
-  CONSTRAINT fk_br_code    FOREIGN KEY (code_version_id) REFERENCES material_version (version_id),
-  CONSTRAINT fk_br_data    FOREIGN KEY (data_version_id) REFERENCES material_version (version_id)
+  CONSTRAINT fk_br_run     FOREIGN KEY (run_id)          REFERENCES experiment_run (run_id)
 ) ENGINE=InnoDB COMMENT='批次实验快照（参数、环境、版本关联，冻结）';
 
 CREATE TABLE experiment_result (
@@ -516,7 +512,7 @@ ALTER TABLE paper
 -- -----------------------------------------------------------------------------
 -- 八、本阶段未以声明式约束表达、留给第二阶段触发器的规则
 --   1. batch_material.version_id 所属的 material 必须属于 batch.paper_id（跨表，需触发器中查询校验）；
---   2. batch_run 引用的 code/data 版本必须属于本批次论文，且与 experiment_run 记录一致；
+--   2. 通过 batch_run.run_id 引用不可变的实验运行，sp_check_snapshot 核对实际输入是否在清单内；
 --   3. archive.paper_id 必须等于对应 batch.paper_id（跨表一致性，归档事务内写入并由触发器复核）；
 --   4. access_request_item.granted=1 只能出现在申请已审批通过之后；
 --   5. 材料版本只增不改、确认记录只增不改：由 BEFORE UPDATE 触发器拒绝修改；
