@@ -6,7 +6,7 @@
   <div>
     <div class="eyebrow">论文 #{{ paper.paper_id }} · 实验</div>
     <h1 class="page-title">登记实验任务与运行</h1>
-    <p class="page-desc">运行必须绑定本次实际使用的代码版本与数据版本；配置、日志与结果版本可选，用于后续反向追溯。</p>
+    <p class="page-desc">运行必须绑定本次实际使用的代码版本与数据版本；发起确认前请登记完整的运行时间、参数、软硬件环境、配置、日志与结果。</p>
   </div>
   <div class="card-actions">
     <a class="btn btn-ghost btn-sm" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id, tab='experiments') }}">返回实验页</a>
@@ -18,8 +18,16 @@
   <div class="card-body">
     <form method="post" action="{{ url_for('main.new_experiment', paper_id=paper.paper_id) }}">
       <div class="field">
+        <label for="task_id">所属任务</label>
+        <select class="select" id="task_id" name="task_id" onchange="document.getElementById('new-task').hidden=!!this.value">
+          <option value="">新建实验任务</option>
+          {% for t in tasks %}<option value="{{ t.task_id }}">任务 #{{ t.task_id }} · {{ t.purpose }}（追加运行）</option>{% endfor %}
+        </select>
+      </div>
+      <div id="new-task">
+      <div class="field">
         <label for="purpose">实验目的 *</label>
-        <input class="input" id="purpose" name="purpose" required placeholder="例如：弱监督分割消融实验">
+        <input class="input" id="purpose" name="purpose" placeholder="例如：弱监督分割消融实验">
       </div>
       <div class="grid two">
         <div class="field">
@@ -32,6 +40,7 @@
         </div>
       </div>
 
+      </div>
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:18px 0">
       <div class="grid two">
         <div class="field">
@@ -113,7 +122,7 @@
           </select>
         </div>
         <div class="field">
-          <label for="figure_no">论文图表编号</label>
+          <label for="figure_no">默认图表编号（可按稿件调整）</label>
           <input class="input" id="figure_no" name="figure_no" placeholder="论文图 3">
         </div>
         <div class="field">

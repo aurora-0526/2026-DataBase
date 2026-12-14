@@ -85,7 +85,9 @@ def run():
     paper_status = one("SELECT submission_status FROM paper WHERE paper_id = %s", (PAPER,))["submission_status"]
     c.eq("步骤4 论文本身不因退回而改变投稿状态", paper_status, "UNDER_REVIEW")
 
-    st, body = owner.post("/papers/%d/new-batch" % PAPER)
+    st, body = owner.post("/papers/%d/new-batch" % PAPER, {
+        "paper_version_id": 2, "result_id": 1, "env_1": "RTX 4090 / Ubuntu 22.04 / CUDA 12.1 / PyTorch 2.3.0"
+    })
     c.status("步骤4 负责人补充后创建新批次", st)
     new_batch = one("SELECT * FROM batch WHERE paper_id=%s AND open_key IS NOT NULL", (PAPER,))
     c.ok("步骤4 新批次已创建且为第 3 轮", new_batch and new_batch["round_no"] == 3,
@@ -98,6 +100,11 @@ def run():
 
     # ---------------------------------------------------------------- 步骤 5
     new_id = new_batch["batch_id"]
+    c.contains("新批次展示补全的环境", body, "CUDA 12.1")
+    c.ok("旧批次保留原始说明", "CUDA 12.1" not in owner.get("/batches/2/confirm")[1])
+    c.eq("选择结果时保留实际数据版本",
+         one("SELECT version_id FROM batch_material WHERE batch_id=%s AND material_type_snap='RAW_DATA'",
+             (new_id,))["version_id"], 4)
     for account, name in (("lisiyuan", "负责人"), ("zhangmin", "张敏"),
                           ("chenhao", "陈浩"), ("zhaoyiming", "赵一鸣")):
         client = login(account)

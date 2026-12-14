@@ -30,7 +30,7 @@ def load_logged_in_user():
     row = query(
         """
         SELECT a.account_id, a.person_id, a.login_name, a.status AS account_status,
-               p.name, p.title_grade, p.person_type, p.institute_id, i.name AS institute_name
+               p.name, p.title_grade, p.person_type, p.status AS person_status, p.institute_id, i.name AS institute_name
         FROM account a
         JOIN person p ON p.person_id = a.person_id
         JOIN institute i ON i.institute_id = p.institute_id
@@ -90,3 +90,10 @@ def role_required(*codes):
 
 def deny(message="当前身份无权执行该操作。"):
     flash(message, "error")
+
+
+def is_maintainer(paper_id):
+    return has_role("MAINTAINER") and bool(query(
+        """SELECT 1 FROM paper_maintainer pm JOIN paper p USING(paper_id)
+           WHERE pm.paper_id=%s AND pm.person_id=%s AND p.institute_id=%s""",
+        (paper_id, g.user["person_id"], g.user["institute_id"]), one=True))

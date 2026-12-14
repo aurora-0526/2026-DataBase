@@ -18,7 +18,7 @@ from flask import (
 )
 
 from .db import execute, query
-from .security import has_role, login_required
+from .security import has_role, login_required, is_maintainer
 
 bp = Blueprint("sharing", __name__)
 
@@ -27,7 +27,11 @@ def _version_scope(version_id):
     return query(
         """
         SELECT mv.version_id, mv.version_no, mv.file_name, mv.storage_key, mv.sha256,
-               m.material_id, m.material_type, p.paper_id, p.title, p.public_level,
+               m.material_id, m.material_type, p.paper_id, p.title,
+               COALESCE((SELECT b.snap_public_level FROM batch_material bm
+                         JOIN batch b USING(batch_id) JOIN archive a USING(batch_id)
+                         WHERE bm.version_id=mv.version_id AND b.paper_id=p.paper_id
+                         ORDER BY b.round_no DESC LIMIT 1), p.public_level) AS public_level,
                p.owner_person_id, p.institute_id
         FROM material_version mv
         JOIN material m ON m.material_id = mv.material_id
@@ -39,19 +43,26 @@ def _version_scope(version_id):
     )
 
 
-def _is_paper_insider(paper_id):
+def _direct_access(scope):
+    """业务身份与具体批次的查阅权独立于按版本批准的个人授权。"""
     me = g.user["person_id"]
-    row = query(
-        """
-        SELECT 1 FROM paper WHERE paper_id = %s AND owner_person_id = %s
-        UNION ALL
-        SELECT 1 FROM paper_author WHERE paper_id = %s AND person_id = %s
-        LIMIT 1
-        """,
-        (paper_id, me, paper_id, me),
-        one=True,
-    )
-    return row is not None
+    same = scope["institute_id"] == g.user["institute_id"]
+    internal = same and g.user["person_type"] == "INTERNAL" and g.user["person_status"] == "ACTIVE"
+    if (same and has_role("ADMIN")) or scope["owner_person_id"] == me or is_maintainer(scope["paper_id"]):
+        return True
+    if query("""SELECT 1 FROM batch_author ba JOIN batch_material bm USING(batch_id)
+                JOIN batch b USING(batch_id) WHERE ba.person_id=%s AND bm.version_id=%s
+                AND b.paper_id=%s LIMIT 1""", (me, scope["version_id"], scope["paper_id"]), one=True):
+        return True
+    level = scope["public_level"]
+    if level == "PUBLIC":
+        return True
+    if level == "INSTITUTE":
+        return internal
+    if level == "PROJECT" and internal:
+        return bool(query("SELECT 1 FROM paper_author WHERE paper_id=%s AND person_id=%s",
+                          (scope["paper_id"], me), one=True))
+    return False
 
 
 def _grant_info(version_id):
@@ -330,11 +341,7 @@ def download(version_id):
     if scope is None:
         abort(404)
 
-    # 管理员仅对本所材料有直接下载权；跨所必须走公开级别或授权申请
-    same_institute = scope["institute_id"] == g.user["institute_id"]
-    allowed = (has_role("ADMIN") and same_institute) or _is_paper_insider(scope["paper_id"])
-    if not allowed and scope["public_level"] == "PUBLIC":
-        allowed = True
+    allowed = _direct_access(scope)
     grant = None
     if not allowed:
         grant = _grant_info(version_id)
@@ -363,4 +370,4 @@ def download(version_id):
         (version_id, g.user["person_id"], grant["request_id"] if grant else None,
          request.remote_addr),
     )
-    return send_from_directory(upload_dir, filename, as_attachment=True)
+    return send_from_directory(upload_dir, filename, as_attachment=True, download_name=scope["file_name"])

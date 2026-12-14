@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}核对汇交内容 · {{ paper.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="eyebrow">论文 #{{ paper.paper_id }} · {{ paper.public_level }}</div>
+    <h1 class="page-title">核对汇交内容</h1><p class="page-desc">{{ paper.title }}</p>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('main.paper_detail',paper_id=paper.paper_id,tab='experiments') }}">返回实验</a>
+</div>
+{% if not papers %}
+<div class="card empty">请先在「材料版本」中上传论文稿。</div>
+{% else %}
+<div class="card"><div class="card-body">
+  <p><b>本轮作者</b>　{% for a in authors %}{{ a.author_order }}. {{ a.name }}{% if a.person_type=='EXTERNAL' %}（外部）{% endif %}{% if a.is_corresponding %}（通讯）{% endif %}　{% else %}请先维护作者名单。{% endfor %}</p>
+  <form method="get" class="row">
+    <label for="paper_version_id">论文稿件</label>
+    <select class="select" name="paper_version_id" id="paper_version_id" style="flex:1">
+      {% for v in papers %}<option value="{{ v.version_id }}" {% if v.version_id==manuscript %}selected{% endif %}>#{{ v.version_id }} · {{ v.material_type }} · {{ v.file_name }} · V{{ v.version_no }}</option>{% endfor %}
+    </select><button class="btn btn-ghost">切换稿件</button>
+  </form>
+  <p class="hint">切换前请先保存引用。{% if has_refs %}已载入本稿件保存的引用。{% else %}本稿件还没有引用，已预选成功运行的结果，请取消未使用的结果。{% endif %}</p>
+</div></div>
+<form method="post" action="{{ url_for('main.do_new_batch',paper_id=paper.paper_id) }}">
+  <input type="hidden" name="paper_version_id" value="{{ manuscript }}">
+  {% for run in runs %}
+  <div class="card">
+    <div class="card-head"><div><div class="card-title">运行 #{{ run.run_id }} · {{ run.purpose }}</div>
+      <div class="card-sub">任务 #{{ run.task_id }} · R{{ run.run_no }} · {{ run.run_status }}</div></div>
+      <span class="badge blue">勾选结果后自动纳入以下文件</span></div>
+    <div class="card-body">
+      {% for v in run.versions %}<p class="small">{{ v.kind }} · #{{ v.version_id }} · V{{ v.version_no }} · {{ v.file_name }}</p>{% endfor %}
+      {% if run.versions|length < 4 %}<p class="banner red">缺少配置或日志，请先登记完整的运行。</p>{% endif %}
+      {% for r in run.results %}
+      <label><input type="checkbox" name="result_id" value="{{ r.result_id }}"
+        {% if (request.method=='POST' and r.result_id|string in request.form.getlist('result_id')) or (request.method=='GET' and r.selected) %}checked{% endif %}>
+        <b>结果 #{{ r.result_id }} · {{ r.file_name }} · V{{ r.version_no }}</b> · {{ r.metric_value or '未填指标值' }}</label>
+      <div class="grid two">
+        <label class="field">本稿件图表编号<input class="input" maxlength="50" name="figure_{{ r.result_id }}" value="{{ request.form.get('figure_' ~ r.result_id, r.figure_no or '') }}"></label>
+        <label class="field">本稿件结论<input class="input" maxlength="500" name="conclusion_{{ r.result_id }}" value="{{ request.form.get('conclusion_' ~ r.result_id, r.conclusion or '') }}"></label>
+      </div>
+      {% else %}<p class="hint">尚未登记结果，不能加入批次。</p>{% endfor %}
+      <div class="grid two">
+        <label class="field">本轮参数说明<textarea class="textarea" name="params_{{ run.run_id }}">{{ request.form.get('params_' ~ run.run_id, run.params_text or '') }}</textarea></label>
+        <label class="field">本轮软硬件环境说明<textarea class="textarea" name="env_{{ run.run_id }}">{{ request.form.get('env_' ~ run.run_id, run.environment) }}</textarea></label>
+      </div>
+    </div>
+  </div>
+  {% else %}<div class="card empty">请先登记实验运行及结果文件。</div>{% endfor %}
+  <details class="card"><summary class="card-head">附加材料（可选，已关联的版本会自动去重）</summary>
+    <div class="card-body">{% for v in extras %}
+      <p><label><input type="checkbox" name="extra_id" value="{{ v.version_id }}" {% if v.version_id|string in request.form.getlist('extra_id') %}checked{% endif %}>
+          {{ v.material_type }} · #{{ v.version_id }} · V{{ v.version_no }} · {{ v.file_name }}</label></p>
+    {% endfor %}</div>
+  </details>
+  <div class="card"><div class="card-body">
+    <p><b>本轮稿件</b>　{{ versions[manuscript].file_name }} · V{{ versions[manuscript].version_no }}</p>
+    <p class="hint">保存引用仅记录结果、图号与结论。本轮参数、环境补充和附加材料仅在发起确认时冻结。实际重新运行时请另行登记。</p>
+    <div class="row"><button class="btn btn-ghost" name="action" value="save">仅保存稿件引用</button>
+    {% if active %}<span class="hint">第 {{ active.round_no }} 轮尚未结束，不能发起新一轮。</span>
+    {% else %}<button class="btn btn-primary" name="action" value="freeze">保存引用并发起全员确认</button>{% endif %}</div>
+  </div></div>
+</form>
+{% endif %}
+{% endblock %}

@@ -12,9 +12,9 @@
   </div>
   <div class="card-actions">
     {% if batch %}<span class="badge {{ batch.status | status_class }}">{{ batch.status | status_label }}</span>{% endif %}
-    {% if g.user.person_id == paper.owner_person_id and not current_batch_id %}
-    <form method="post" action="{{ url_for('main.do_new_batch', paper_id=paper.paper_id) }}">
-      <button class="btn btn-primary btn-sm" type="submit">＋ 创建新批次（发起确认）</button>
+    {% if g.user.person_id == paper.owner_person_id %}
+    <form method="get" action="{{ url_for('main.do_new_batch', paper_id=paper.paper_id) }}">
+      <button class="btn btn-primary btn-sm" type="submit">稿件引用与新批次</button>
     </form>
     {% endif %}
   </div>
@@ -77,13 +77,24 @@
 </div>
 
 {% elif tab == 'authors' %}
+{% if maintainers %}
+<div class="card"><div class="card-body"><b>本论文维护成员</b>
+  <p class="hint">仅允许维护材料和登记实验。候选人需先由管理员分配维护角色。</p>
+  {% for m in maintainers %}
+  <form class="row" action="{{ url_for('main.set_maintainer',paper_id=paper.paper_id) }}" method="post">
+    {{ m.name }}<input type="hidden" name="person_id" value="{{ m.person_id }}">
+    <button class="btn btn-sm btn-ghost" name="action" value="{{ 'remove' if m.assigned else 'grant' }}">{{ '撤销维护权' if m.assigned else '授予维护权' }}</button>
+  </form>
+  {% endfor %}
+</div></div>
+{% endif %}
 <div class="card">
   <div class="card-head">
     <div>
       <div class="card-title">👥 作者名单</div>
       <div class="card-sub">{% if batch %}以 {{ batch.batch_id }} 冻结快照为准{% else %}论文当前作者名单（尚未发起批次）{% endif %}</div>
     </div>
-    {% if can_edit %}
+    {% if can_change_authors %}
     <a class="btn btn-sm btn-ghost" href="{{ url_for('main.paper_authors_page', paper_id=paper.paper_id) }}">维护作者名单</a>
     {% endif %}
   </div>
@@ -187,7 +198,7 @@
         <tr>
           <td>{{ m.material_type }}</td>
           <td>{% if m.version_id %}<span class="badge blue">V{{ m.version_no }}</span>{% else %}<span class="subtle">—</span>{% endif %}</td>
-          <td class="small">{{ m.file_name or '（暂无版本）' }}</td>
+          <td class="small">{{ m.file_name or '（暂无版本）' }}<div class="muted">{{ m.file_size }} B · {{ m.change_note or '' }}</div></td>
           <td>{% if m.sha256 %}<code class="hash" title="{{ m.sha256 }}">{{ m.sha256[:12] }}…</code>{% else %}—{% endif %}</td>
           <td class="small">{{ m.uploader_name or '—' }}</td>
           <td class="small muted">{{ m.uploaded_at or '—' }}</td>
@@ -221,7 +232,7 @@
   </div>
 </div>
 {% endif %}
-{% if experiment %}
+{% for experiment in experiments %}
 <div class="card">
   <div class="card-head">
     <div>
@@ -239,7 +250,7 @@
 {% for run in experiment.runs %}
 <div class="card">
   <div class="card-head">
-    <div><div class="card-title">运行 R{{ run.run_no }}</div>
+    <div><div class="card-title">运行 #{{ run.run_id }} · R{{ run.run_no }}</div>
       <div class="card-sub">{{ run.started_at or '' }} → {{ run.ended_at or '' }} · 操作人 {{ run.operator_name }}</div>
     </div>
     <span class="badge {{ 'green' if run.run_status == 'SUCCESS' else 'red' }}">{{ run.run_status }}</span>
@@ -260,9 +271,9 @@
       <tbody>
         {% for r in run.results %}
         <tr>
-          <td class="small">{{ r.file_name }}</td>
+          <td class="small"><a href="{{ url_for('main.trace',paper_id=paper.paper_id,result_id=r.result_id) }}">{{ r.file_name }}</a></td>
           <td><span class="badge blue">V{{ r.version_no }}</span></td>
-          <td class="small">{{ r.figure_no or '—' }}</td>
+          <td class="small">{% for ref in r.refs %}{{ ref.file_name }} V{{ ref.version_no }} · {{ ref.figure_no or '未标图号' }}<br>{% else %}{{ r.figure_no or '—' }}{% endfor %}</td>
           <td class="small">{{ r.metric_value or '—' }}</td>
           <td class="small">{{ r.conclusion or '—' }}</td>
         </tr>
@@ -275,7 +286,7 @@
 {% endfor %}
 {% else %}
 <div class="card"><div class="empty">该论文还没有登记实验。</div></div>
-{% endif %}
+{% endfor %}
 
 {% elif tab == 'history' %}
 <div class="card">
@@ -291,7 +302,7 @@
       <tbody>
         {% for b in history %}
         <tr>
-          <td><b>{{ b.batch_id }}</b><div class="small subtle">第 {{ b.round_no }} 轮</div></td>
+          <td><a href="{{ url_for('main.confirm_page',batch_id=b.batch_id) }}">#{{ b.batch_id }} 查看快照</a><div class="small subtle">第 {{ b.round_no }} 轮</div></td>
           <td><span class="badge {{ b.status | status_class }}">{{ b.status | status_label }}</span></td>
           <td class="small muted">{{ b.initiated_at or '—' }}</td>
           <td class="small">{{ b.confirmed_cnt }}/{{ b.author_total }}</td>

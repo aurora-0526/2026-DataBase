@@ -7,6 +7,9 @@
 SET NAMES utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE batch_result;
+TRUNCATE TABLE paper_version_result;
+TRUNCATE TABLE paper_maintainer;
 TRUNCATE TABLE operation_log;
 TRUNCATE TABLE download_log;
 TRUNCATE TABLE access_request_item;
@@ -129,7 +132,7 @@ INSERT INTO material_version (version_id, material_id, version_no, file_name, fi
 (1, 1, 1, 'P-2026-001_论文稿_V1.pdf', 'pdf', 3774873, 'P-2026-001_论文稿_V1.pdf',
  'a1f5c9d27b4e8a630f2d9c7b51e84a036d7f9b2c8e4a1f6d3c9b7e2a5f8d1c40', 1, '2026-09-28 14:20:00', '首次汇交版本'),
 (2, 1, 2, 'P-2026-001_论文稿_V2.pdf', 'pdf', 4014080, 'P-2026-001_论文稿_V2.pdf',
- 'b7e2d4c8a1f6b3d9e5c2a7f4b8d1e6c3a9f2b5d7e4c1a8f3b6d9e2c5a7f1b4d8', 1, '2026-11-19 16:42:00', '按 B1 退回意见补充关键软件版本说明'),
+ 'b7e2d4c8a1f6b3d9e5c2a7f4b8d1e6c3a9f2b5d7e4c1a8f3b6d9e2c5a7f1b4d8', 1, '2026-11-19 16:42:00', '按 B1 退回意见补充实验环境说明'),
 (3, 2, 1, 'segmentation-code_V1.zip', 'zip', 19503513, 'segmentation-code_V1.zip',
  'e8b3d7a1c5f9e2b6d4a8c1f7e3b9d5a2c6f8e1b4d7a9c3f5e2b8d6a1c4f7e93', 1, '2026-11-02 10:18:00', '弱监督分割训练与评估代码'),
 (4, 3, 1, 'rawdata_medical_image_V1.zip', 'zip', 2576980377, 'rawdata_medical_image_V1.zip',
@@ -153,8 +156,8 @@ INSERT INTO material_version (version_id, material_id, version_no, file_name, fi
 -- B1：第 1 轮，已被管理员退回（终态）
 INSERT INTO batch (batch_id, paper_id, round_no, status, initiator_person_id, created_at, initiated_at,
                    ended_at, ended_by, end_reason, snap_title, snap_abstract, snap_public_level, snap_author_count) VALUES
-(1, 1, 1, 'RETURNED', 1, '2026-10-18 09:30:00', '2026-10-18 09:30:00', '2026-10-21 10:05:00', 5,
- '运行环境说明缺少关键软件版本，请补充 CUDA、PyTorch 版本',
+(1, 1, 1, 'RETURNED', 1, '2026-11-10 09:30:00', '2026-11-10 09:30:00', '2026-11-13 10:05:00', 5,
+ '请补充操作系统版本和显卡型号',
  '面向多模态医学影像的弱监督分割方法研究', '（快照见论文 V1）', 'INSTITUTE', 4);
 
 -- B2：第 2 轮，进行中（待共同作者确认，3/4）
@@ -205,25 +208,34 @@ INSERT INTO experiment_result (result_id, run_id, result_version_id, metric_valu
 (1, 1, 8, 'Dice 0.8712 / HD95 5.74', '论文图 3', '25% 监督强度下达到全监督 94% 的性能');
 
 INSERT INTO batch_run (batch_id, run_id, params_snap, env_snap, code_version_id, data_version_id) VALUES
+(1, 1, 'batch size=8, lr=1e-4, epochs=100, 随机种子=2026',
+ 'Ubuntu / RTX 4090 / CUDA / PyTorch', 3, 4),
 (2, 1, 'batch size=8, lr=1e-4, epochs=100, 随机种子=2026',
- 'Ubuntu 22.04 / RTX 4090 / CUDA 12.1 / PyTorch 2.3.0', 3, 4);
+ 'Ubuntu 22.04 / RTX 4090 / CUDA / PyTorch', 3, 4);
+
+INSERT INTO paper_version_result (paper_version_id,result_id,figure_no,conclusion)
+SELECT v.version_id, r.result_id, r.figure_no, r.conclusion FROM experiment_result r
+JOIN material_version v ON v.version_id IN (1,2) WHERE r.result_id=1;
+INSERT INTO batch_result (batch_id,paper_version_id,result_id,figure_no,conclusion)
+SELECT bm.batch_id,pv.paper_version_id,pv.result_id,pv.figure_no,pv.conclusion
+FROM batch_material bm JOIN paper_version_result pv ON pv.paper_version_id=bm.version_id;
 
 -- ---------------------------------------------------------------- 作者确认
 INSERT INTO confirmation (batch_id, person_id, status, confirmed_at, comment) VALUES
-(1, 1, 'CONFIRMED', '2026-10-18 10:12:00', NULL),
-(1, 2, 'CONFIRMED', '2026-10-18 14:35:00', NULL),
-(1, 3, 'CONFIRMED', '2026-10-19 09:20:00', NULL),
-(1, 4, 'CONFIRMED', '2026-10-19 16:48:00', NULL),
+(1, 1, 'CONFIRMED', '2026-11-10 10:12:00', NULL),
+(1, 2, 'CONFIRMED', '2026-11-10 14:35:00', NULL),
+(1, 3, 'CONFIRMED', '2026-11-11 09:20:00', NULL),
+(1, 4, 'CONFIRMED', '2026-11-11 16:48:00', NULL),
 (2, 1, 'CONFIRMED', '2026-11-20 10:35:00', NULL),
 (2, 2, 'CONFIRMED', '2026-11-20 14:12:00', NULL),
 (2, 3, 'CONFIRMED', '2026-11-21 09:08:00', NULL),
 (3, 8, 'CONFIRMED', '2026-11-26 10:20:00', NULL);
 
 INSERT INTO confirmation_log (batch_id, person_id, action, from_status, to_status, comment, operated_by, operated_at) VALUES
-(1, 1, 'CONFIRM', NULL, 'CONFIRMED', NULL, 1, '2026-10-18 10:12:00'),
-(1, 2, 'CONFIRM', NULL, 'CONFIRMED', NULL, 2, '2026-10-18 14:35:00'),
-(1, 3, 'CONFIRM', NULL, 'CONFIRMED', NULL, 3, '2026-10-19 09:20:00'),
-(1, 4, 'CONFIRM', NULL, 'CONFIRMED', NULL, 4, '2026-10-19 16:48:00'),
+(1, 1, 'CONFIRM', NULL, 'CONFIRMED', NULL, 1, '2026-11-10 10:12:00'),
+(1, 2, 'CONFIRM', NULL, 'CONFIRMED', NULL, 2, '2026-11-10 14:35:00'),
+(1, 3, 'CONFIRM', NULL, 'CONFIRMED', NULL, 3, '2026-11-11 09:20:00'),
+(1, 4, 'CONFIRM', NULL, 'CONFIRMED', NULL, 4, '2026-11-11 16:48:00'),
 (2, 1, 'CONFIRM', NULL, 'CONFIRMED', NULL, 1, '2026-11-20 10:35:00'),
 (2, 2, 'CONFIRM', NULL, 'CONFIRMED', NULL, 2, '2026-11-20 14:12:00'),
 (2, 3, 'CONFIRM', NULL, 'CONFIRMED', NULL, 3, '2026-11-21 09:08:00'),
@@ -232,17 +244,17 @@ INSERT INTO confirmation_log (batch_id, person_id, action, from_status, to_statu
 -- ---------------------------------------------------------------- 审核
 -- B1 已退回：提交 → 受理 → 退回
 INSERT INTO review (review_id, batch_id, reviewer_person_id, submitted_at, accepted_at, decision, comment, decided_at) VALUES
-(1, 1, 5, '2026-10-19 17:42:00', '2026-10-20 09:10:00', 'RETURN',
- '运行环境说明缺少关键软件版本，请补充 CUDA、PyTorch 版本', '2026-10-21 10:05:00');
+(1, 1, 5, '2026-11-11 17:42:00', '2026-11-12 09:10:00', 'RETURN',
+ '请补充操作系统版本和显卡型号', '2026-11-13 10:05:00');
 
 -- ---------------------------------------------------------------- 共享授权
--- 已批准的申请：代码 V1，有效期至 2026-12-31
+-- 已批准的申请：代码 V1，初始化后 30 天有效
 INSERT INTO access_request (request_id, applicant_person_id, paper_id, reason, status,
                             reviewer_person_id, reviewed_at, comment, created_at) VALUES
 (1, 6, 1, '复现论文图 3 的预处理流程', 'APPROVED', 5, '2026-11-10 15:20:00', '仅授权代码版本，不含原始数据', '2026-11-09 11:02:00');
 
 INSERT INTO access_request_item (request_id, version_id, granted, valid_until) VALUES
-(1, 3, 1, '2026-12-31');
+(1, 3, 1, DATE_ADD(CURDATE(), INTERVAL 30 DAY));
 
 -- 待审批的申请：原始数据 V2（B2 冻结后新增，不属于本轮送审内容）
 INSERT INTO access_request (request_id, applicant_person_id, paper_id, reason, status,
@@ -277,8 +289,8 @@ INSERT INTO download_log (version_id, person_id, request_id, ip_addr, downloaded
 
 -- ---------------------------------------------------------------- 审计
 INSERT INTO operation_log (operator_person_id, object_type, object_id, action, detail, created_at) VALUES
-(1, 'BATCH', 1, 'INITIATE', '发起第 1 轮确认，冻结论文 V1 与材料 V1', '2026-10-18 09:30:00'),
-(5, 'REVIEW', 1, 'RETURN', '退回修改：补充关键软件版本', '2026-10-21 10:05:00'),
+(1, 'BATCH', 1, 'INITIATE', '发起第 1 轮确认，冻结论文 V1 与材料 V1', '2026-11-10 09:30:00'),
+(5, 'REVIEW', 1, 'RETURN', '退回修改：补充操作系统版本和显卡型号', '2026-11-13 10:05:00'),
 (1, 'BATCH', 2, 'INITIATE', '按退回意见补充后发起第 2 轮确认，冻结论文 V2', '2026-11-20 09:40:00'),
 (1, 'MATERIAL_VERSION', 5, 'CREATE', '新增原始数据 V2（标注修正）', '2026-11-22 15:10:00'),
 (5, 'ACCESS_REQUEST', 1, 'APPROVE', '批准代码 V1 的访问申请', '2026-11-10 15:20:00'),

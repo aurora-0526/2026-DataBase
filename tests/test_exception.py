@@ -100,16 +100,9 @@ def run():
 
     # ---------------------------------------------------------------- 7 事务回滚
     # 构造一个“通过归档时会撞档案编号”的批次：预置同号档案，使归档插入违反唯一约束
-    rollback_batch = execute_sql(
-        """INSERT INTO batch (paper_id, round_no, status, initiator_person_id, snap_author_count)
-           VALUES (3, 1, 'IN_REVIEW', 1, 1)""")
-    execute_sql("""INSERT INTO batch_author (batch_id, person_id, author_order, is_corresponding,
-                                           author_type, affiliation)
-                   VALUES (%s, 1, 1, 1, 'INTERNAL', '智能计算研究所')""", (rollback_batch,))
-    execute_sql("""INSERT INTO confirmation (batch_id, person_id, status, confirmed_at)
-                   VALUES (%s, 1, 'CONFIRMED', NOW())""", (rollback_batch,))
-    execute_sql("""INSERT INTO review (batch_id, reviewer_person_id, submitted_at, accepted_at)
-                   VALUES (%s, 5, NOW(), NOW())""", (rollback_batch,))
+    # 沿用上一步已通过完整性校验的批次，真实受理后再触发归档冲突。
+    rollback_batch = BATCH
+    admin.post("/batches/%d/accept" % BATCH)
     archive_no = one("SELECT CONCAT('DA-', YEAR(NOW()), '-', LPAD(%s, 4, '0')) AS no",
                      (rollback_batch,))["no"]
     decoy = execute_sql("""INSERT INTO archive (batch_id, paper_id, archive_no, archived_by)

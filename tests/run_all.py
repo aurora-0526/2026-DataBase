@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""测试入口：按顺序执行 录入/主流程/异常/并发 四个套件，输出 JSON 与 Markdown 结果。
+"""测试入口：按顺序执行 录入/主流程/异常/版本/并发 五个套件，输出 JSON 与 Markdown 结果。
 
 用法（项目根目录）：
     .venv\\Scripts\\python.exe tests\\run_all.py            # 全部
@@ -21,11 +21,13 @@ import test_concurrency
 import test_exception
 import test_main_flow
 import test_setup_flow
+import test_versions
 
 SUITES = [
     ("setup", "录入与创建", test_setup_flow, True),
     ("main", "主流程（任务书第七节 6 步）", test_main_flow, True),
     ("exception", "异常场景（8 条）", test_exception, True),
+    ("versions", "版本管理", test_versions, True),
     ("concurrency", "并发场景（送审/撤回/重复提交）", test_concurrency, False),
 ]
 
@@ -42,7 +44,7 @@ def server_ok():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("suite", nargs="?", default="all", help="setup|main|exception|concurrency|all")
+    parser.add_argument("suite", nargs="?", default="all", help="setup|main|exception|versions|concurrency|all")
     parser.add_argument("--no-reset", action="store_true", help="不重建数据库（仅调试）")
     args = parser.parse_args()
 

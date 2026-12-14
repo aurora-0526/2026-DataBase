@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成演示用的材料文件（占位内容），并同步 material_version.file_size。
+"""生成演示用的材料文件（占位内容）。
 
 用法（在项目根目录）：
     .venv\\Scripts\\python.exe scripts\\make_demo_files.py
@@ -7,7 +7,7 @@
 说明：
 - 仅为本仓库演示数据生成“形状正确、内容为合成示例”的小文件，便于演示真实下载；
 - 不覆盖已存在的文件（除非加 --force），避免冲掉用户真实上传的材料；
-- 生成后把实际字节数写回 file_size，保证元数据与文件一致。
+- 保留原始演示元数据，仅处理初始化的 11 个占位文件。
 """
 import argparse
 import os
@@ -183,6 +183,7 @@ def main():
             FROM material_version mv
             JOIN material m ON m.material_id = mv.material_id
             JOIN paper p ON p.paper_id = m.paper_id
+            WHERE mv.version_id BETWEEN 1 AND 11 AND mv.storage_key=mv.file_name
             ORDER BY mv.version_id
         """)
         rows = cur.fetchall()

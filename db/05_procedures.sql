@@ -9,7 +9,60 @@ DROP PROCEDURE IF EXISTS sp_accept_batch;
 DROP PROCEDURE IF EXISTS sp_pass_batch;
 DROP PROCEDURE IF EXISTS sp_return_batch;
 
+DROP PROCEDURE IF EXISTS sp_check_snapshot;
 DELIMITER $$
+
+-- 创建和送审共用，校验每个运行的实际输入及每个结果的归属。
+CREATE PROCEDURE sp_check_snapshot(IN bid BIGINT)
+BEGIN
+    DECLARE pid BIGINT;
+    SELECT paper_id INTO pid FROM batch WHERE batch_id=bid;
+    IF (SELECT COUNT(*) FROM batch_material WHERE batch_id=bid AND LEFT(material_type_snap,6)='PAPER_') <> 1
+       OR NOT EXISTS (SELECT 1 FROM batch_run WHERE batch_id=bid)
+       OR EXISTS (
+           SELECT 1 FROM batch_material bm
+           JOIN material_version mv USING(version_id) JOIN material m USING(material_id)
+           WHERE bm.batch_id=bid AND (m.paper_id<>pid OR NOT (m.material_type <=> bm.material_type_snap))
+       ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='请核对本论文的稿件版本、材料类型和实验运行。';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM batch_run br
+        JOIN experiment_run r USING(run_id) JOIN experiment_task t USING(task_id)
+        LEFT JOIN batch_material c ON c.batch_id=bid AND c.version_id=r.code_version_id AND c.material_type_snap='CODE'
+        LEFT JOIN batch_material d ON d.batch_id=bid AND d.version_id=r.data_version_id AND d.material_type_snap='RAW_DATA'
+        LEFT JOIN batch_material cfg ON cfg.batch_id=bid AND cfg.version_id=r.config_version_id AND cfg.material_type_snap='CONFIG'
+        LEFT JOIN batch_material lg ON lg.batch_id=bid AND lg.version_id=r.log_version_id AND lg.material_type_snap='LOG'
+        WHERE br.batch_id=bid AND (
+            t.paper_id<>pid OR br.code_version_id<>r.code_version_id OR br.data_version_id<>r.data_version_id
+            OR c.version_id IS NULL OR d.version_id IS NULL OR cfg.version_id IS NULL OR lg.version_id IS NULL
+            OR r.started_at IS NULL OR r.ended_at IS NULL OR r.run_status='RUNNING'
+            OR NULLIF(TRIM(r.hw_env),'') IS NULL OR NULLIF(TRIM(r.sw_env),'') IS NULL
+            OR NULLIF(TRIM(br.params_snap),'') IS NULL OR NULLIF(TRIM(br.env_snap),'') IS NULL
+            OR NOT EXISTS (SELECT 1 FROM batch_result x JOIN experiment_result er USING(result_id)
+                           WHERE x.batch_id=bid AND er.run_id=r.run_id)
+        )
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='请核对运行起止时间、参数、软硬件环境、代码、数据、配置、日志及结果。';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM batch_result x JOIN experiment_result er USING(result_id)
+        LEFT JOIN batch_run br ON br.batch_id=bid AND br.run_id=er.run_id
+        LEFT JOIN batch_material pv ON pv.batch_id=bid AND pv.version_id=x.paper_version_id AND LEFT(pv.material_type_snap,6)='PAPER_'
+        LEFT JOIN batch_material rv ON rv.batch_id=bid AND rv.version_id=er.result_version_id AND rv.material_type_snap='RESULT'
+        WHERE x.batch_id=bid AND (br.run_id IS NULL OR pv.version_id IS NULL OR rv.version_id IS NULL)
+    ) OR EXISTS (
+        SELECT 1 FROM batch_material bm WHERE bm.batch_id=bid AND bm.material_type_snap='RESULT'
+          AND NOT EXISTS (SELECT 1 FROM batch_result x JOIN experiment_result er USING(result_id)
+                          WHERE x.batch_id=bid AND er.result_version_id=bm.version_id)
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='结果与本批次稿件、运行或冻结版本不匹配。';
+    END IF;
+END$$
+
+
 
 -- ---------------------------------------------------------------------------
 -- 提交审核：锁定批次行 → 校验负责人、状态、全员确认 → 写审核记录 → 转待管理员审核
@@ -50,6 +103,8 @@ BEGIN
     IF v_confirmed < v_total THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '仍有作者未确认，不能提交审核。';
     END IF;
+
+    CALL sp_check_snapshot(p_batch);
 
     INSERT INTO review (batch_id, submitted_at)
     VALUES (p_batch, NOW())
@@ -123,6 +178,8 @@ BEGIN
     IF v_accepted IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次尚未受理，不能通过。';
     END IF;
+
+    CALL sp_check_snapshot(p_batch);
 
     UPDATE review
        SET decision = 'PASS',

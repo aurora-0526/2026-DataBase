@@ -58,3 +58,47 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+DROP TRIGGER IF EXISTS trg_material_version_no_delete;
+CREATE TRIGGER trg_material_version_no_delete BEFORE DELETE ON material_version
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_experiment_run_no_update;
+CREATE TRIGGER trg_experiment_run_no_update BEFORE UPDATE ON experiment_run
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_experiment_run_no_delete;
+CREATE TRIGGER trg_experiment_run_no_delete BEFORE DELETE ON experiment_run
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_experiment_result_no_update;
+CREATE TRIGGER trg_experiment_result_no_update BEFORE UPDATE ON experiment_result
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_experiment_result_no_delete;
+CREATE TRIGGER trg_experiment_result_no_delete BEFORE DELETE ON experiment_result
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_batch_result_no_update;
+CREATE TRIGGER trg_batch_result_no_update BEFORE UPDATE ON batch_result
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_batch_result_no_delete;
+CREATE TRIGGER trg_batch_result_no_delete BEFORE DELETE ON batch_result
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_batch_run_no_update;
+CREATE TRIGGER trg_batch_run_no_update BEFORE UPDATE ON batch_run
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_batch_run_no_delete;
+CREATE TRIGGER trg_batch_run_no_delete BEFORE DELETE ON batch_run
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_batch_material_no_update;
+CREATE TRIGGER trg_batch_material_no_update BEFORE UPDATE ON batch_material
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';
+
+DROP TRIGGER IF EXISTS trg_batch_material_no_delete;
+CREATE TRIGGER trg_batch_material_no_delete BEFORE DELETE ON batch_material
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='历史记录只读，请创建新版本、运行或批次。';

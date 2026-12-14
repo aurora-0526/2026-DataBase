@@ -89,3 +89,14 @@ WHERE er.result_version_id = :version_id;
 
 -- ---------------------------------------------------------------- 附：汇交总览视图的用法
 SELECT * FROM v_handover_overview WHERE institute_id = :institute_id;
+
+-- 按批次核对稿件的确切图号和运行说明，即使后续稿件修改也不读取当前引用。
+SELECT x.batch_id,x.paper_version_id,pv.file_name,pv.version_no,x.figure_no,x.conclusion,
+       er.result_version_id,er.run_id,br.params_snap,br.env_snap,br.code_version_id,
+       br.data_version_id,r.config_version_id,r.log_version_id
+FROM batch_result x
+JOIN material_version pv ON pv.version_id=x.paper_version_id
+JOIN experiment_result er ON er.result_id=x.result_id
+JOIN batch_run br ON br.batch_id=x.batch_id AND br.run_id=er.run_id
+JOIN experiment_run r ON r.run_id=br.run_id
+WHERE x.batch_id=:batch_id;

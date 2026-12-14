@@ -2,7 +2,7 @@
 -- 科研论文原始数据汇交管理平台 —— 逻辑结构建表脚本（第一阶段）
 -- 数据库：MySQL 8.0.16+（需支持 CHECK 约束与生成列）
 -- 字符集：utf8mb4 / utf8mb4_0900_ai_ci
--- 执行顺序：本文件 → 02_init_data.sql → 03_views.sql → 04_procedures.sql → 05_triggers.sql
+-- 执行顺序：本文件 → 02_init_data.sql → 03_views.sql → 05_procedures.sql → 06_triggers.sql
 -- 说明：本阶段仅包含表、主外键、唯一/非空/CHECK 约束与索引；
 --       视图、存储过程、触发器在后续阶段以独立脚本提交。
 --       跨行/跨表才能判断的规则（如批次材料所属论文一致）在第五节注释中标注，
@@ -170,6 +170,7 @@ CREATE TABLE material_version (
   uploaded_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   change_note   VARCHAR(500) NULL COMMENT '修改说明',
   PRIMARY KEY (version_id),
+  UNIQUE KEY uk_storage_key (storage_key),
   UNIQUE KEY uk_mv_material_version (material_id, version_no),
   KEY idx_mv_uploaded (material_id, uploaded_at),
   CONSTRAINT fk_mv_material FOREIGN KEY (material_id) REFERENCES material (material_id),
@@ -398,6 +399,36 @@ CREATE TABLE experiment_result (
 ) ENGINE=InnoDB COMMENT='实验结果（反向追溯入口）';
 
 -- -----------------------------------------------------------------------------
+
+CREATE TABLE paper_version_result (
+  paper_version_id BIGINT NOT NULL,
+  result_id BIGINT NOT NULL,
+  figure_no VARCHAR(50),
+  conclusion VARCHAR(500),
+  PRIMARY KEY (paper_version_id, result_id),
+  FOREIGN KEY (paper_version_id) REFERENCES material_version(version_id),
+  FOREIGN KEY (result_id) REFERENCES experiment_result(result_id)
+) COMMENT='稿件当前引用，可在发起下一轮前调整';
+
+CREATE TABLE batch_result (
+  batch_id BIGINT NOT NULL,
+  paper_version_id BIGINT NOT NULL,
+  result_id BIGINT NOT NULL,
+  figure_no VARCHAR(50),
+  conclusion VARCHAR(500),
+  PRIMARY KEY (batch_id, result_id),
+  FOREIGN KEY (batch_id, paper_version_id) REFERENCES batch_material(batch_id, version_id),
+  FOREIGN KEY (result_id) REFERENCES experiment_result(result_id)
+) COMMENT='发起确认时的稿件、结果和图号，不随当前引用变化';
+
+CREATE TABLE paper_maintainer (
+  paper_id BIGINT NOT NULL,
+  person_id BIGINT NOT NULL,
+  PRIMARY KEY (paper_id, person_id),
+  FOREIGN KEY (paper_id) REFERENCES paper(paper_id),
+  FOREIGN KEY (person_id) REFERENCES person(person_id)
+) COMMENT='负责人指定的本项目维护成员';
+
 -- 六、共享授权与审计
 -- -----------------------------------------------------------------------------
 

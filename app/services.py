@@ -103,7 +103,8 @@ def board_rows(institute_id, status=None):
     """管理员看板：每个批次一行，含确认进度、未确认人员与异议人员。"""
     sql = """
         SELECT b.batch_id, b.round_no, b.status, b.initiated_at, b.ended_at,
-               p.paper_id, p.title, p.public_level, b.snap_author_count,
+               p.paper_id, COALESCE(b.snap_title,p.title) AS title,
+               COALESCE(b.snap_public_level,p.public_level) AS public_level, b.snap_author_count,
                (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
                (SELECT COUNT(*) FROM confirmation c
                  WHERE c.batch_id = b.batch_id AND c.status = 'CONFIRMED') AS confirmed_cnt,
@@ -151,15 +152,6 @@ def download_stats(paper_id):
     )
 
 
-def next_version_no(material_id):
-    row = query(
-        "SELECT COALESCE(MAX(version_no), 0) + 1 AS next_no FROM material_version WHERE material_id = %s",
-        (material_id,),
-        one=True,
-    )
-    return row["next_no"]
-
-
 def get_paper(paper_id):
     return query(
         """
@@ -175,7 +167,7 @@ def get_paper(paper_id):
 def get_batch(batch_id):
     return query(
         """
-        SELECT b.*, p.title, p.paper_id, p.public_level, p.owner_person_id,
+        SELECT b.*, COALESCE(b.snap_title,p.title) AS title, p.owner_person_id,
                r.submitted_at, r.accepted_at, r.decision, r.comment AS review_comment,
                r.reviewer_person_id, r.decided_at
         FROM batch b
@@ -303,7 +295,7 @@ def materials(paper_id):
         """
         SELECT m.material_id, m.material_type, m.name,
                mv.version_id, mv.version_no, mv.file_name, mv.sha256, mv.storage_key,
-               mv.uploaded_at, up.name AS uploader_name
+               mv.file_size,mv.file_format,mv.change_note,mv.uploaded_at, up.name AS uploader_name
         FROM material m
         LEFT JOIN material_version mv ON mv.material_id = m.material_id
         LEFT JOIN person up ON up.person_id = mv.uploader_id
@@ -314,58 +306,39 @@ def materials(paper_id):
     )
 
 
-def experiment_of(paper_id):
-    task = query(
-        "SELECT * FROM experiment_task WHERE paper_id = %s ORDER BY task_id LIMIT 1",
-        (paper_id,),
-        one=True,
-    )
-    if not task:
-        return None
-    runs = query(
-        """
-        SELECT r.*, op.name AS operator_name
-        FROM experiment_run r JOIN person op ON op.person_id = r.operator_person_id
-        WHERE r.task_id = %s ORDER BY r.run_no
-        """,
-        (task["task_id"],),
-    )
+def experiments_of(paper_id):
+    tasks = query("SELECT * FROM experiment_task WHERE paper_id=%s ORDER BY task_id", (paper_id,))
+    runs = query("""SELECT r.*,p.name AS operator_name FROM experiment_run r
+                    JOIN experiment_task t USING(task_id) JOIN person p ON p.person_id=r.operator_person_id
+                    WHERE t.paper_id=%s ORDER BY r.run_no""", (paper_id,))
+    versions = {v["version_id"]: v for v in materials(paper_id) if v["version_id"]}
+    results = query("""SELECT er.*,mv.version_no,mv.file_name,mv.sha256 FROM experiment_result er
+                       JOIN experiment_run r USING(run_id) JOIN experiment_task t USING(task_id)
+                       JOIN material_version mv ON mv.version_id=er.result_version_id
+                       WHERE t.paper_id=%s ORDER BY er.result_id""", (paper_id,))
+    refs = query("""SELECT x.*,v.file_name,v.version_no FROM paper_version_result x
+                    JOIN material_version v ON v.version_id=x.paper_version_id
+                    JOIN material m USING(material_id) WHERE m.paper_id=%s ORDER BY v.version_id""", (paper_id,))
+    for result in results:
+        result["refs"] = [ref for ref in refs if ref["result_id"] == result["result_id"]]
     for run in runs:
-        run["versions"] = query(
-            """
-            SELECT '代码' AS kind, mv.version_no, mv.file_name
-            FROM material_version mv WHERE mv.version_id = %s
-            UNION ALL
-            SELECT '数据', mv.version_no, mv.file_name
-            FROM material_version mv WHERE mv.version_id = %s
-            UNION ALL
-            SELECT '配置', mv.version_no, mv.file_name
-            FROM material_version mv WHERE mv.version_id = %s
-            """,
-            (run["code_version_id"], run["data_version_id"], run["config_version_id"]),
-        )
-        run["results"] = query(
-            """
-            SELECT er.*, mv.version_no, mv.file_name, mv.sha256
-            FROM experiment_result er
-            JOIN material_version mv ON mv.version_id = er.result_version_id
-            WHERE er.run_id = %s
-            """,
-            (run["run_id"],),
-        )
-    return {"task": task, "runs": runs}
+        run["versions"] = [dict(versions[run[field]], kind=label) for field, label in (
+            ("code_version_id", "代码"), ("data_version_id", "数据"),
+            ("config_version_id", "配置"), ("log_version_id", "日志")) if run[field] in versions]
+        run["results"] = [r for r in results if r["run_id"] == run["run_id"]]
+    return [{"task": task, "runs": [r for r in runs if r["task_id"] == task["task_id"]]} for task in tasks]
 
 
 def trace_graph(experiment):
     """把追溯链路整理成 SVG 可渲染的节点与连线：结果版本 → 实验运行 → 实际使用版本。
 
-    仅做几何布局，数据仍来自 experiment_of()，保证图中版本与表格一致。
+    仅做几何布局，数据仍来自 experiments_of()，保证图中版本与表格一致。
     """
     runs = (experiment or {}).get("runs") or []
     if not runs:
         return {"width": 0, "height": 0, "nodes": [], "edges": [], "labels": []}
 
-    row_h = 230
+    row_h = max(250, max(len(r["results"]) for r in runs) * 76 + 54)
     width = 960
     nodes, edges, labels = [], [], []
     for idx, run in enumerate(runs):
@@ -380,7 +353,7 @@ def trace_graph(experiment):
             sub = (r["file_name"] if r else "未登记结果")
             nodes.append({
                 "kind": "result", "x": 20, "y": y, "w": 230, "h": 62,
-                "title": title, "lines": [sub, (r["figure_no"] if r and r["figure_no"] else "")],
+                "title": title, "lines": [sub, (r["figure_no"] if r and r["figure_no"] and not r.get("refs") else "")],
             })
             result_nodes.append((20, y, 230, 62))
 

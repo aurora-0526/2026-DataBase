@@ -3,12 +3,14 @@
 
 import hashlib
 import os
+from uuid import uuid4
 
 import pymysql
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 
 from .db import BusinessError, call_proc, execute, query, tx
-from .security import has_role, login_required
+from .security import has_role, login_required, is_maintainer
+from .versions import choices, frozen_results, save_selection
 from .services import (
     EDITABLE_STATUSES,
     batch_authors,
@@ -19,7 +21,7 @@ from .services import (
     counts,
     current_batch,
     download_stats,
-    experiment_of,
+    experiments_of,
     get_batch,
     get_paper,
     is_batch_author,
@@ -27,7 +29,6 @@ from .services import (
     list_papers,
     materials,
     my_confirmation,
-    next_version_no,
     paper_filter_options,
     trace_graph,
     STATUS_META,
@@ -71,7 +72,7 @@ def _can_edit_material(paper):
     return (
         paper["owner_person_id"] == g.user["person_id"]
         or _is_admin()
-        or has_role("MAINTAINER")
+        or is_maintainer(paper["paper_id"])
     )
 
 
@@ -81,48 +82,53 @@ def _batch_readable(batch):
     return _same_institute(paper) and bool(paper)
 
 
-def _store_version(material_id, file_storage, note):
-    """落盘并登记新版本：计算 SHA-256、大小与存储标识，历史版本只增不改。"""
-    original = os.path.basename((file_storage.filename or "").replace("\\", "/"))
+def _store_version(paper_id, material_id, kind, name, file_storage, note):
+    original = os.path.basename((file_storage.filename or "").replace("\\", "/")) if file_storage else ""
     ext = os.path.splitext(original)[1].lower()
-    if not original:
-        raise ValueError("请选择要上传的文件。")
+    if not original or len(original) > 255:
+        raise ValueError("请选择文件，文件名最长 255 字。")
     if ext not in ALLOWED_EXT:
         raise ValueError("不支持的文件类型：%s。" % (ext or "无扩展名"))
+    if not 2 <= len(note) <= 500:
+        raise ValueError("请填写 2 至 500 字的修改说明。")
 
-    upload_dir = current_app.config["UPLOAD_DIR"]
-    os.makedirs(upload_dir, exist_ok=True)
-    stamp = datetime_stamp()
-    storage_key = "%s_%s_%s" % (material_id, stamp, original)
-
+    folder = current_app.config["UPLOAD_DIR"]
+    os.makedirs(folder, exist_ok=True)
+    key = uuid4().hex + ext
+    target = os.path.join(folder, key)
     digest = hashlib.sha256()
-    size = 0
-    target = os.path.join(upload_dir, storage_key)
-    with open(target, "wb") as out:
-        while True:
-            chunk = file_storage.stream.read(64 * 1024)
-            if not chunk:
-                break
-            digest.update(chunk)
-            out.write(chunk)
-            size += len(chunk)
-
-    version_no = next_version_no(material_id)
-    version_id = execute(
-        """INSERT INTO material_version
-               (material_id, version_no, file_name, file_format, file_size,
-                storage_key, sha256, uploader_id, change_note)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-        (material_id, version_no, original, ext.lstrip(".") or "bin", size,
-         storage_key, digest.hexdigest(), g.user["person_id"], note or None),
-    )
-    return version_id, version_no
-
-
-def datetime_stamp():
-    from datetime import datetime
-
-    return datetime.now().strftime("%Y%m%d%H%M%S")
+    # 排他创建失败时不能删除原文件。仅清理本请求创建且未登记成功的文件。
+    out = open(target, "xb")
+    try:
+        with out:
+            for chunk in iter(lambda: file_storage.stream.read(65536), b""):
+                digest.update(chunk)
+                out.write(chunk)
+            size = out.tell()
+        with tx() as db, db.cursor() as cur:
+            if material_id:
+                cur.execute("SELECT material_id FROM material WHERE material_id=%s AND paper_id=%s FOR UPDATE",
+                            (material_id, paper_id))
+                if not cur.fetchone():
+                    raise ValueError("材料不存在或不属于该论文。")
+            else:
+                cur.execute("""INSERT INTO material (paper_id,material_type,name,description,created_by)
+                               VALUES (%s,%s,%s,%s,%s)""",
+                            (paper_id, kind, name, note, g.user["person_id"]))
+                material_id = cur.lastrowid
+            # 锁定逻辑材料后读取当前已提交的最后一个版本，避免读到请求开始时的旧快照。
+            cur.execute("""SELECT version_no FROM material_version WHERE material_id=%s
+                           ORDER BY version_no DESC LIMIT 1 FOR UPDATE""", (material_id,))
+            version_no = (cur.fetchone() or {}).get("version_no", 0) + 1
+            cur.execute("""INSERT INTO material_version
+                           (material_id,version_no,file_name,file_format,file_size,storage_key,sha256,uploader_id,change_note)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                        (material_id, version_no, original, ext[1:], size, key,
+                         digest.hexdigest(), g.user["person_id"], note))
+        return version_no
+    except Exception:
+        os.unlink(target)
+        raise
 
 
 def _back_paper(paper_id, tab="materials"):
@@ -299,8 +305,16 @@ def paper_detail(paper_id):
         ),
         material_stats={row["version_id"]: row for row in download_stats(paper_id)},
         material_types=MATERIAL_TYPES,
+        maintainers=query("""SELECT DISTINCT p.person_id,p.name,pm.person_id AS assigned
+            FROM person p JOIN account a USING(person_id)
+            JOIN account_role ar ON ar.account_id=a.account_id AND ar.revoked_at IS NULL
+            JOIN role r ON r.role_id=ar.role_id AND r.role_code='MAINTAINER'
+            LEFT JOIN paper_maintainer pm ON pm.person_id=p.person_id AND pm.paper_id=%s
+            WHERE p.institute_id=%s AND p.status='ACTIVE' AND a.status='ENABLED'""",
+            (paper_id,paper["institute_id"])) if paper["owner_person_id"] == g.user["person_id"] else [],
         can_edit=_can_edit_material(paper),
-        experiment=experiment_of(paper_id),
+        can_change_authors=_is_owner(paper_id) or (_is_admin() and _same_institute(paper)),
+        experiments=experiments_of(paper_id),
         current_batch_id=current_batch(paper_id)["batch_id"] if current_batch(paper_id) else None,
     )
 
@@ -358,7 +372,7 @@ def paper_authors_page(paper_id):
     if not _paper_readable(paper):
         return render_template("error.html", message="该论文属于其他研究所且未公开，无权查看。"), 403
 
-    editable = _can_edit_material(paper)
+    editable = _is_owner(paper_id) or (_is_admin() and _same_institute(paper))
     if request.method == "POST":
         if not editable:
             flash("你没有维护该论文作者名单的权限。", "error")
@@ -376,6 +390,9 @@ def paper_authors_page(paper_id):
             if not order_raw.isdigit() or int(order_raw) <= 0:
                 errors.append("作者顺序必须是正整数。")
                 break
+            if not pid.isdigit():
+                errors.append("作者编号无效。")
+                break
             order = int(order_raw)
             if order in used_orders:
                 errors.append("作者顺序不能重复（%d 出现多次）。" % order)
@@ -390,13 +407,20 @@ def paper_authors_page(paper_id):
                 flash(message, "error")
             return redirect(url_for("main.paper_authors_page", paper_id=paper_id))
 
-        execute("DELETE FROM paper_author WHERE paper_id = %s", (paper_id,))
-        for pid, order, is_corr, aff in rows:
-            execute(
-                """INSERT INTO paper_author (paper_id, person_id, author_order, is_corresponding, affiliation)
-                   VALUES (%s, %s, %s, %s, %s)""",
-                (paper_id, pid, order, is_corr, aff),
-            )
+        if len({r[0] for r in rows}) != len(rows):
+            flash("同一作者不能重复。", "error")
+            return redirect(url_for("main.paper_authors_page", paper_id=paper_id))
+        with tx() as db, db.cursor() as cur:
+            cur.execute("SELECT paper_id FROM paper WHERE paper_id=%s FOR UPDATE", (paper_id,))
+            cur.execute("SELECT person_id FROM person WHERE institute_id=%s AND status='ACTIVE' FOR SHARE",
+                        (paper["institute_id"],))
+            if not {r[0] for r in rows} <= {r["person_id"] for r in cur.fetchall()}:
+                flash("请核对作者所属研究所和在所状态。", "error")
+                return redirect(url_for("main.paper_authors_page", paper_id=paper_id))
+            cur.execute("DELETE FROM paper_author WHERE paper_id=%s", (paper_id,))
+            cur.executemany("""INSERT INTO paper_author
+                (paper_id,person_id,author_order,is_corresponding,affiliation)
+                VALUES (%s,%s,%s,%s,%s)""", [(paper_id, *r) for r in rows])
         open_batch = current_batch(paper_id)
         if open_batch:
             flash("作者名单已更新。注意：当前批次快照不受影响，变更需在下一轮批次生效。", "warning")
@@ -443,6 +467,7 @@ def new_experiment(paper_id):
     if request.method == "GET":
         return render_template(
             "experiment_new.html", paper=paper, versions=versions,
+            tasks=query("SELECT task_id,purpose FROM experiment_task WHERE paper_id=%s", (paper_id,)),
             code_versions=_options("CODE"), data_versions=_options("RAW_DATA"),
             config_versions=_options("CONFIG"), log_versions=_options("LOG"),
             result_versions=_options("RESULT"),
@@ -451,62 +476,55 @@ def new_experiment(paper_id):
     purpose = (request.form.get("purpose") or "").strip()
     code_id = request.form.get("code_version_id", type=int)
     data_id = request.form.get("data_version_id", type=int)
-    if not purpose:
-        flash("请填写实验目的。", "error")
+    if not purpose and not request.form.get("task_id"):
+        flash("请填写实验目的或选择已有任务。", "error")
         return redirect(url_for("main.new_experiment", paper_id=paper_id))
     if not code_id or not data_id:
         flash("必须选择本次运行实际使用的代码版本与数据版本。", "error")
         return redirect(url_for("main.new_experiment", paper_id=paper_id))
-    valid = {v["version_id"]: v for v in versions}
-    if code_id not in valid or valid[code_id]["material_type"] != "CODE":
-        flash("代码版本必须选择本论文的材料类型为 CODE 的版本。", "error")
+
+    valid = {v["version_id"]: v["material_type"] for v in versions}
+    form = request.form
+    try:
+        for field, kind, label in (("code", "CODE", "代码"), ("data", "RAW_DATA", "数据"),
+                                   ("config", "CONFIG", "配置"), ("log", "LOG", "日志"),
+                                   ("result", "RESULT", "结果")):
+            value = form.get(field + "_version_id")
+            if value and valid.get(int(value)) != kind:
+                raise BusinessError(label + "版本必须选择本论文的 " + kind + " 材料。")
+        with tx() as db, db.cursor() as cur:
+            if form.get("task_id"):
+                task_id = int(form["task_id"])
+                cur.execute("SELECT task_id FROM experiment_task WHERE task_id=%s AND paper_id=%s FOR UPDATE",
+                            (task_id, paper_id))
+                if not cur.fetchone():
+                    raise BusinessError("实验任务不属于该论文。")
+                cur.execute("""SELECT run_no FROM experiment_run WHERE task_id=%s
+                               ORDER BY run_no DESC LIMIT 1 FOR UPDATE""", (task_id,))
+                run_no = (cur.fetchone() or {}).get("run_no", 0) + 1
+            else:
+                cur.execute("""INSERT INTO experiment_task (paper_id,purpose,plan,metric,created_by)
+                               VALUES (%s,%s,%s,%s,%s)""",
+                            (paper_id, purpose, form.get("plan"), form.get("metric"), g.user["person_id"]))
+                task_id, run_no = cur.lastrowid, 1
+            cur.execute("""INSERT INTO experiment_run (task_id,run_no,code_version_id,data_version_id,
+                           config_version_id,params_text,hw_env,sw_env,started_at,ended_at,run_status,
+                           log_version_id,operator_person_id)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                        (task_id, run_no, code_id, data_id, form.get("config_version_id") or None,
+                         form.get("params_text"), form.get("hw_env"), form.get("sw_env"),
+                         form.get("started_at") or None, form.get("ended_at") or None,
+                         form.get("run_status") or "SUCCESS", form.get("log_version_id") or None,
+                         g.user["person_id"]))
+            if form.get("result_version_id"):
+                cur.execute("""INSERT INTO experiment_result
+                               (run_id,result_version_id,metric_value,figure_no,conclusion)
+                               VALUES (%s,%s,%s,%s,%s)""",
+                            (cur.lastrowid, form["result_version_id"], form.get("metric_value"),
+                             form.get("figure_no"), form.get("conclusion")))
+    except (BusinessError, ValueError, pymysql.MySQLError) as exc:
+        flash(str(exc) if isinstance(exc, BusinessError) else "登记失败，请核对版本、状态和起止时间。", "error")
         return redirect(url_for("main.new_experiment", paper_id=paper_id))
-    if data_id not in valid or valid[data_id]["material_type"] != "RAW_DATA":
-        flash("数据版本必须选择本论文的材料类型为 RAW_DATA 的版本。", "error")
-        return redirect(url_for("main.new_experiment", paper_id=paper_id))
-
-    config_id = request.form.get("config_version_id", type=int) or None
-    log_id = request.form.get("log_version_id", type=int) or None
-    for vid, kind, label in ((config_id, "CONFIG", "配置"), (log_id, "LOG", "日志")):
-        if vid and (vid not in valid or valid[vid]["material_type"] != kind):
-            flash("%s版本必须是本论文对应的材料版本。" % label, "error")
-            return redirect(url_for("main.new_experiment", paper_id=paper_id))
-
-    task_id = execute(
-        """INSERT INTO experiment_task (paper_id, purpose, plan, metric, created_by)
-           VALUES (%s, %s, %s, %s, %s)""",
-        (paper_id, purpose, (request.form.get("plan") or "").strip() or None,
-         (request.form.get("metric") or "").strip() or None, g.user["person_id"]),
-    )
-    run_no = 1
-    run_id = execute(
-        """INSERT INTO experiment_run (task_id, run_no, code_version_id, data_version_id,
-                                      config_version_id, params_text, hw_env, sw_env,
-                                      started_at, ended_at, run_status, log_version_id,
-                                      operator_person_id)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-        (task_id, run_no, code_id, data_id, config_id,
-         (request.form.get("params_text") or "").strip() or None,
-         (request.form.get("hw_env") or "").strip() or None,
-         (request.form.get("sw_env") or "").strip() or None,
-         request.form.get("started_at") or None, request.form.get("ended_at") or None,
-         request.form.get("run_status") or "SUCCESS", log_id, g.user["person_id"]),
-    )
-
-    result_id = request.form.get("result_version_id", type=int)
-    if result_id:
-        if result_id not in valid or valid[result_id]["material_type"] != "RESULT":
-            flash("结果版本必须是本论文材料类型为 RESULT 的版本。", "error")
-        else:
-            execute(
-                """INSERT INTO experiment_result (run_id, result_version_id, metric_value,
-                                                  figure_no, conclusion)
-                   VALUES (%s, %s, %s, %s, %s)""",
-                (run_id, result_id,
-                 (request.form.get("metric_value") or "").strip() or None,
-                 (request.form.get("figure_no") or "").strip() or None,
-                 (request.form.get("conclusion") or "").strip() or None),
-            )
     flash("实验与运行已登记，可从结果反查实际使用的版本。", "success")
     return redirect(url_for("main.paper_detail", paper_id=paper_id, tab="experiments"))
 
@@ -526,48 +544,19 @@ def upload_material(paper_id):
     note = (request.form.get("change_note") or "").strip()
     file_storage = request.files.get("file")
 
-    if material_id:
-        row = query(
-            "SELECT material_id FROM material WHERE material_id = %s AND paper_id = %s",
-            (material_id, paper_id),
-            one=True,
-        )
-        if row is None:
-            return render_template("error.html", message="材料不存在或不属于该论文。"), 404
-        if len(note) < 2:
-            flash("请填写修改说明（至少 2 个字），便于追溯版本差异。", "error")
-            return _back_paper(paper_id)
-        try:
-            _version_id, version_no = _store_version(material_id, file_storage, note)
-        except ValueError as exc:
-            flash(str(exc), "error")
-            return _back_paper(paper_id)
-        flash("已上传新版本 V%d，历史版本保持不变。" % version_no, "success")
+    kind = request.form.get("material_type")
+    name = request.form.get("name", "").strip()
+    if not material_id and (kind not in MATERIAL_TYPES or not name or len(name) > 150):
+        flash("请选择合法材料类型并填写材料名称。", "error")
         return _back_paper(paper_id)
-
-    material_type = (request.form.get("material_type") or "").strip()
-    name = (request.form.get("name") or "").strip()
-    if material_type not in MATERIAL_TYPES:
-        flash("请选择合法的材料类型。", "error")
-        return _back_paper(paper_id)
-    if not name:
-        flash("请填写材料名称。", "error")
-        return _back_paper(paper_id)
-
-    material_id = execute(
-        """INSERT INTO material (paper_id, material_type, name, description, created_by)
-           VALUES (%s, %s, %s, %s, %s)""",
-        (paper_id, material_type, name, note or None, g.user["person_id"]),
-    )
     try:
-        _version_id, version_no = _store_version(material_id, file_storage, note)
+        number = _store_version(paper_id, material_id, kind, name, file_storage, note)
     except ValueError as exc:
-        execute("DELETE FROM material WHERE material_id = %s AND paper_id = %s",
-                (material_id, paper_id))
         flash(str(exc), "error")
-        return _back_paper(paper_id)
-
-    flash("已新建材料「%s」并上传 V%d。" % (name, version_no), "success")
+    except (OSError, pymysql.MySQLError):
+        flash("未能保存版本，请重试。历史版本未变更。", "error")
+    else:
+        flash(("已上传新版本" if material_id else "已新建材料「%s」" % name) + " V%d。" % number, "success")
     return _back_paper(paper_id)
 
 
@@ -592,6 +581,7 @@ def confirm_page(batch_id):
         batch=batch,
         authors=confirmations(batch_id),
         snapshot=batch_snapshot(batch_id),
+        frozen=frozen_results(batch_id),
         my_rec=rec,
         is_author=is_batch_author(batch_id, g.user["person_id"]),
         is_owner=_is_owner(batch["paper_id"]),
@@ -811,11 +801,14 @@ def do_withdraw_batch(batch_id):
     if batch["ended_at"] is not None or batch["status"] not in allowed:
         flash("当前状态不可整体撤回（进入审核中后只能由管理员退回）。", "error")
         return _back_confirm(batch_id)
-    execute(
-        """UPDATE batch SET status='WITHDRAWN', ended_at=NOW(), ended_by=%s, end_reason=%s
-           WHERE batch_id=%s AND ended_at IS NULL""",
-        (g.user["person_id"], reason, batch_id),
-    )
+    with tx() as db, db.cursor() as cur:
+        cur.execute("""UPDATE batch SET status='WITHDRAWN', ended_at=NOW(), ended_by=%s, end_reason=%s
+                       WHERE batch_id=%s AND ended_at IS NULL
+                         AND status IN ('PENDING_AUTHORS','READY_TO_SUBMIT','PENDING_REVIEW')""",
+                    (g.user["person_id"], reason, batch_id))
+        if not cur.rowcount:
+            flash("批次状态已变化，不能整体撤回。", "error")
+            return _back_confirm(batch_id)
     flash("已整体撤回，本轮结束；需要送审时请创建新批次。", "warning")
     return _back_confirm(batch_id)
 
@@ -839,6 +832,7 @@ def review_page(batch_id):
         batch=batch,
         authors=confirmations(batch_id),
         snapshot=batch_snapshot(batch_id),
+        frozen=frozen_results(batch_id),
         review=review,
         author_total=total,
         confirmed_cnt=confirmed,
@@ -903,65 +897,34 @@ def do_return(batch_id):
     return _back_review(batch_id)
 
 
-@bp.route("/papers/<int:paper_id>/new-batch", methods=("POST",))
+@bp.route("/papers/<int:paper_id>/new-batch", methods=("GET", "POST"))
 @login_required
 def do_new_batch(paper_id):
-    """负责人按当前材料库创建下一轮批次（重新冻结、全员重新确认）。"""
     if not _is_owner(paper_id):
-        flash("仅论文负责人可以创建新批次。", "error")
-        return redirect(url_for("main.paper_detail", paper_id=paper_id))
-
-    open_batch = current_batch(paper_id)
-    if open_batch is not None:
-        flash("当前仍有未结束的批次，不能创建新批次。", "error")
-        return redirect(url_for("main.paper_detail", paper_id=paper_id))
-
-    paper = get_paper(paper_id)
-    authors = query(
-        "SELECT * FROM paper_author WHERE paper_id = %s ORDER BY author_order",
-        (paper_id,),
-    )
-    if not authors:
-        flash("作者名单为空，不能创建批次。", "error")
-        return redirect(url_for("main.paper_detail", paper_id=paper_id))
-
-    next_round = (latest_batch(paper_id) or {}).get("round_no", 0) + 1
-    batch_id = execute(
-        """
-        INSERT INTO batch (paper_id, round_no, status, initiator_person_id, initiated_at,
-                           snap_title, snap_abstract, snap_public_level, snap_author_count)
-        VALUES (%s, %s, 'PENDING_AUTHORS', %s, NOW(), %s, %s, %s, %s)
-        """,
-        (paper_id, next_round, g.user["person_id"], paper["title"],
-         paper["abstract"], paper["public_level"], len(authors)),
-    )
-    for a in authors:
-        execute(
-            """INSERT INTO batch_author (batch_id, person_id, author_order, is_corresponding,
-                                         author_type, affiliation)
-               VALUES (%s, %s, %s, %s, %s, %s)""",
-            (batch_id, a["person_id"], a["author_order"], a["is_corresponding"],
-             "INTERNAL", a["affiliation"]),
-        )
-    latest_versions = query(
-        """
-        SELECT mv.version_id, m.material_type
-        FROM material_version mv
-        JOIN material m ON m.material_id = mv.material_id
-        JOIN (SELECT material_id, MAX(version_no) AS vn FROM material_version GROUP BY material_id) x
-             ON x.material_id = mv.material_id AND x.vn = mv.version_no
-        WHERE m.paper_id = %s
-        """,
-        (paper_id,),
-    )
-    for v in latest_versions:
-        execute(
-            """INSERT INTO batch_material (batch_id, version_id, material_type_snap)
-               VALUES (%s, %s, %s)""",
-            (batch_id, v["version_id"], v["material_type"]),
-        )
-    flash("已创建第 %d 轮批次，按当前材料库重新冻结，等待全部作者确认。" % next_round, "success")
-    return redirect(url_for("main.confirm_page", batch_id=batch_id))
+        return render_template("error.html", message="仅论文负责人可以核对本轮内容。"), 403
+    source = request.form if request.method == "POST" else request.args
+    vid = source.get("paper_version_id", type=int)
+    if request.method == "POST":
+        try:
+            batch_id = save_selection(paper_id, g.user["person_id"], request.form)
+        except (BusinessError, ValueError, pymysql.MySQLError) as exc:
+            flash(str(exc) if isinstance(exc, BusinessError) else
+                  (exc.args[1] if exc.args[0] == 1644 else "未保存，请核对稿件、实验和当前批次。"), "error")
+        else:
+            if batch_id:
+                flash("已冻结本轮内容，等待全部作者重新确认。", "success")
+                return _back_confirm(batch_id)
+            flash("已保存本稿件的结果引用及图号。", "success")
+            return redirect(url_for("main.do_new_batch", paper_id=paper_id, paper_version_id=vid))
+    try:
+        options = choices(paper_id, vid)
+    except BusinessError:
+        return render_template("error.html", message="稿件不属于该论文。"), 400
+    authors = query("""SELECT p.name,p.person_type,a.author_order,a.is_corresponding
+                       FROM paper_author a JOIN person p USING(person_id)
+                       WHERE a.paper_id=%s ORDER BY a.author_order""", (paper_id,))
+    return render_template("new_batch.html", paper=get_paper(paper_id), authors=authors,
+                           active=current_batch(paper_id), **options)
 
 
 @bp.route("/trace")
@@ -980,11 +943,36 @@ def trace():
     paper = get_paper(paper_id) if paper_id else None
     if paper is not None and not _paper_readable(paper):
         return render_template("error.html", message="该论文属于其他研究所且未公开，无权追溯。"), 403
-    data = experiment_of(paper_id) if paper_id else None
-    return render_template(
-        "trace.html",
-        papers=papers,
-        paper=paper,
-        experiment=data,
-        graph=trace_graph(data),
-    )
+    result_id = request.args.get("result_id", type=int)
+    experiments = experiments_of(paper_id) if paper else []
+    results = [r for exp in experiments for run in exp["runs"] for r in run["results"]]
+    if result_id:
+        for exp in experiments:
+            for run in exp["runs"]:
+                run["results"] = [r for r in run["results"] if r["result_id"] == result_id]
+            exp["runs"] = [run for run in exp["runs"] if run["results"]]
+        experiments = [exp for exp in experiments if exp["runs"]]
+        if not experiments:
+            return render_template("error.html", message="该论文无此结果。"), 404
+    for exp in experiments:
+        exp["graph"] = trace_graph(exp)
+    return render_template("trace.html", papers=papers, paper=paper, experiments=experiments,
+                           results=results, result_id=result_id)
+
+
+@bp.route("/papers/<int:paper_id>/maintainers", methods=("POST",))
+@login_required
+def set_maintainer(paper_id):
+    if not _is_owner(paper_id):
+        return render_template("error.html", message="仅负责人可指定维护成员。"), 403
+    pid = request.form.get("person_id", type=int)
+    if request.form.get("action") == "grant":
+        execute("""INSERT IGNORE INTO paper_maintainer (paper_id,person_id)
+                   SELECT %s,p.person_id FROM person p JOIN account a USING(person_id)
+                   JOIN account_role ar ON ar.account_id=a.account_id AND ar.revoked_at IS NULL
+                   JOIN role r ON r.role_id=ar.role_id AND r.role_code='MAINTAINER'
+                   WHERE p.person_id=%s AND p.institute_id=%s AND p.status='ACTIVE' AND a.status='ENABLED'""",
+                (paper_id, pid, g.user["institute_id"]))
+    else:
+        execute("DELETE FROM paper_maintainer WHERE paper_id=%s AND person_id=%s", (paper_id,pid))
+    return _back_paper(paper_id, "authors")
