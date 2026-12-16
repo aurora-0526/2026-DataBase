@@ -9,9 +9,11 @@
     <h1 class="page-title">维护研究所信息</h1>
     <p class="page-desc">维护本研究所的名称、简介与负责人；负责人须为本所在职内部成员。</p>
   </div>
-  <div class="card-actions">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('people.index') }}">返回人员与账号</a>
-  </div>
+</div>
+
+<div class="tabs">
+  <a class="tab" href="{{ url_for('people.index') }}">人员与账号</a>
+  <a class="tab active" href="{{ url_for('people.institute_edit') }}">研究所信息</a>
 </div>
 
 <div class="card">

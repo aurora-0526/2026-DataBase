@@ -9,9 +9,13 @@
     <p class="page-desc">维护研究所人员与账号；账号停用只改变状态位，不删除人员，历史作者关系与确认记录不受影响。</p>
   </div>
   <div class="card-actions">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('people.institute_edit') }}">编辑研究所信息</a>
     <a class="btn btn-primary btn-sm" href="{{ url_for('people.new_person') }}">＋ 录入人员与账号</a>
   </div>
+</div>
+
+<div class="tabs">
+  <a class="tab active" href="{{ url_for('people.index') }}">人员与账号</a>
+  <a class="tab" href="{{ url_for('people.institute_edit') }}">研究所信息</a>
 </div>
 
 <div class="card">

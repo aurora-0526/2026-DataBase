@@ -22,8 +22,6 @@
     {% if 'ADMIN' in g.roles %}
     <a class="nav-item {% if request.endpoint == 'main.board' %}active{% endif %}"
        href="{{ url_for('main.board') }}">📊 汇交看板</a>
-    <a class="nav-item {% if request.endpoint == 'people.institute_edit' %}active{% endif %}"
-       href="{{ url_for('people.institute_edit') }}">🏛️ 研究所信息</a>
     {% endif %}
     <a class="nav-item {% if request.endpoint in ('main.papers', 'main.paper_detail') %}active{% endif %}"
        href="{{ url_for('main.papers') }}">📚 论文与材料</a>
