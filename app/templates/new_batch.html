@@ -5,7 +5,7 @@
   <div><div class="eyebrow">论文 #{{ paper.paper_id }} · {{ paper.public_level }}</div>
     <h1 class="page-title">核对汇交内容</h1><p class="page-desc">{{ paper.title }}</p>
   </div>
-  <a class="btn btn-ghost" href="{{ url_for('main.paper_detail',paper_id=paper.paper_id,tab='experiments') }}">返回实验</a>
+  <a class="btn btn-ghost" href="{{ url_for('main.paper_detail',paper_id=paper.paper_id,tab='citations') }}">返回论文详情</a>
 </div>
 {% if not papers %}
 <div class="card empty">请先在「材料版本」中上传论文稿。</div>

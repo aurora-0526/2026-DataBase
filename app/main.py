@@ -7,14 +7,13 @@ from uuid import uuid4
 
 import pymysql
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
+from werkzeug.datastructures import MultiDict
 
 from .db import BusinessError, call_proc, execute, query, tx
 from .security import has_role, login_required, is_maintainer
 from .versions import choices, frozen_results, save_selection
 from .services import (
     EDITABLE_STATUSES,
-    batch_authors,
-    batch_history,
     batch_snapshot,
     board_rows,
     confirmations,
@@ -25,7 +24,7 @@ from .services import (
     get_batch,
     get_paper,
     is_batch_author,
-    latest_batch,
+    list_batches,
     list_papers,
     materials,
     my_confirmation,
@@ -136,11 +135,11 @@ def _back_paper(paper_id, tab="materials"):
 
 
 def _back_confirm(batch_id):
-    return redirect(url_for("main.confirm_page", batch_id=batch_id))
+    return redirect(url_for("main.batch_detail", batch_id=batch_id))
 
 
 def _back_review(batch_id):
-    return redirect(url_for("main.review_page", batch_id=batch_id))
+    return redirect(url_for("main.batch_detail", batch_id=batch_id))
 
 
 def _proc_error(exc):
@@ -279,8 +278,15 @@ def paper_detail(paper_id):
             message="该论文属于其他研究所且未公开，无权查看。",
         ), 403
     tab = request.args.get("tab", "overview")
-    batch = current_batch(paper_id) or latest_batch(paper_id)
+    batch = current_batch(paper_id)
     total, confirmed = counts(batch["batch_id"]) if batch else (0, 0)
+    citation_options = None
+    if tab == "citations":
+        try:
+            citation_options = choices(paper_id, request.args.get("paper_version_id", type=int))
+        except BusinessError:
+            flash("稿件不属于该论文，已切换为本论文当前稿件。", "error")
+            citation_options = choices(paper_id)
     return render_template(
         "paper.html",
         paper=paper,
@@ -288,7 +294,6 @@ def paper_detail(paper_id):
         batch=batch,
         author_total=total,
         confirmed_cnt=confirmed,
-        authors=batch_authors(batch["batch_id"]) if batch else [],
         current_authors=query(
             """SELECT pa.author_order, pa.person_id, p.name, p.employee_no,
                       p.person_type AS author_type, pa.is_corresponding, pa.affiliation
@@ -296,8 +301,7 @@ def paper_detail(paper_id):
                WHERE pa.paper_id = %s ORDER BY pa.author_order""",
             (paper_id,),
         ),
-        snapshot=batch_snapshot(batch["batch_id"]) if batch else [],
-        history=batch_history(paper_id),
+        citation_options=citation_options,
         material_rows=materials(paper_id),
         material_list=query(
             "SELECT material_id, material_type, name FROM material WHERE paper_id = %s ORDER BY material_id",
@@ -315,7 +319,7 @@ def paper_detail(paper_id):
         can_edit=_can_edit_material(paper),
         can_change_authors=_is_owner(paper_id) or (_is_admin() and _same_institute(paper)),
         experiments=experiments_of(paper_id),
-        current_batch_id=current_batch(paper_id)["batch_id"] if current_batch(paper_id) else None,
+        current_batch_id=batch["batch_id"] if batch else None,
     )
 
 
@@ -460,6 +464,35 @@ def edit_paper(paper_id):
         return render_template("paper_edit.html", paper=paper, persons=persons, form=form)
     flash("论文信息已更新。", "success")
     return redirect(url_for("main.paper_detail", paper_id=paper_id))
+
+
+@bp.route("/papers/<int:paper_id>/citations", methods=("POST",))
+@login_required
+def save_citations(paper_id):
+    """只保存当前稿件引用，不创建批次。"""
+    paper = get_paper(paper_id)
+    if paper is None:
+        return render_template("error.html", message="论文不存在。"), 404
+    if paper["owner_person_id"] != g.user["person_id"]:
+        flash("仅论文负责人可以维护稿件引用。", "error")
+        return redirect(url_for("main.paper_detail", paper_id=paper_id, tab="citations"))
+    vid = request.form.get("paper_version_id", type=int)
+    data = MultiDict(request.form)
+    data.setlist("action", ["save"])
+    try:
+        save_selection(paper_id, g.user["person_id"], data)
+    except (BusinessError, ValueError, pymysql.MySQLError) as exc:
+        if isinstance(exc, BusinessError):
+            message = str(exc)
+        elif isinstance(exc, pymysql.MySQLError) and exc.args and exc.args[0] == 1644:
+            message = exc.args[1]
+        else:
+            message = "未保存，请核对稿件与结果后重试。"
+        flash(message, "error")
+    else:
+        flash("稿件引用已保存；本次操作不会发起汇交。", "success")
+    extra = {"paper_version_id": vid} if vid else {}
+    return redirect(url_for("main.paper_detail", paper_id=paper_id, tab="citations", **extra))
 
 
 @bp.route("/papers/<int:paper_id>/authors", methods=("GET", "POST"))
@@ -660,35 +693,150 @@ def upload_material(paper_id):
     return _back_paper(paper_id)
 
 
-@bp.route("/batches/<int:batch_id>/confirm")
+@bp.route("/batches")
 @login_required
-def confirm_page(batch_id):
+def batch_list():
+    """汇交批次一级入口：按角色显示可处理的批次。"""
+    me = g.user["person_id"]
+    paper_id = request.args.get("paper_id", type=int)
+    admin_here = _is_admin()
+    rows = list_batches(me, g.user["institute_id"], admin_here, paper_id)
+    for row in rows:
+        row["is_owner"] = row["owner_person_id"] == me
+        row["is_author"] = bool(row["is_author"])
+        row["action_label"] = "查看详情"
+        if row["ended_at"] is None:
+            if admin_here and row["status"] in ("PENDING_REVIEW", "IN_REVIEW"):
+                row["action_label"] = "去审核"
+            elif row["is_author"] and row["status"] in EDITABLE_STATUSES:
+                row["action_label"] = "去确认"
+            elif row["is_owner"] and row["status"] == "READY_TO_SUBMIT":
+                row["action_label"] = "去提交"
+    return render_template("batches.html", batches=rows, paper_id=paper_id,
+                           is_admin=admin_here)
+
+
+@bp.route("/batches/new", methods=("GET", "POST"))
+@login_required
+def batch_new():
+    """发起新一轮汇交：先选论文，再核对已保存的稿件引用并冻结。"""
+    me = g.user["person_id"]
+    inst = g.user["institute_id"]
+    papers = query(
+        """SELECT p.paper_id, p.title,
+                  (SELECT b.batch_id FROM batch b
+                    WHERE b.paper_id = p.paper_id AND b.open_key IS NOT NULL LIMIT 1) AS open_batch_id
+           FROM paper p
+           WHERE p.owner_person_id = %s AND p.institute_id = %s
+           ORDER BY p.paper_id""",
+        (me, inst),
+    )
+    if request.method == "POST":
+        paper_id = request.form.get("paper_id", type=int)
+        if not paper_id:
+            flash("请选择要发起汇交的论文。", "error")
+            return redirect(url_for("main.batch_new"))
+        paper = get_paper(paper_id)
+        if paper is None:
+            return render_template("error.html", message="论文不存在。"), 404
+        if paper["owner_person_id"] != me or paper["institute_id"] != inst:
+            return render_template("error.html", message="仅论文负责人可以发起汇交。"), 403
+        open_batch = current_batch(paper_id)
+        if open_batch:
+            flash("当前论文已有未结束的汇交批次，请先处理该批次。", "error")
+            return redirect(url_for("main.batch_detail", batch_id=open_batch["batch_id"]))
+        vid = request.form.get("paper_version_id", type=int)
+        try:
+            options = choices(paper_id, vid)
+        except BusinessError:
+            flash("请核对本轮稿件版本。", "error")
+            return redirect(url_for("main.batch_new", paper_id=paper_id))
+        if not options["has_refs"]:
+            flash("请先在“稿件引用”页签保存本轮引用，再发起汇交。", "error")
+            extra = {"paper_version_id": options["manuscript"]} if options["manuscript"] else {}
+            return redirect(url_for("main.paper_detail", paper_id=paper_id,
+                                    tab="citations", **extra))
+        try:
+            batch_id = save_selection(paper_id, me, request.form)
+        except (BusinessError, ValueError, pymysql.MySQLError) as exc:
+            if isinstance(exc, BusinessError):
+                message = str(exc)
+            elif isinstance(exc, pymysql.MySQLError) and exc.args and exc.args[0] == 1644:
+                message = exc.args[1]
+            else:
+                message = "未保存，请核对稿件、实验和当前批次。"
+            flash(message, "error")
+            return redirect(url_for("main.batch_new", paper_id=paper_id))
+        flash("已冻结本轮内容，等待全部作者确认。", "success")
+        return redirect(url_for("main.batch_detail", batch_id=batch_id))
+
+    paper_id = request.args.get("paper_id", type=int)
+    if not paper_id:
+        return render_template("batch_new_select.html", papers=papers)
+    paper = get_paper(paper_id)
+    if paper is None:
+        return render_template("error.html", message="论文不存在。"), 404
+    if paper["owner_person_id"] != me or paper["institute_id"] != inst:
+        return render_template("error.html", message="仅论文负责人可以发起汇交。"), 403
+    open_batch = current_batch(paper_id)
+    if open_batch:
+        flash("当前论文已有未结束的汇交批次，请先处理该批次。", "error")
+        return redirect(url_for("main.batch_detail", batch_id=open_batch["batch_id"]))
+    try:
+        options = choices(paper_id, request.args.get("paper_version_id", type=int))
+    except BusinessError:
+        return render_template("error.html", message="稿件不属于该论文。"), 400
+    authors = query("""SELECT p.name, p.person_type, a.author_order, a.is_corresponding
+                       FROM paper_author a JOIN person p USING(person_id)
+                       WHERE a.paper_id = %s ORDER BY a.author_order""", (paper_id,))
+    return render_template("batch_new.html", paper=paper, authors=authors, **options)
+
+
+@bp.route("/batches/<int:batch_id>")
+@login_required
+def batch_detail(batch_id):
+    """批次详情：展示冻结内容，并按角色提供确认、提交、受理、审核操作。"""
     batch = get_batch(batch_id)
     if batch is None:
         return render_template("error.html", message="批次不存在。"), 404
-    if not (
-        is_batch_author(batch_id, g.user["person_id"])
-        or _is_owner(batch["paper_id"])
-        or (_is_admin() and _same_institute(get_paper(batch["paper_id"])))
-    ):
+    paper = get_paper(batch["paper_id"])
+    me = g.user["person_id"]
+    is_author = is_batch_author(batch_id, me)
+    is_owner = bool(paper) and paper["owner_person_id"] == me
+    admin_here = _is_admin() and bool(paper) and paper["institute_id"] == g.user["institute_id"]
+    if not (is_author or is_owner or admin_here):
+        if _is_admin():
+            return render_template("error.html", message="该批次属于其他研究所的论文，无权查看。"), 403
         return render_template("error.html", message="你不是本批次作者，无权查看本批次内容。"), 403
-
     total, confirmed = counts(batch_id)
-    rec = my_confirmation(batch_id, g.user["person_id"])
+    rec = my_confirmation(batch_id, me) if is_author else None
     editable = (batch["ended_at"] is None) and batch["status"] in EDITABLE_STATUSES
+    open_batch = current_batch(batch["paper_id"])
+    review = query("SELECT * FROM review WHERE batch_id = %s", (batch_id,), one=True)
     return render_template(
-        "confirm.html",
+        "batch_detail.html",
         batch=batch,
+        paper=paper,
         authors=confirmations(batch_id),
         snapshot=batch_snapshot(batch_id),
         frozen=frozen_results(batch_id),
+        review=review,
         my_rec=rec,
-        is_author=is_batch_author(batch_id, g.user["person_id"]),
-        is_owner=_is_owner(batch["paper_id"]),
+        is_author=is_author,
+        is_owner=is_owner,
+        is_admin=admin_here,
         editable=editable,
         author_total=total,
         confirmed_cnt=confirmed,
+        open_batch=open_batch,
     )
+
+
+@bp.route("/batches/<int:batch_id>/confirm")
+@login_required
+def confirm_page(batch_id):
+    """兼容旧入口，统一进入批次详情。"""
+    return redirect(url_for("main.batch_detail", batch_id=batch_id))
 
 
 def _lock_batch(cur, batch_id):
@@ -916,27 +1064,8 @@ def do_withdraw_batch(batch_id):
 @bp.route("/batches/<int:batch_id>/review")
 @login_required
 def review_page(batch_id):
-    if not _is_admin():
-        return render_template("error.html", message="仅研究所管理员可以审核批次。"), 403
-    batch = get_batch(batch_id)
-    if batch is None:
-        return render_template("error.html", message="批次不存在。"), 404
-    if not _batch_readable(batch):
-        return render_template(
-            "error.html", message="该批次属于其他研究所的论文，无权审核。"
-        ), 403
-    total, confirmed = counts(batch_id)
-    review = query("SELECT * FROM review WHERE batch_id = %s", (batch_id,), one=True)
-    return render_template(
-        "review.html",
-        batch=batch,
-        authors=confirmations(batch_id),
-        snapshot=batch_snapshot(batch_id),
-        frozen=frozen_results(batch_id),
-        review=review,
-        author_total=total,
-        confirmed_cnt=confirmed,
-    )
+    """兼容旧入口，统一进入批次详情。"""
+    return redirect(url_for("main.batch_detail", batch_id=batch_id))
 
 
 @bp.route("/batches/<int:batch_id>/accept", methods=("POST",))

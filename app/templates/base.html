@@ -19,6 +19,8 @@
     <div class="nav-label">工作台</div>
     <a class="nav-item {% if request.endpoint == 'main.todo' %}active{% endif %}"
        href="{{ url_for('main.todo') }}">🗂️ 我的待办</a>
+    <a class="nav-item {% if request.endpoint in ('main.batch_list', 'main.batch_new', 'main.batch_detail', 'main.confirm_page', 'main.review_page') %}active{% endif %}"
+       href="{{ url_for('main.batch_list') }}">📦 汇交批次</a>
     {% if 'ADMIN' in g.roles %}
     <a class="nav-item {% if request.endpoint == 'main.board' %}active{% endif %}"
        href="{{ url_for('main.board') }}">📊 汇交看板</a>

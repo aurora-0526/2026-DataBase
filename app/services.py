@@ -81,6 +81,37 @@ def list_papers(institute_id, owner_id=None, author_id=None, batch_status=None, 
     return query(sql, tuple(args))
 
 
+def list_batches(person_id, institute_id, is_admin, paper_id=None):
+    """批次列表：管理员看本所，普通用户看自己负责或参与的批次。"""
+    sql = """
+        SELECT b.batch_id, b.paper_id, b.round_no, b.status, b.initiated_at, b.ended_at,
+               COALESCE(b.snap_title, p.title) AS title, p.owner_person_id,
+               o.name AS owner_name,
+               (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
+               (SELECT COUNT(*) FROM confirmation c
+                 WHERE c.batch_id = b.batch_id AND c.status = 'CONFIRMED') AS confirmed_cnt,
+               EXISTS (SELECT 1 FROM batch_author ba2
+                       WHERE ba2.batch_id = b.batch_id AND ba2.person_id = %s) AS is_author,
+               r.decision AS review_decision
+        FROM batch b
+        JOIN paper p ON p.paper_id = b.paper_id
+        JOIN person o ON o.person_id = p.owner_person_id
+        LEFT JOIN review r ON r.batch_id = b.batch_id
+        WHERE p.institute_id = %s
+    """
+    args = [person_id, institute_id]
+    if not is_admin:
+        sql += (" AND (p.owner_person_id = %s OR EXISTS ("
+                "SELECT 1 FROM batch_author ba3 WHERE ba3.batch_id = b.batch_id"
+                " AND ba3.person_id = %s))")
+        args.extend([person_id, person_id])
+    if paper_id:
+        sql += " AND b.paper_id = %s"
+        args.append(paper_id)
+    sql += " ORDER BY (b.ended_at IS NULL) DESC, b.paper_id, b.round_no DESC"
+    return query(sql, tuple(args))
+
+
 def paper_filter_options(institute_id):
     """论文列表筛选下拉项：本所人员与被负责人。"""
     people = query(

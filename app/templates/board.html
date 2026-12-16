@@ -64,9 +64,9 @@
           </td>
           <td>
             {% if r.status in ('PENDING_AUTHORS', 'READY_TO_SUBMIT') %}
-            <a class="btn btn-sm btn-ghost" href="{{ url_for('main.confirm_page', batch_id=r.batch_id) }}">查看确认</a>
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('main.batch_detail', batch_id=r.batch_id) }}">查看批次</a>
             {% elif r.status in ('PENDING_REVIEW', 'IN_REVIEW') %}
-            <a class="btn btn-sm btn-primary" href="{{ url_for('main.review_page', batch_id=r.batch_id) }}">去审核</a>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_detail', batch_id=r.batch_id) }}">去审核</a>
             {% else %}
             <a class="btn btn-sm btn-ghost" href="{{ url_for('main.paper_detail', paper_id=r.paper_id) }}">查看详情</a>
             {% endif %}

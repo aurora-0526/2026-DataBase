@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}核对本轮汇交内容 · {{ paper.title }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">汇交批次 · 发起新一轮</div>
+    <h1 class="page-title">核对本轮汇交内容</h1>
+    <p class="page-desc">{{ paper.title }}</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.batch_new') }}">重新选择论文</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.batch_list', paper_id=paper.paper_id) }}">返回该论文批次</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="row">
+      <b>本轮作者：</b>
+      {% for a in authors %}
+      {{ a.author_order }}. {{ a.name }}{% if a.person_type == 'EXTERNAL' %}（外部）{% endif %}{% if a.is_corresponding %}（通讯）{% endif %}{% if not loop.last %}　{% endif %}
+      {% else %}请先维护作者名单。{% endfor %}
+    </div>
+    <p class="hint">本轮会冻结当前作者名单、稿件版本、引用的实验结果及其运行实际使用的代码 / 数据 / 配置 / 日志版本。</p>
+  </div>
+</div>
+
+{% if not papers %}
+<div class="card"><div class="empty">请先在“材料版本”中上传论文稿。</div></div>
+{% else %}
+<div class="card">
+  <div class="card-body">
+    <form method="get" action="{{ url_for('main.batch_new') }}" class="row">
+      <input type="hidden" name="paper_id" value="{{ paper.paper_id }}">
+      <label for="paper_version_id">本轮稿件</label>
+      <select class="select" name="paper_version_id" id="paper_version_id" style="flex:1" onchange="this.form.submit()">
+        {% for v in papers %}
+        <option value="{{ v.version_id }}" {% if v.version_id == manuscript %}selected{% endif %}>#{{ v.version_id }} · {{ v.material_type }} · {{ v.file_name }} · V{{ v.version_no }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-ghost btn-sm" type="submit">切换稿件</button>
+    </form>
+    <p class="hint">稿件引用来自该论文的“稿件引用”页签；如需修改引用、图号或结论，请先回去修改并保存。</p>
+  </div>
+</div>
+
+{% if not has_refs %}
+<div class="card">
+  <div class="card-body">
+    <div class="banner red">该稿件还没有保存稿件引用，不能发起汇交。</div>
+    <div class="row" style="margin-top:12px">
+      {% if manuscript %}
+      <a class="btn btn-primary" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id, tab='citations', paper_version_id=manuscript) }}">去编辑稿件引用</a>
+      {% else %}
+      <a class="btn btn-primary" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id, tab='citations') }}">去编辑稿件引用</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% else %}
+<form method="post" action="{{ url_for('main.batch_new') }}">
+  <input type="hidden" name="paper_id" value="{{ paper.paper_id }}">
+  <input type="hidden" name="paper_version_id" value="{{ manuscript }}">
+  <input type="hidden" name="action" value="freeze">
+
+  {% for run in runs %}
+  {% set selected_results = run.results | selectattr('selected') | list %}
+  {% if selected_results %}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">运行 #{{ run.run_id }} · {{ run.purpose }}</div>
+        <div class="card-sub">任务 #{{ run.task_id }} · R{{ run.run_no }} · {{ run.run_status }}</div>
+      </div>
+    </div>
+    <div class="card-body">
+      {% for v in run.versions %}
+      <p class="small">{{ v.kind }} · #{{ v.version_id }} · V{{ v.version_no }} · {{ v.file_name }}</p>
+      {% endfor %}
+      {% if run.versions | length < 4 %}
+      <p class="banner red">该运行缺少配置或日志，不能发起汇交。</p>
+      {% endif %}
+      {% for r in selected_results %}
+      <input type="hidden" name="result_id" value="{{ r.result_id }}">
+      <input type="hidden" name="figure_{{ r.result_id }}" value="{{ r.figure_no or '' }}">
+      <input type="hidden" name="conclusion_{{ r.result_id }}" value="{{ r.conclusion or '' }}">
+      <p class="small"><b>结果 #{{ r.result_id }} · {{ r.file_name }} · V{{ r.version_no }}</b> · 图号：{{ r.figure_no or '未标' }} · 结论：{{ r.conclusion or '—' }}</p>
+      {% endfor %}
+      <div class="grid two">
+        <label class="field">本轮参数说明<textarea class="textarea" name="params_{{ run.run_id }}">{{ run.params_text or '' }}</textarea></label>
+        <label class="field">本轮软硬件环境说明<textarea class="textarea" name="env_{{ run.run_id }}">{{ run.environment }}</textarea></label>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="card"><div class="empty">没有可纳入的实验结果，请先登记实验运行与结果。</div></div>
+  {% endfor %}
+
+  <details class="card">
+    <summary class="card-head">附加材料（可选，已关联的版本会自动去重）</summary>
+    <div class="card-body">
+      {% for v in extras %}
+      <p><label><input type="checkbox" name="extra_id" value="{{ v.version_id }}"> {{ v.material_type }} · #{{ v.version_id }} · V{{ v.version_no }} · {{ v.file_name }}</label></p>
+      {% else %}
+      <p class="hint">没有可附加的其他材料版本。</p>
+      {% endfor %}
+    </div>
+  </details>
+
+  <div class="card">
+    <div class="card-body">
+      <div class="row">
+        <button class="btn btn-primary" type="submit">冻结内容并发起全员确认</button>
+        <span class="hint">冻结后本轮作者、材料与实验信息只读，等待全部作者确认。</span>
+      </div>
+    </div>
+  </div>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

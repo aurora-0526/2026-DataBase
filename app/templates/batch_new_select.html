@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}发起新一轮汇交 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">汇交批次 · 发起新一轮</div>
+    <h1 class="page-title">选择要汇交的论文</h1>
+    <p class="page-desc">只有论文负责人可以发起新一轮汇交；每篇论文同一时间只能有一个未结束批次。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.batch_list') }}">返回批次列表</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">📚 我负责的论文</div>
+    <span class="badge gray">{{ papers | length }} 篇</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>论文</th><th>当前状态</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for p in papers %}
+        <tr>
+          <td>
+            <b>{{ p.title }}</b>
+            <div class="small subtle">论文 #{{ p.paper_id }}</div>
+          </td>
+          <td>
+            {% if p.open_batch_id %}
+              <span class="badge orange">有未结束批次 #{{ p.open_batch_id }}</span>
+            {% else %}
+              <span class="badge green">可以发起新批次</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if p.open_batch_id %}
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('main.batch_detail', batch_id=p.open_batch_id) }}">查看当前批次</a>
+            {% else %}
+              <a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_new', paper_id=p.paper_id) }}">选择并核对本轮内容</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3"><div class="empty">你名下还没有论文项目。</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

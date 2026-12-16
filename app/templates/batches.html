@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}汇交批次 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">汇交 · 批次</div>
+    <h1 class="page-title">汇交批次</h1>
+    <p class="page-desc">批次是一次送审的冻结快照；发起新一轮、查看快照、作者确认和管理员审核都在这里进行。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-primary btn-sm" href="{{ url_for('main.batch_new') }}">＋ 发起新一轮汇交</a>
+  </div>
+</div>
+
+{% if paper_id %}
+<div class="banner blue">当前仅显示论文 #{{ paper_id }} 的批次。<a href="{{ url_for('main.batch_list') }}">查看全部批次</a></div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">📦 批次列表</div>
+      <div class="card-sub">进行中的批次优先显示</div>
+    </div>
+    <span class="badge gray">{{ batches | length }} 个批次</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>批次</th><th>论文</th><th>状态</th><th>确认进度</th><th>发起 / 结束</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for b in batches %}
+        <tr>
+          <td><b>#{{ b.batch_id }}</b><div class="small subtle">第 {{ b.round_no }} 轮</div></td>
+          <td>
+            <a href="{{ url_for('main.paper_detail', paper_id=b.paper_id) }}"><b>{{ b.title }}</b></a>
+            <div class="small subtle">负责人 {{ b.owner_name }}</div>
+          </td>
+          <td>
+            <span class="badge {{ b.status | status_class }}">{{ b.status | status_label }}</span>
+            {% if b.review_decision %}<div class="small subtle">审核：{{ b.review_decision }}</div>{% endif %}
+          </td>
+          <td style="min-width:150px">
+            <div class="small">{{ b.confirmed_cnt }}/{{ b.author_total }} 已确认</div>
+            <div class="progress">
+              <span style="width: {{ (b.confirmed_cnt / b.author_total * 100) | round | int if b.author_total else 0 }}%"></span>
+            </div>
+          </td>
+          <td class="small muted">{{ b.initiated_at or '—' }}<br>{{ b.ended_at or '—' }}</td>
+          <td>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_detail', batch_id=b.batch_id) }}">{{ b.action_label }}</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6"><div class="empty">还没有可查看的汇交批次。</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
