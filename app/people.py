@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""人员与账号管理：启停用、角色分配（含权限变更历史）。"""
+"""人员与账号管理：研究所信息、人员档案、账号启停用、角色分配（含权限变更历史）。"""
+from datetime import date
 
+import pymysql
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
-from .db import execute, query
+from .db import BusinessError, execute, query, tx
 from .security import has_role, login_required
 
 bp = Blueprint("people", __name__, url_prefix="/people")
@@ -15,6 +17,16 @@ def _require_admin():
         flash("仅研究所管理员可以维护人员与账号。", "error")
         return False
     return True
+
+
+def _parse_date(value, label):
+    """把可选的 YYYY-MM-DD 字符串转成 date；非法格式转为业务错误。"""
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise BusinessError(label + "格式不正确，应为 YYYY-MM-DD。")
 
 
 @bp.route("/new", methods=("GET", "POST"))
@@ -108,6 +120,187 @@ def index():
     )
     roles = query("SELECT * FROM role ORDER BY role_id")
     return render_template("people.html", institute=institute, persons=persons, roles=roles)
+
+
+@bp.route("/institute", methods=("GET", "POST"))
+@login_required
+def institute_edit():
+    """管理员维护本研究所的名称、简介与负责人。"""
+    if not _require_admin():
+        return redirect(url_for("main.todo"))
+
+    institute = query(
+        "SELECT * FROM institute WHERE institute_id = %s",
+        (g.user["institute_id"],), one=True,
+    )
+    persons = query(
+        """SELECT person_id, name, title_grade, person_type
+           FROM person
+           WHERE institute_id = %s AND status = 'ACTIVE' AND person_type = 'INTERNAL'
+           ORDER BY person_id""",
+        (g.user["institute_id"],),
+    )
+    if request.method == "GET":
+        return render_template("institute_edit.html", institute=institute, persons=persons)
+
+    form = {
+        "name": (request.form.get("name") or "").strip(),
+        "intro": (request.form.get("intro") or "").strip(),
+        "leader_person_id": request.form.get("leader_person_id", type=int),
+    }
+    errors = []
+    if not form["name"]:
+        errors.append("研究所名称不能为空。")
+    elif len(form["name"]) > 100:
+        errors.append("研究所名称不能超过 100 个字。")
+    if len(form["intro"]) > 500:
+        errors.append("研究所简介不能超过 500 个字。")
+    if not form["leader_person_id"] or not any(
+            p["person_id"] == form["leader_person_id"] for p in persons):
+        errors.append("请选择本所在职内部成员作为研究所负责人。")
+    if not errors and query(
+            "SELECT 1 FROM institute WHERE name = %s AND institute_id <> %s",
+            (form["name"], g.user["institute_id"]), one=True):
+        errors.append("研究所名称已被占用。")
+    if errors:
+        for message in errors:
+            flash(message, "error")
+        return render_template("institute_edit.html", institute=institute,
+                               persons=persons, form=form)
+
+    try:
+        with tx() as db, db.cursor() as cur:
+            cur.execute(
+                """UPDATE institute
+                   SET name = %s, intro = %s, leader_person_id = %s
+                   WHERE institute_id = %s""",
+                (form["name"], form["intro"] or None, form["leader_person_id"],
+                 g.user["institute_id"]),
+            )
+            cur.execute(
+                """INSERT INTO operation_log
+                       (operator_person_id, object_type, object_id, action, detail)
+                   VALUES (%s, 'INSTITUTE', %s, 'UPDATE', %s)""",
+                (g.user["person_id"], g.user["institute_id"], "更新研究所名称、简介或负责人"),
+            )
+    except pymysql.MySQLError:
+        flash("保存失败，请检查名称是否重复后重试。", "error")
+        return render_template("institute_edit.html", institute=institute,
+                               persons=persons, form=form)
+    flash("研究所信息已更新。", "success")
+    return redirect(url_for("people.index"))
+
+
+@bp.route("/<int:person_id>/edit", methods=("GET", "POST"))
+@login_required
+def edit_person(person_id):
+    """维护人员档案与在所状态；办理离所时同时停用登录账号。"""
+    if not _require_admin():
+        return redirect(url_for("main.todo"))
+
+    person = query(
+        "SELECT * FROM person WHERE person_id = %s AND institute_id = %s",
+        (person_id, g.user["institute_id"]), one=True,
+    )
+    if person is None:
+        return render_template("error.html", message="人员不存在或不属于本所。"), 404
+    leader = query(
+        "SELECT leader_person_id FROM institute WHERE institute_id = %s",
+        (g.user["institute_id"],), one=True,
+    )
+    if request.method == "GET":
+        return render_template("person_edit.html", person=person, form=dict(person))
+
+    form = {
+        "name": (request.form.get("name") or "").strip(),
+        "employee_no": (request.form.get("employee_no") or "").strip(),
+        "contact": (request.form.get("contact") or "").strip(),
+        "person_type": request.form.get("person_type") or "INTERNAL",
+        "title_grade": (request.form.get("title_grade") or "").strip(),
+        "join_date": (request.form.get("join_date") or "").strip(),
+        "leave_date": (request.form.get("leave_date") or "").strip(),
+        "status": request.form.get("status") or "ACTIVE",
+    }
+    errors = []
+    if not form["name"]:
+        errors.append("姓名不能为空。")
+    elif len(form["name"]) > 50:
+        errors.append("姓名不能超过 50 个字。")
+    if not form["employee_no"]:
+        errors.append("工号/学号不能为空。")
+    elif len(form["employee_no"]) > 30:
+        errors.append("工号/学号不能超过 30 个字。")
+    if len(form["contact"]) > 100:
+        errors.append("联系方式不能超过 100 个字。")
+    if len(form["title_grade"]) > 50:
+        errors.append("职称/年级不能超过 50 个字。")
+    if form["person_type"] not in ("INTERNAL", "EXTERNAL"):
+        errors.append("人员类别不合法。")
+    if form["status"] not in ("ACTIVE", "LEFT"):
+        errors.append("在所状态不合法。")
+    if not errors and query(
+            """SELECT 1 FROM person
+               WHERE institute_id = %s AND employee_no = %s AND person_id <> %s""",
+            (g.user["institute_id"], form["employee_no"], person_id), one=True):
+        errors.append("该工号/学号在本所已存在。")
+
+    join_date = leave_date = None
+    if not errors:
+        try:
+            join_date = _parse_date(form["join_date"], "加入时间")
+            leave_date = _parse_date(form["leave_date"], "离所时间")
+        except BusinessError as exc:
+            errors.append(str(exc))
+    if not errors:
+        if form["status"] == "LEFT" and leave_date is None:
+            errors.append("离所人员必须填写离所时间。")
+        if form["status"] == "ACTIVE":
+            leave_date = None
+        if join_date and leave_date and leave_date < join_date:
+            errors.append("离所时间不能早于加入时间。")
+        if person_id == g.user["person_id"] and form["status"] == "LEFT":
+            errors.append("不能将当前登录人员办理离所。")
+        if leader and leader["leader_person_id"] == person_id:
+            if form["status"] == "LEFT":
+                errors.append("该人员是研究所负责人，请先在研究所信息中更换负责人。")
+            if form["person_type"] != "INTERNAL":
+                errors.append("研究所负责人必须为内部成员，请先更换负责人。")
+    if errors:
+        for message in errors:
+            flash(message, "error")
+        return render_template("person_edit.html", person=person, form=form)
+
+    leaving = form["status"] == "LEFT"
+    try:
+        with tx() as db, db.cursor() as cur:
+            cur.execute(
+                """UPDATE person
+                   SET name = %s, employee_no = %s, contact = %s, person_type = %s,
+                       title_grade = %s, join_date = %s, leave_date = %s, status = %s
+                   WHERE person_id = %s AND institute_id = %s""",
+                (form["name"], form["employee_no"], form["contact"] or None,
+                 form["person_type"], form["title_grade"] or None,
+                 join_date, leave_date, form["status"], person_id, g.user["institute_id"]),
+            )
+            if leaving:
+                cur.execute(
+                    """UPDATE account SET status = 'DISABLED'
+                       WHERE person_id = %s AND status = 'ENABLED'""",
+                    (person_id,),
+                )
+            cur.execute(
+                """INSERT INTO operation_log
+                       (operator_person_id, object_type, object_id, action, detail)
+                   VALUES (%s, 'PERSON', %s, %s, %s)""",
+                (g.user["person_id"], person_id,
+                 "LEAVE" if leaving else "UPDATE",
+                 "办理离所并停用登录账号" if leaving else "更新人员档案信息"),
+            )
+    except pymysql.MySQLError:
+        flash("保存失败，请检查输入后重试。", "error")
+        return render_template("person_edit.html", person=person, form=form)
+    flash("人员信息已更新，登录账号已停用。" if leaving else "人员信息已更新。", "success")
+    return redirect(url_for("people.index"))
 
 
 @bp.route("/<int:person_id>/account-status", methods=("POST",))

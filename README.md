@@ -19,9 +19,9 @@
 │  ├─ versions.py                # 稿件引用、批次校验和冻结
 │  ├─ services.py                # 查询封装、状态字典、看板/下载统计/追溯图布局
 │  ├─ auth.py                    # 登录 / 退出
-│  ├─ main.py                    # 待办、论文、作者、材料上传、确认、审核、实验、追溯、看板
+│  ├─ main.py                    # 待办、论文与维护、作者、材料上传、确认、审核、实验、追溯、看板
 │  ├─ sharing.py                 # 共享申请、审批、有效期、撤销、受控下载、下载统计
-│  ├─ people.py                  # 人员与账号、角色分配、录入新人员
+│  ├─ people.py                  # 研究所信息、人员档案与离所、账号与角色
 │  ├─ templates/                 # Jinja 页面和局部模板
 │  └─ static/css/app.css          # 样式（与静态原型同一套设计语言）
 ├─ db/
@@ -111,7 +111,7 @@ python run.py                   # 或双击 start.bat
 |---|---|---|
 | 登录与个人待办 | `/login`、`/todo` | 会话 + `account_role` 取角色；待办按身份聚合四类事项 |
 | 论文列表与筛选 | `/papers` | 按负责人、作者、汇交状态、标题关键词筛选（动态 WHERE + 复合索引） |
-| 论文详情与维护 | `/papers/<id>`、`/papers/new`、`/papers/<id>/authors` | 5 个 Tab；创建论文、维护作者顺序与通讯作者 |
+| 论文详情与维护 | `/papers/<id>`、`/papers/new`、`/papers/<id>/edit`、`/papers/<id>/authors` | 5 个 Tab；创建与编辑论文信息、维护作者顺序与通讯作者 |
 | 材料上传与版本 | `/papers/<id>?tab=materials` | 上传即新增版本，自动 SHA-256/大小/存储标识；触发器禁止改历史版本 |
 | 实验登记 | `/papers/<id>/experiments/new` | 任务 + 运行（代码/数据/配置/日志版本）+ 结果（图表编号/指标/结论） |
 | 作者确认 | `/batches/<id>/confirm` | 确认 / 撤回 / 异议；异议即结束本轮；行锁保证与送审互斥 |
@@ -119,7 +119,7 @@ python run.py                   # 或双击 start.bat
 | 汇交看板 | `/board` | 确认进度、未确认人员、异议人员，按状态筛选，按所隔离 |
 | 实验追溯 | `/trace` | SVG 链路图：结果版本 → 运行 → 实际使用的代码/数据/配置/日志版本 |
 | 共享授权 | `/sharing`、`/download/<version_id>` | 按版本申请与审批、有效期 1–365 天、撤销、下载统计与日志 |
-| 人员与账号 | `/people/`、`/people/new` | 录入人员并开通账号、启停用、角色分配（撤销写 `revoked_at` 保留历史） |
+| 组织与人员 | `/people/`、`/people/new`、`/people/institute`、`/people/<id>/edit` | 维护研究所信息、人员档案与离所（自动停用账号）、录入人员并开通账号、启停用、角色分配（撤销写 `revoked_at` 保留历史） |
 
 ### 版本管理操作
 

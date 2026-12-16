@@ -9,6 +9,7 @@
     <p class="page-desc">维护研究所人员与账号；账号停用只改变状态位，不删除人员，历史作者关系与确认记录不受影响。</p>
   </div>
   <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('people.institute_edit') }}">编辑研究所信息</a>
     <a class="btn btn-primary btn-sm" href="{{ url_for('people.new_person') }}">＋ 录入人员与账号</a>
   </div>
 </div>
@@ -39,14 +40,19 @@
       <tbody>
         {% for p in persons %}
         <tr>
-          <td><b>{{ p.name }}</b>{% if p.person_id == g.user.person_id %} <span class="badge blue">当前身份</span>{% endif %}</td>
+          <td><b>{{ p.name }}</b>{% if p.person_id == g.user.person_id %} <span class="badge blue">当前身份</span>{% endif %}
+            {% if p.contact %}<div class="small subtle">{{ p.contact }}</div>{% endif %}
+          </td>
           <td class="mono small">{{ p.employee_no }}</td>
           <td><span class="badge {{ 'gray' if p.person_type == 'INTERNAL' else 'blue' }}">
             {{ '内部' if p.person_type == 'INTERNAL' else '外部' }}</span></td>
           <td class="small">{{ p.title_grade or '—' }}</td>
           <td>
             {% if p.status == 'ACTIVE' %}<span class="badge green">在所</span>
-            {% else %}<span class="badge dark">已离所</span>{% endif %}
+              {% if p.join_date %}<div class="small subtle">加入 {{ p.join_date }}</div>{% endif %}
+            {% else %}<span class="badge dark">已离所</span>
+              {% if p.leave_date %}<div class="small subtle">{{ p.leave_date }}</div>{% endif %}
+            {% endif %}
           </td>
           <td>
             {% if p.login_name %}
@@ -58,6 +64,7 @@
           <td class="small">{{ p.role_names or '—' }}</td>
           <td>
             <div class="row">
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('people.edit_person', person_id=p.person_id) }}">编辑</a>
               {% if p.account_id %}
               <form method="post" action="{{ url_for('people.toggle_account', person_id=p.person_id) }}">
                 <button class="btn btn-sm {% if p.account_status == 'ENABLED' %}btn-danger{% else %}btn-ghost{% endif %}"

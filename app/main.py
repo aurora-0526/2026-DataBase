@@ -362,6 +362,106 @@ def new_paper():
     return redirect(url_for("main.paper_detail", paper_id=paper_id, tab="authors"))
 
 
+@bp.route("/papers/<int:paper_id>/edit", methods=("GET", "POST"))
+@login_required
+def edit_paper(paper_id):
+    """维护论文元数据、公开级别与负责人；已有批次快照与归档不受影响。"""
+    paper = get_paper(paper_id)
+    if paper is None:
+        return render_template("error.html", message="论文不存在。"), 404
+    if paper["owner_person_id"] != g.user["person_id"]:
+        return render_template("error.html", message="仅论文负责人可以维护论文信息。"), 403
+    persons = query(
+        """SELECT person_id, name, title_grade, person_type, status
+           FROM person WHERE institute_id = %s
+           ORDER BY status = 'ACTIVE' DESC, person_id""",
+        (paper["institute_id"],),
+    )
+    if request.method == "GET":
+        return render_template("paper_edit.html", paper=paper, persons=persons, form=paper)
+
+    form = {
+        "title": (request.form.get("title") or "").strip(),
+        "abstract": (request.form.get("abstract") or "").strip(),
+        "keywords": (request.form.get("keywords") or "").strip(),
+        "research_field": (request.form.get("research_field") or "").strip(),
+        "venue": (request.form.get("venue") or "").strip(),
+        "submission_status": request.form.get("submission_status") or "DRAFT",
+        "doi": (request.form.get("doi") or "").strip(),
+        "public_level": request.form.get("public_level") or "INSTITUTE",
+        "owner_person_id": request.form.get("owner_person_id", type=int),
+    }
+    errors = []
+    if not form["title"]:
+        errors.append("论文标题不能为空。")
+    elif len(form["title"]) > 200:
+        errors.append("论文标题不能超过 200 个字。")
+    if len(form["abstract"]) > 20000:
+        errors.append("摘要不能超过 20000 个字。")
+    if len(form["keywords"]) > 200:
+        errors.append("关键词不能超过 200 个字。")
+    if len(form["research_field"]) > 100:
+        errors.append("研究方向不能超过 100 个字。")
+    if len(form["venue"]) > 150:
+        errors.append("期刊/会议不能超过 150 个字。")
+    if len(form["doi"]) > 100:
+        errors.append("DOI 不能超过 100 个字。")
+    if form["submission_status"] not in ("DRAFT", "UNDER_REVIEW", "ACCEPTED", "PUBLISHED"):
+        errors.append("投稿状态不合法。")
+    if form["public_level"] not in ("PUBLIC", "INSTITUTE", "PROJECT", "CUSTOM"):
+        errors.append("公开级别不合法。")
+    active_ids = {p["person_id"] for p in persons if p["status"] == "ACTIVE"}
+    if not form["owner_person_id"] or form["owner_person_id"] not in active_ids:
+        errors.append("负责人必须是本所在职人员。")
+    if errors:
+        for message in errors:
+            flash(message, "error")
+        return render_template("paper_edit.html", paper=paper, persons=persons, form=form)
+
+    owner_changed = form["owner_person_id"] != paper["owner_person_id"]
+    try:
+        with tx() as db, db.cursor() as cur:
+            cur.execute("SELECT owner_person_id FROM paper WHERE paper_id = %s FOR UPDATE",
+                        (paper_id,))
+            row = cur.fetchone()
+            if not row or row["owner_person_id"] != g.user["person_id"]:
+                raise BusinessError("仅论文负责人可以维护论文信息。")
+            if owner_changed:
+                cur.execute(
+                    """SELECT batch_id FROM batch
+                       WHERE paper_id = %s AND open_key IS NOT NULL LIMIT 1""",
+                    (paper_id,),
+                )
+                if cur.fetchone():
+                    raise BusinessError("当前论文存在未结束批次，暂不能变更负责人；请先结束当前批次。")
+            cur.execute(
+                """UPDATE paper
+                   SET title = %s, abstract = %s, keywords = %s, research_field = %s,
+                       venue = %s, submission_status = %s, doi = %s,
+                       public_level = %s, owner_person_id = %s
+                   WHERE paper_id = %s""",
+                (form["title"], form["abstract"] or None, form["keywords"] or None,
+                 form["research_field"] or None, form["venue"] or None,
+                 form["submission_status"], form["doi"] or None,
+                 form["public_level"], form["owner_person_id"], paper_id),
+            )
+            cur.execute(
+                """INSERT INTO operation_log
+                       (operator_person_id, object_type, object_id, action, detail)
+                   VALUES (%s, 'PAPER', %s, 'UPDATE', %s)""",
+                (g.user["person_id"], paper_id,
+                 "更新论文信息并变更负责人" if owner_changed else "更新论文信息"),
+            )
+    except BusinessError as exc:
+        flash(str(exc), "error")
+        return render_template("paper_edit.html", paper=paper, persons=persons, form=form)
+    except pymysql.MySQLError:
+        flash("保存失败，请检查输入长度或负责人状态后重试。", "error")
+        return render_template("paper_edit.html", paper=paper, persons=persons, form=form)
+    flash("论文信息已更新。", "success")
+    return redirect(url_for("main.paper_detail", paper_id=paper_id))
+
+
 @bp.route("/papers/<int:paper_id>/authors", methods=("GET", "POST"))
 @login_required
 def paper_authors_page(paper_id):

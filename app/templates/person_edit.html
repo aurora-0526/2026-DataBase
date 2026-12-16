@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}编辑人员 · {{ person.name }} · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+{% set f = form if form is defined else person %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">组织 · 人员</div>
+    <h1 class="page-title">编辑人员信息</h1>
+    <p class="page-desc">维护人员档案与在所状态；办理离所会保留历史作者关系，并停用其登录账号。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('people.index') }}">返回人员与账号</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="card-title">🧾 人员信息</div></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('people.edit_person', person_id=person.person_id) }}">
+      <div class="grid two">
+        <div class="field">
+          <label for="name">姓名 *</label>
+          <input class="input" id="name" name="name" maxlength="50" required
+                 value="{{ f.name or '' }}">
+        </div>
+        <div class="field">
+          <label for="employee_no">工号 / 学号 *</label>
+          <input class="input" id="employee_no" name="employee_no" maxlength="30" required
+                 value="{{ f.employee_no or '' }}">
+        </div>
+        <div class="field">
+          <label for="contact">联系方式</label>
+          <input class="input" id="contact" name="contact" maxlength="100"
+                 value="{{ f.contact or '' }}" placeholder="邮箱或电话">
+        </div>
+        <div class="field">
+          <label for="person_type">人员类别</label>
+          <select class="select" id="person_type" name="person_type">
+            <option value="INTERNAL" {% if f.person_type == 'INTERNAL' %}selected{% endif %}>内部成员</option>
+            <option value="EXTERNAL" {% if f.person_type == 'EXTERNAL' %}selected{% endif %}>外部共同作者</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="title_grade">职称 / 年级</label>
+          <input class="input" id="title_grade" name="title_grade" maxlength="50"
+                 value="{{ f.title_grade or '' }}">
+        </div>
+        <div class="field">
+          <label for="join_date">加入时间</label>
+          <input class="input" id="join_date" name="join_date" type="date"
+                 value="{{ f.join_date or '' }}">
+        </div>
+        <div class="field">
+          <label for="status">在所状态</label>
+          <select class="select" id="status" name="status">
+            <option value="ACTIVE" {% if f.status != 'LEFT' %}selected{% endif %}>在所</option>
+            <option value="LEFT" {% if f.status == 'LEFT' %}selected{% endif %}>已离所</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="leave_date">离所时间</label>
+          <input class="input" id="leave_date" name="leave_date" type="date"
+                 value="{{ f.leave_date or '' }}">
+          <div class="small subtle" style="margin-top:4px">状态为“已离所”时必填；恢复“在所”时会清空离所时间。</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="submit">保存人员信息</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

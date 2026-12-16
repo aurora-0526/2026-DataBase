@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}研究所信息 · 科研论文原始数据汇交管理平台{% endblock %}
+
+{% block content %}
+{% set f = form if form is defined else institute %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">组织 · 研究所</div>
+    <h1 class="page-title">维护研究所信息</h1>
+    <p class="page-desc">维护本研究所的名称、简介与负责人；负责人须为本所在职内部成员。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('people.index') }}">返回人员与账号</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="card-title">🏛️ 研究所信息</div></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('people.institute_edit') }}">
+      <div class="field">
+        <label for="name">研究所名称 *</label>
+        <input class="input" id="name" name="name" maxlength="100" required
+               value="{{ f.name or '' }}">
+      </div>
+      <div class="field">
+        <label for="intro">简介</label>
+        <textarea class="textarea" id="intro" name="intro" rows="4" maxlength="500">{{ f.intro or '' }}</textarea>
+      </div>
+      <div class="field">
+        <label for="leader_person_id">研究所负责人 *</label>
+        <select class="select" id="leader_person_id" name="leader_person_id" required>
+          <option value="">请选择负责人</option>
+          {% for p in persons %}
+          <option value="{{ p.person_id }}" {% if f.leader_person_id == p.person_id %}selected{% endif %}>
+            {{ p.name }}（{{ p.title_grade or p.person_type }}）
+          </option>
+          {% else %}
+          <option value="">暂无在职内部成员，请先录入人员</option>
+          {% endfor %}
+        </select>
+        <div class="small subtle" style="margin-top:4px">负责人是人员档案中的成员；离所前需先在此更换负责人。</div>
+      </div>
+      <button class="btn btn-primary" type="submit">保存研究所信息</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

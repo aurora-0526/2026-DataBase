@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}编辑论文信息 · {{ paper.title }}{% endblock %}
+
+{% block content %}
+{% set f = form if form is defined else paper %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">论文 #{{ paper.paper_id }} · 编辑</div>
+    <h1 class="page-title">编辑论文信息</h1>
+    <p class="page-desc">维护论文元数据、公开级别与负责人；已有批次快照与归档不受影响。</p>
+  </div>
+  <div class="card-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id) }}">返回论文详情</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="card-title">📘 论文信息</div></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('main.edit_paper', paper_id=paper.paper_id) }}">
+      <div class="field">
+        <label for="title">标题 *</label>
+        <input class="input" id="title" name="title" maxlength="200" required
+               value="{{ f.title or '' }}">
+      </div>
+      <div class="field">
+        <label for="abstract">摘要</label>
+        <textarea class="textarea" id="abstract" name="abstract" rows="4">{{ f.abstract or '' }}</textarea>
+      </div>
+      <div class="grid two">
+        <div class="field">
+          <label for="keywords">关键词</label>
+          <input class="input" id="keywords" name="keywords" maxlength="200"
+                 value="{{ f.keywords or '' }}" placeholder="用分号分隔">
+        </div>
+        <div class="field">
+          <label for="research_field">研究方向</label>
+          <input class="input" id="research_field" name="research_field" maxlength="100"
+                 value="{{ f.research_field or '' }}">
+        </div>
+        <div class="field">
+          <label for="venue">期刊 / 会议</label>
+          <input class="input" id="venue" name="venue" maxlength="150"
+                 value="{{ f.venue or '' }}">
+        </div>
+        <div class="field">
+          <label for="doi">DOI</label>
+          <input class="input" id="doi" name="doi" maxlength="100"
+                 value="{{ f.doi or '' }}">
+        </div>
+        <div class="field">
+          <label for="submission_status">投稿状态</label>
+          <select class="select" id="submission_status" name="submission_status">
+            {% for value, label in [('DRAFT','草稿'),('UNDER_REVIEW','审稿中'),('ACCEPTED','已录用'),('PUBLISHED','已发表')] %}
+            <option value="{{ value }}" {% if f.submission_status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="public_level">公开级别</label>
+          <select class="select" id="public_level" name="public_level">
+            {% for value, label in [('INSTITUTE','研究所内部'),('PUBLIC','公开'),('PROJECT','项目成员'),('CUSTOM','指定人员')] %}
+            <option value="{{ value }}" {% if f.public_level == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="owner_person_id">负责人 *</label>
+        <select class="select" id="owner_person_id" name="owner_person_id" required>
+          {% for p in persons %}
+          <option value="{{ p.person_id }}" {% if f.owner_person_id == p.person_id %}selected{% endif %}>
+            {{ p.name }}{% if p.status == 'LEFT' %}（已离所）{% endif %}（{{ p.title_grade or p.person_type }}）
+          </option>
+          {% endfor %}
+        </select>
+        <div class="small subtle" style="margin-top:4px">论文有未结束批次时暂不能变更负责人，以保证本轮提交与撤回责任连续。</div>
+      </div>
+      <button class="btn btn-primary" type="submit">保存论文信息</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

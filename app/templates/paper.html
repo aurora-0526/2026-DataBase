@@ -13,6 +13,7 @@
   <div class="card-actions">
     {% if batch %}<span class="badge {{ batch.status | status_class }}">{{ batch.status | status_label }}</span>{% endif %}
     {% if g.user.person_id == paper.owner_person_id %}
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.edit_paper', paper_id=paper.paper_id) }}">编辑论文信息</a>
     <form method="get" action="{{ url_for('main.do_new_batch', paper_id=paper.paper_id) }}">
       <button class="btn btn-primary btn-sm" type="submit">稿件引用与新批次</button>
     </form>
