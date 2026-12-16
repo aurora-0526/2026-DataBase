@@ -121,12 +121,44 @@ def update_phase1_tables(doc):
                     set_cell_text(cell, cell.text.replace("Flask（拟）", "Flask（已实现）"))
 
 
+def update_er_images_and_text(doc):
+    """用当前 docs/er-*.png 替换第一阶段报告模板中的旧 E-R 图片，并补充口径说明。"""
+    from PIL import Image
+    names = ["er-0-overview.png", "er-1-org.png", "er-2-flow.png",
+             "er-3-exp.png", "er-4-share.png"]
+    shapes = doc.inline_shapes
+    if len(shapes) < 1 + len(names):
+        raise SystemExit("报告模板中的图片数量不足，无法替换 E-R 图")
+    er_shapes = [shapes[i] for i in range(1, 1 + len(names))]
+    for shape, name in zip(er_shapes, names):
+        path = os.path.join(ROOT, "docs", name)
+        with open(path, "rb") as fp:
+            blob = fp.read()
+        rid = shape._inline.graphic.graphicData.pic.blipFill.blip.embed
+        doc.part.related_parts[rid]._blob = blob
+        with Image.open(path) as img:
+            width_px, height_px = img.size
+        shape.height = int(shape.width * height_px / width_px)
+
+    for p in doc.paragraphs:
+        text = p.text.strip()
+        if "识别结果：15 个实体、22 条联系" in text:
+            suffix = "第一阶段识别 15 个实体、22 条联系；第二阶段实现新增论文维护成员、稿件结果引用、批次结果引用、下载日志 4 张表后，当前数据库共 27 张表，本章 E-R 图已按当前 27 张表更新，第二阶段新增表及其联系见第六章与附录 B。"
+            if "当前数据库共 27 张表" not in p.text:
+                set_text(p, p.text.rstrip() + suffix)
+        elif text.startswith("图 2-1 是按业务域划分的概念对象总览"):
+            suffix = "当前仓库的 E-R 图已补充第二阶段新增表；表 2-1 的 15 个实体保留第一阶段概念设计口径。"
+            if "第二阶段新增表" not in p.text:
+                set_text(p, p.text.rstrip() + suffix)
+
+
 def main():
     doc = Document(BASE)
     body = doc.element.body
     paragraphs = doc.paragraphs
 
     update_phase1_tables(doc)
+    update_er_images_and_text(doc)
 
     # ---------------- 封面 ----------------
     for p in paragraphs[:20]:

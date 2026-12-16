@@ -1,6 +1,6 @@
-%% 科研论文原始数据汇交管理平台 · 完整 E-R 图（23 张表 / 关系模式·鸦脚表示法）
+%% 科研论文原始数据汇交管理平台 · 完整 E-R 图（27 张表 / 关系模式·鸦脚表示法）
 %% 用法：粘贴到 https://mermaid.live ，或在 VSCode / Typora / Obsidian 里预览
-%% 说明：字段只保留主键、外键与关键业务属性，完整字段见报告附录 A
+%% 说明：字段只保留主键、外键与关键业务属性，完整字段见报告附录 A（第一阶段 23 表）与附录 B（第二阶段新增/变更）
 erDiagram
     %% ================= 一、组织与权限 =================
     institute {
@@ -191,22 +191,54 @@ erDiagram
         varchar conclusion "结论说明"
     }
 
-    %% ================= 五、共享授权 =================
+    paper_maintainer {
+        bigint paper_id PK "论文（PK, FK）"
+        bigint person_id PK "维护成员（PK, FK）"
+    }
+
+    paper_version_result {
+        bigint paper_version_id PK "论文稿版本（PK, FK）"
+        bigint result_id PK "实验结果（PK, FK）"
+        varchar figure_no "该稿件中的图表编号"
+        varchar conclusion "该稿件中的结论说明"
+    }
+
+    batch_result {
+        bigint batch_id PK "批次（PK, FK）"
+        bigint paper_version_id FK "冻结的论文稿版本（须在 batch_material 中）"
+        bigint result_id PK "冻结的实验结果（PK, FK）"
+        varchar figure_no "发起确认时冻结的图表编号"
+        varchar conclusion "发起确认时冻结的结论说明"
+    }
+
+    %% ================= 五、共享授权与下载 =================
     access_request {
         bigint request_id PK "申请ID"
         bigint applicant_person_id FK "申请人（数据使用者）"
         bigint paper_id FK "目标论文"
         varchar reason "申请理由"
-        enum status "PENDING / APPROVED / REJECTED"
+        enum status "PENDING / APPROVED / REJECTED / REVOKED"
         bigint reviewer_person_id FK "审批人（管理员）"
         datetime reviewed_at "审批时间"
+        datetime revoked_at "授权撤销时间，NULL 表示未撤销"
+        bigint revoked_by FK "撤销操作人（管理员）"
     }
 
     access_request_item {
         bigint request_id PK "申请（PK, FK）"
         bigint version_id PK "材料版本（PK, FK）"
         tinyint granted "该版本是否获准"
-        date valid_until "授权有效期（预留）"
+        date valid_until "授权有效期（到期日当天仍可用）"
+    }
+
+
+    download_log {
+        bigint download_id PK "下载记录ID"
+        bigint version_id FK "被下载的材料版本"
+        bigint person_id FK "下载人"
+        bigint request_id FK "来源申请（直接下载时为 NULL）"
+        varchar ip_addr "来源地址"
+        datetime downloaded_at "下载时间"
     }
 
     %% ================= 联系（基数：|| 一，|o 零或一，o{ 零或多） =================
@@ -252,3 +284,15 @@ erDiagram
     person ||--o{ access_request : "提出"
     access_request ||--o{ access_request_item : "包含"
     material_version ||--o{ access_request_item : "按版本授权"
+
+    %% ================= 第二阶段新增/变更联系 =================
+    paper ||--o{ paper_maintainer : "授权维护"
+    person ||--o{ paper_maintainer : "担任维护成员"
+    material_version ||--o{ paper_version_result : "论文稿版本"
+    experiment_result ||--o{ paper_version_result : "被稿件引用"
+    batch ||--o{ batch_result : "冻结结果引用"
+    material_version ||--o{ batch_result : "冻结稿件版本"
+    experiment_result ||--o{ batch_result : "冻结结果"
+    material_version ||--o{ download_log : "被下载"
+    person ||--o{ download_log : "下载"
+    access_request ||--o{ download_log : "授权来源"

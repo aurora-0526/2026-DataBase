@@ -1,8 +1,8 @@
 {
   "meta": {
     "base_url": "http://127.0.0.1:5000",
-    "elapsed_seconds": 88.1,
-    "generated_at": "2026-12-06 11:32:24"
+    "elapsed_seconds": 6.8,
+    "generated_at": "2026-12-14 16:00:23"
   },
   "results": [
     {
@@ -360,6 +360,27 @@
       "name": "步骤4 旧批次材料快照保持不变",
       "expected": "[{'version_id': 2}, {'version_id': 3}, {'version_id': 4}, {'version_id': 6}, {'version_id': 7}, {'version_id': 8}]",
       "actual": "[{'version_id': 2}, {'version_id': 3}, {'version_id': 4}, {'version_id': 6}, {'version_id': 7}, {'version_id': 8}]",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "新批次展示补全的环境",
+      "expected": "包含「CUDA 12.1」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "旧批次保留原始说明",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "选择结果时保留实际数据版本",
+      "expected": "4",
+      "actual": "4",
       "passed": true
     },
     {
@@ -783,6 +804,370 @@
       "passed": true
     },
     {
+      "suite": "版本管理",
+      "name": "并发重名上传均成功",
+      "expected": "[200, 200]",
+      "actual": "[200, 200]",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "版本号递增",
+      "expected": "[3, 4]",
+      "actual": "[3, 4]",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "物理文件独立",
+      "expected": "2",
+      "actual": "2",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "上传版本 V3 摘要一致",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "上传版本 V4 摘要一致",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "下载两个原始文件",
+      "expected": "['first', 'second']",
+      "actual": "['first', 'second']",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "外部作者可读本轮冻结数据",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "外部作者不能读取未纳入批次的新版本",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "研究所内部普通人员允许下载",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "公开稿件允许下载",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "指定人员获批版本可下载",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "后续版本不继承批准",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "指定人员范围不向普通作者开放未冻结版",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "项目内部作者可读",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "仅有维护角色不能跨项目维护",
+      "expected": "包含「没有维护」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "负责人授予项目维护权限",
+      "expected": "包含「已上传新版本」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "维护成员可查看作者页",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "维护成员不能修改作者名单",
+      "expected": "包含「没有维护」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "撤销项目维护权限",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "无效结果不能留下部分任务",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "同一任务追加运行",
+      "expected": "2",
+      "actual": "2",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "选择器可切换回第一任务",
+      "expected": "包含「res_metrics.csv」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "追溯第二任务 comparison.csv",
+      "expected": "包含「comparison.csv」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "追溯第二任务 run_R1_train.log",
+      "expected": "包含「run_R1_train.log」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "追溯第二任务 rawdata_medical_image_V2",
+      "expected": "包含「rawdata_medical_image_V2」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "追溯第二任务 seed=42",
+      "expected": "包含「seed=42」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "结果筛选不混入第一任务",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "跨论文结果不可追溯",
+      "expected": "404",
+      "actual": "404",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "可查看稿件核对页",
+      "expected": "包含「comparison.csv」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "同稿件引用可回读",
+      "expected": "包含「图 5」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "另一份稿件的图号独立",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "拒绝无效 paper_version_id 且整批回滚",
+      "expected": "2",
+      "actual": "2",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "拒绝无效 result_id 且整批回滚",
+      "expected": "2",
+      "actual": "2",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "拒绝无效 extra_id 且整批回滚",
+      "expected": "2",
+      "actual": "2",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "拒绝无效 params_1 且整批回滚",
+      "expected": "2",
+      "actual": "2",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "非负责人无权冻结",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "新批次显示稿件图号",
+      "expected": "包含「图 5」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "新批次显示修改稿结论",
+      "expected": "包含「修改稿结论」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "一次冻结多个运行",
+      "expected": "2",
+      "actual": "2",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "仅纳入两个实际数据版本",
+      "expected": "[4, 5]",
+      "actual": "[4, 5]",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "保留外部身份",
+      "expected": "EXTERNAL",
+      "actual": "EXTERNAL",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "当前引用改动不影响已冻结图号",
+      "expected": "包含「图 5」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "退回前稿件仍引用原图",
+      "expected": "包含「论文图 3」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "外部作者离开当前名单仍能读取本轮材料",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "移出名单后仍只能读冻结范围",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "多运行完整批次送审成功",
+      "expected": "包含「已提交审核」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "完整快照成功归档",
+      "expected": "5",
+      "actual": "5",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "调整当前公开范围不扩大历史档案权限",
+      "expected": "403",
+      "actual": "403",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "新批次不替换历史图号",
+      "expected": "包含「图 5」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "新批次不改变已有档案",
+      "expected": "5",
+      "actual": "5",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "只有论文稿时拒绝送审",
+      "expected": "包含「请核对本论文」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "版本管理",
+      "name": "校验失败无审核任务",
+      "expected": "0",
+      "actual": "0",
+      "passed": true
+    },
+    {
       "suite": "并发",
       "name": "并发A-1 送审与撤回确认互斥且结果合法",
       "expected": "批次回到待确认，张三已撤回，送审被拒（无审核记录）",
@@ -846,6 +1231,6 @@
       "passed": true
     }
   ],
-  "total": 120,
-  "passed": 120
+  "total": 175,
+  "passed": 175
 }

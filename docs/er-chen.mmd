@@ -25,6 +25,10 @@ flowchart TB
 
     E_REQ["访问申请<br/>request_id · status"]
     E_ITEM["申请明细<br/>request_id + version_id · granted"]
+    E_MAINT["论文维护成员<br/>paper_id + person_id"]
+    E_PV["稿件结果引用<br/>paper_version_id + result_id · figure_no"]
+    E_BRES["批次结果引用<br/>batch_id + result_id · figure_no"]
+    E_DLOG["下载日志<br/>download_id · downloaded_at"]
 
     %% ==================== 联系（菱形） ====================
     R_BELONG{"所属"}
@@ -57,6 +61,14 @@ flowchart TB
     R_ABOUT{"关联"}
     R_INC{"包含"}
     R_GRANT{"授权<br/>是否获准 · 有效期"}
+    R_MAINT{"授权维护"}
+    R_MAINTP{"担任"}
+    R_PV{"稿件引用<br/>图号 · 结论"}
+    R_PVR{"引用结果"}
+    R_BRES{"冻结引用<br/>图号 · 结论"}
+    R_BRESR{"引用结果"}
+    R_DL{"下载"}
+    R_DLP{"下载人"}
 
     %% ==================== 联系与基数 ====================
     E_INST ---|1| R_BELONG
@@ -116,11 +128,30 @@ flowchart TB
     E_ITEM ---|N| R_GRANT
     R_GRANT ---|1| E_MV
 
+    E_PAPER ---|1| R_MAINT
+    R_MAINT ---|N| E_MAINT
+    E_PERSON ---|1| R_MAINTP
+    R_MAINTP ---|N| E_MAINT
+
+    E_MV ---|1| R_PV
+    R_PV ---|N| E_PV
+    E_PV ---|N| R_PVR
+    R_PVR ---|1| E_RES
+    E_BATCH ---|1| R_BRES
+    R_BRES ---|N| E_BRES
+    E_BRES ---|N| R_BRESR
+    R_BRESR ---|1| E_RES
+
+    E_MV ---|1| R_DL
+    R_DL ---|N| E_DLOG
+    E_PERSON ---|1| R_DLP
+    R_DLP ---|N| E_DLOG
+
     %% ==================== 样式 ====================
     classDef ent fill:#EAF1F8,stroke:#1F4E79,stroke-width:2px,color:#1F2328
     classDef rel fill:#FFF4E0,stroke:#C8913C,stroke-width:2px,color:#7A4E0B
 
-    class E_INST,E_PERSON,E_ACCOUNT,E_ROLE,E_LOG,E_PAPER,E_MAT,E_MV,E_BATCH,E_BA,E_CONF,E_REVIEW,E_ARCH,E_TASK,E_RUN,E_RES,E_REQ,E_ITEM ent
-    class R_BELONG,R_HAS,R_ROLE,R_LOG,R_LEAD,R_OWN,R_WRITE,R_CONTAIN,R_VER,R_SUBMIT,R_COMPOSE,R_JOIN,R_REF,R_ACK,R_AUDIT,R_ARCHIVE,R_REG,R_EXEC,R_USE,R_PROD,R_ASFILE,R_APPLY,R_ABOUT,R_INC,R_GRANT rel
+    class E_INST,E_PERSON,E_ACCOUNT,E_ROLE,E_LOG,E_PAPER,E_MAT,E_MV,E_BATCH,E_BA,E_CONF,E_REVIEW,E_ARCH,E_TASK,E_RUN,E_RES,E_REQ,E_ITEM,E_MAINT,E_PV,E_BRES,E_DLOG ent
+    class R_BELONG,R_HAS,R_ROLE,R_LOG,R_LEAD,R_OWN,R_WRITE,R_CONTAIN,R_VER,R_SUBMIT,R_COMPOSE,R_JOIN,R_REF,R_ACK,R_AUDIT,R_ARCHIVE,R_REG,R_EXEC,R_USE,R_PROD,R_ASFILE,R_APPLY,R_ABOUT,R_INC,R_GRANT,R_MAINT,R_MAINTP,R_PV,R_PVR,R_BRES,R_BRESR,R_DL,R_DLP rel
 
     linkStyle default stroke:#6E7781,stroke-width:1.2px
