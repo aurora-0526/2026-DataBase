@@ -17,6 +17,7 @@
 │  ├─ db.py                      # PyMySQL 连接、查询封装、显式事务 tx()
 │  ├─ security.py                # 登录态、口令校验、权限装饰器
 │  ├─ versions.py                # 稿件引用、批次校验和冻结
+│  ├─ access.py                  # 统一访问策略（论文/批次/版本可见性与按版本授权）
 │  ├─ services.py                # 查询封装、状态字典、看板/下载统计/追溯图布局
 │  ├─ auth.py                    # 登录 / 退出
 │  ├─ main.py                    # 待办、论文与维护、作者、材料上传、确认、审核、实验、追溯、看板
@@ -44,7 +45,9 @@
 │  └─ run_all.py                 # 入口：python tests/run_all.py
 ├─ scripts/
 │  ├─ make_demo_files.py         # 生成演示材料占位文件（下载可演示）
-│  └─ md_to_docx.py              # 报告 Markdown 合并进 Word
+│  ├─ md_to_docx.py              # Markdown 转 Word（测试报告）
+│  ├─ build_final_report.py      # 合并第一阶段报告与新增章节，生成最终报告
+│  └─ build_report.py / draw_er.py / draw_state.py / build_ppt.py  # 第一阶段报告、E-R 图、状态图与 PPT
 ├─ prototype/index.html          # 第一阶段静态界面原型
 ├─ docs/                         # 报告、E-R 图、执行计划、测试报告、部署说明、演示分工
 ├─ uploads/                      # 材料文件落盘目录（库内只存元数据）
@@ -151,8 +154,8 @@ python run.py                   # 或双击 start.bat
 |---|---|---|
 | 视图 | `03_views.sql` | `v_handover_overview`（汇交总览）、`v_paper_version`（论文版本） |
 | 查询 | `04_queries.sql` | 确认明细（关联）、未完成确认论文（聚合 + 存在性判断）、结果反向追溯（多次自连接） |
-| 存储过程 | `05_procedures.sql` | 提交审核 / 受理 / 通过归档 / 退回；`SELECT ... FOR UPDATE` 锁批次行，`SIGNAL 45000` 报业务错误 |
-| 触发器 | `06_triggers.sql` | 确认审计、材料版本只增不改、上传审计、审核结论留痕 |
+| 存储过程 | `05_procedures.sql` | 提交审核 / 受理 / 通过归档 / 退回，以及快照校验 `sp_check_snapshot`（发起确认、送审、归档前检查冻结清单）；`SELECT ... FOR UPDATE` 锁批次行，`SIGNAL 45000` 报业务错误 |
+| 触发器 | `06_triggers.sql` | 15 个：确认审计、材料版本只增不改、上传审计、审核结论留痕，以及 11 个历史记录只读保护触发器（运行、结果、批次快照等不可改不可删） |
 | 索引分析 | `07_explain.sql` + `docs/执行计划分析.md` | 复合索引、覆盖索引与 2 万行数据量实验 |
 
 ## 六、测试
