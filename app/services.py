@@ -86,6 +86,7 @@ def list_batches(person_id, institute_id, is_admin, paper_id=None):
     sql = """
         SELECT b.batch_id, b.paper_id, b.round_no, b.status, b.initiated_at, b.ended_at,
                COALESCE(b.snap_title, p.title) AS title, p.owner_person_id,
+               p.institute_id, p.public_level,
                o.name AS owner_name,
                (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
                (SELECT COUNT(*) FROM confirmation c

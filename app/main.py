@@ -708,6 +708,7 @@ def batch_list():
     for row in rows:
         row["is_owner"] = row["owner_person_id"] == me
         row["is_author"] = bool(row["is_author"])
+        row["paper_viewable"] = can_view_paper(row)
         row["action_label"] = "查看详情"
         if row["ended_at"] is None:
             if admin_here and row["status"] in ("PENDING_REVIEW", "IN_REVIEW"):
@@ -716,8 +717,12 @@ def batch_list():
                 row["action_label"] = "去确认"
             elif row["is_owner"] and row["status"] == "READY_TO_SUBMIT":
                 row["action_label"] = "去提交"
+    can_initiate = query(
+        "SELECT 1 FROM paper WHERE owner_person_id = %s AND institute_id = %s LIMIT 1",
+        (me, g.user["institute_id"]), one=True,
+    ) is not None
     return render_template("batches.html", batches=rows, paper_id=paper_id,
-                           is_admin=admin_here)
+                           is_admin=admin_here, can_initiate=can_initiate)
 
 
 @bp.route("/batches/new", methods=("GET", "POST"))

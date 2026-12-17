@@ -8,9 +8,11 @@
     <h1 class="page-title">汇交批次</h1>
     <p class="page-desc">批次是一次送审的冻结快照；发起新一轮、查看快照、作者确认和管理员审核都在这里进行。</p>
   </div>
+  {% if can_initiate %}
   <div class="card-actions">
     <a class="btn btn-primary btn-sm" href="{{ url_for('main.batch_new') }}">＋ 发起新一轮汇交</a>
   </div>
+  {% endif %}
 </div>
 
 {% if paper_id %}
@@ -35,7 +37,12 @@
         <tr>
           <td><b>#{{ b.batch_id }}</b><div class="small subtle">第 {{ b.round_no }} 轮</div></td>
           <td>
+            {% if b.paper_viewable %}
             <a href="{{ url_for('main.paper_detail', paper_id=b.paper_id) }}"><b>{{ b.title }}</b></a>
+            {% else %}
+            <b>{{ b.title }}</b>
+            <div class="small subtle">当前账号无权打开论文项目页，仅可查看本批次快照</div>
+            {% endif %}
             <div class="small subtle">负责人 {{ b.owner_name }}</div>
           </td>
           <td>
