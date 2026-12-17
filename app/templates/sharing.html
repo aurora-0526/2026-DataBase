@@ -91,7 +91,7 @@
             {% if not loop.first %}</optgroup>{% endif %}
             <optgroup label="{{ v.title }}">
           {% endif %}
-          <option value="{{ v.version_id }}">{{ v.material_type }} V{{ v.version_no }} · {{ v.file_name }}</option>
+          <option value="{{ v.version_id }}">{{ v.material_type }} V{{ v.version_no }} · {{ v.material_name }}</option>
           {% if loop.last %}</optgroup>{% endif %}
           {% endfor %}
         </select>

@@ -18,72 +18,14 @@ from flask import (
 )
 
 from .db import execute, query
-from .security import has_role, login_required, is_maintainer
+from .access import (
+    can_view_version,
+    grant_info,
+    version_scope,
+)
+from .security import has_role, login_required
 
 bp = Blueprint("sharing", __name__)
-
-
-def _version_scope(version_id):
-    return query(
-        """
-        SELECT mv.version_id, mv.version_no, mv.file_name, mv.storage_key, mv.sha256,
-               m.material_id, m.material_type, p.paper_id, p.title,
-               COALESCE((SELECT b.snap_public_level FROM batch_material bm
-                         JOIN batch b USING(batch_id) JOIN archive a USING(batch_id)
-                         WHERE bm.version_id=mv.version_id AND b.paper_id=p.paper_id
-                         ORDER BY b.round_no DESC LIMIT 1), p.public_level) AS public_level,
-               p.owner_person_id, p.institute_id
-        FROM material_version mv
-        JOIN material m ON m.material_id = mv.material_id
-        JOIN paper p ON p.paper_id = m.paper_id
-        WHERE mv.version_id = %s
-        """,
-        (version_id,),
-        one=True,
-    )
-
-
-def _direct_access(scope):
-    """业务身份与具体批次的查阅权独立于按版本批准的个人授权。"""
-    me = g.user["person_id"]
-    same = scope["institute_id"] == g.user["institute_id"]
-    internal = same and g.user["person_type"] == "INTERNAL" and g.user["person_status"] == "ACTIVE"
-    if (same and has_role("ADMIN")) or scope["owner_person_id"] == me or is_maintainer(scope["paper_id"]):
-        return True
-    if query("""SELECT 1 FROM batch_author ba JOIN batch_material bm USING(batch_id)
-                JOIN batch b USING(batch_id) WHERE ba.person_id=%s AND bm.version_id=%s
-                AND b.paper_id=%s LIMIT 1""", (me, scope["version_id"], scope["paper_id"]), one=True):
-        return True
-    level = scope["public_level"]
-    if level == "PUBLIC":
-        return True
-    if level == "INSTITUTE":
-        return internal
-    if level == "PROJECT" and internal:
-        return bool(query("SELECT 1 FROM paper_author WHERE paper_id=%s AND person_id=%s",
-                          (scope["paper_id"], me), one=True))
-    return False
-
-
-def _grant_info(version_id):
-    """返回授予当前用户该版本的授权明细（含来源申请与有效期），无授权则 None。"""
-    return query(
-        """
-        SELECT ari.request_id, ari.valid_until, ar.reviewed_at
-        FROM access_request_item ari
-        JOIN access_request ar ON ar.request_id = ari.request_id
-        WHERE ari.version_id = %s AND ari.granted = 1 AND ar.status = 'APPROVED'
-          AND ar.applicant_person_id = %s
-          AND (ari.valid_until IS NULL OR ari.valid_until >= CURDATE())
-        LIMIT 1
-        """,
-        (version_id, g.user["person_id"]),
-        one=True,
-    )
-
-
-def _granted(version_id):
-    return _grant_info(version_id) is not None
 
 
 @bp.route("/sharing")
@@ -145,7 +87,8 @@ def index():
         )
     versions = query(
         """
-        SELECT mv.version_id, mv.version_no, mv.file_name, m.material_type, p.paper_id, p.title
+        SELECT mv.version_id, mv.version_no, m.material_type, m.name AS material_name,
+               p.paper_id, p.title
         FROM material_version mv
         JOIN material m ON m.material_id = mv.material_id
         JOIN paper p ON p.paper_id = m.paper_id
@@ -205,7 +148,7 @@ def apply():
         flash("请至少填写 4 个字的申请理由。", "error")
         return redirect(url_for("sharing.index"))
 
-    scopes = [_version_scope(vid) for vid in version_ids]
+    scopes = [version_scope(vid) for vid in version_ids]
     if any(s is None for s in scopes):
         flash("所选材料版本不存在。", "error")
         return redirect(url_for("sharing.index"))
@@ -337,17 +280,12 @@ def reject(request_id):
 @bp.route("/download/<int:version_id>")
 @login_required
 def download(version_id):
-    scope = _version_scope(version_id)
+    scope = version_scope(version_id)
     if scope is None:
         abort(404)
 
-    allowed = _direct_access(scope)
-    grant = None
-    if not allowed:
-        grant = _grant_info(version_id)
-        allowed = grant is not None
-
-    if not allowed:
+    grant = grant_info(version_id)
+    if not can_view_version(version_id, scope):
         return render_template(
             "error.html",
             message="当前账号未获该版本的下载授权。授权精确到材料版本，获批某个版本不代表获得其他版本；"

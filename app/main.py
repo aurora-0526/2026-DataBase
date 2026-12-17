@@ -10,6 +10,12 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 from werkzeug.datastructures import MultiDict
 
 from .db import BusinessError, call_proc, execute, query, tx
+from .access import (
+    can_view_paper,
+    filter_citation_options,
+    filter_experiments,
+    filter_material_rows,
+)
 from .security import has_role, login_required, is_maintainer
 from .versions import choices, frozen_results, save_selection
 from .services import (
@@ -60,8 +66,8 @@ def _same_institute(paper):
 
 
 def _paper_readable(paper):
-    """本所论文可读；公开级别的论文对外所可见（提高项：多研究所）。"""
-    return _same_institute(paper) or (bool(paper) and paper["public_level"] == "PUBLIC")
+    """统一访问策略的论文级入口。"""
+    return can_view_paper(paper)
 
 
 def _can_edit_material(paper):
@@ -244,6 +250,7 @@ def papers():
     batch_status = (request.args.get("status") or "").strip() or None
     keyword = (request.args.get("q") or "").strip() or None
     rows = list_papers(g.user["institute_id"], owner_id, author_id, batch_status, keyword)
+    rows = [row for row in rows if can_view_paper(row)]
     return render_template(
         "papers.html",
         papers=rows,
@@ -273,10 +280,7 @@ def paper_detail(paper_id):
     if paper is None:
         return render_template("error.html", message="论文不存在。"), 404
     if not _paper_readable(paper):
-        return render_template(
-            "error.html",
-            message="该论文属于其他研究所且未公开，无权查看。",
-        ), 403
+        return render_template("error.html", message="当前账号无权查看该论文。"), 403
     tab = request.args.get("tab", "overview")
     batch = current_batch(paper_id)
     total, confirmed = counts(batch["batch_id"]) if batch else (0, 0)
@@ -287,6 +291,7 @@ def paper_detail(paper_id):
         except BusinessError:
             flash("稿件不属于该论文，已切换为本论文当前稿件。", "error")
             citation_options = choices(paper_id)
+        citation_options = filter_citation_options(citation_options)
     return render_template(
         "paper.html",
         paper=paper,
@@ -302,7 +307,7 @@ def paper_detail(paper_id):
             (paper_id,),
         ),
         citation_options=citation_options,
-        material_rows=materials(paper_id),
+        material_rows=filter_material_rows(materials(paper_id)),
         material_list=query(
             "SELECT material_id, material_type, name FROM material WHERE paper_id = %s ORDER BY material_id",
             (paper_id,),
@@ -318,7 +323,7 @@ def paper_detail(paper_id):
             (paper_id,paper["institute_id"])) if paper["owner_person_id"] == g.user["person_id"] else [],
         can_edit=_can_edit_material(paper),
         can_change_authors=_is_owner(paper_id) or (_is_admin() and _same_institute(paper)),
-        experiments=experiments_of(paper_id),
+        experiments=filter_experiments(experiments_of(paper_id)),
         current_batch_id=batch["batch_id"] if batch else None,
     )
 
@@ -503,7 +508,7 @@ def paper_authors_page(paper_id):
     if paper is None:
         return render_template("error.html", message="论文不存在。"), 404
     if not _paper_readable(paper):
-        return render_template("error.html", message="该论文属于其他研究所且未公开，无权查看。"), 403
+        return render_template("error.html", message="当前账号无权查看该论文。"), 403
 
     editable = _is_owner(paper_id) or (_is_admin() and _same_institute(paper))
     if request.method == "POST":
@@ -583,7 +588,7 @@ def new_experiment(paper_id):
     if paper is None:
         return render_template("error.html", message="论文不存在。"), 404
     if not _paper_readable(paper):
-        return render_template("error.html", message="该论文属于其他研究所且未公开，无权查看。"), 403
+        return render_template("error.html", message="当前账号无权访问该论文。"), 403
     if not _can_edit_material(paper):
         return render_template("error.html", message="你没有登记该论文实验的权限。"), 403
 
@@ -670,8 +675,7 @@ def upload_material(paper_id):
     if paper is None:
         return render_template("error.html", message="论文不存在。"), 404
     if not _can_edit_material(paper):
-        flash("你没有维护该论文材料的权限。", "error")
-        return _back_paper(paper_id)
+        return render_template("error.html", message="你没有维护该论文材料的权限。"), 403
 
     material_id = request.form.get("material_id", type=int)
     note = (request.form.get("change_note") or "").strip()
@@ -1159,21 +1163,21 @@ def do_new_batch(paper_id):
 @bp.route("/trace")
 @login_required
 def trace():
-    papers = query(
+    all_papers = query(
         """
-        SELECT p.paper_id, p.title
-        FROM paper p WHERE p.institute_id = %s ORDER BY p.paper_id
-        """,
-        (g.user["institute_id"],),
+        SELECT p.paper_id, p.title, p.institute_id, p.owner_person_id, p.public_level
+        FROM paper p ORDER BY p.paper_id
+        """
     )
+    papers = [row for row in all_papers if can_view_paper(row)]
     paper_id = request.args.get("paper_id", type=int)
     if paper_id is None and papers:
         paper_id = papers[0]["paper_id"]
     paper = get_paper(paper_id) if paper_id else None
     if paper is not None and not _paper_readable(paper):
-        return render_template("error.html", message="该论文属于其他研究所且未公开，无权追溯。"), 403
+        return render_template("error.html", message="当前账号无权追溯该论文。"), 403
     result_id = request.args.get("result_id", type=int)
-    experiments = experiments_of(paper_id) if paper else []
+    experiments = filter_experiments(experiments_of(paper_id)) if paper else []
     results = [r for exp in experiments for run in exp["runs"] for r in run["results"]]
     if result_id:
         for exp in experiments:

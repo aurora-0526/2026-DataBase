@@ -299,7 +299,7 @@
   </div>
   <div class="card-body">
     {% if not co or not co.papers %}
-      <div class="empty">请先在“材料版本”中上传论文稿（论文稿类材料）。</div>
+      <div class="empty">当前没有可查看的稿件引用；请先上传论文稿或确认有关版本的访问权限。</div>
     {% else %}
       <form method="get" action="{{ url_for('main.paper_detail', paper_id=paper.paper_id) }}" class="row">
         <input type="hidden" name="tab" value="citations">
