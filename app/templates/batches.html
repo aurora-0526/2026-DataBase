@@ -20,10 +20,23 @@
 {% endif %}
 
 <div class="card">
+  <div class="card-body tight">
+    <div class="row">
+      <a class="btn btn-sm {{ 'btn-primary' if view == 'active' else 'btn-ghost' }}"
+         href="{{ url_for('batches.batch_list', view='active', paper_id=paper_id) if paper_id else url_for('batches.batch_list', view='active') }}">进行中（{{ active_count }}）</a>
+      <a class="btn btn-sm {{ 'btn-primary' if view == 'history' else 'btn-ghost' }}"
+         href="{{ url_for('batches.batch_list', view='history', paper_id=paper_id) if paper_id else url_for('batches.batch_list', view='history') }}">历史批次（{{ history_count }}）</a>
+      <span class="spacer"></span>
+      <span class="small muted">{{ '当前显示进行中的批次' if view == 'active' else '当前显示已结束的历史批次（只读）' }}</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
   <div class="card-head">
     <div>
-      <div class="card-title">📦 批次列表</div>
-      <div class="card-sub">进行中的批次优先显示</div>
+      <div class="card-title">📦 {{ '进行中的批次' if view == 'active' else '历史批次' }}</div>
+      <div class="card-sub">{{ '进行中、等待提交或审核的批次' if view == 'active' else '已归档、退回、撤回或存在异议的历史快照' }}</div>
     </div>
     <span class="badge gray">{{ batches | length }} 个批次</span>
   </div>
@@ -61,7 +74,9 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="6"><div class="empty">还没有可查看的汇交批次。</div></td></tr>
+        <tr><td colspan="6"><div class="empty">
+          {% if view == 'active' %}当前没有进行中的汇交批次。{% else %}还没有可查看的历史批次。{% endif %}
+        </div></td></tr>
         {% endfor %}
       </tbody>
     </table>

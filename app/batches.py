@@ -96,6 +96,9 @@ def batch_list():
     """汇交批次一级入口：按角色显示可处理的批次。"""
     me = g.user["person_id"]
     paper_id = request.args.get("paper_id", type=int)
+    view = (request.args.get("view") or "active").strip()
+    if view not in ("active", "history"):
+        view = "active"
     admin_here = _is_admin()
     rows = list_batches(me, g.user["institute_id"], admin_here, paper_id)
     for row in rows:
@@ -110,12 +113,17 @@ def batch_list():
                 row["action_label"] = "去确认"
             elif row["is_owner"] and row["status"] == "READY_TO_SUBMIT":
                 row["action_label"] = "去提交"
+    active_count = sum(1 for row in rows if row["ended_at"] is None)
+    history_count = len(rows) - active_count
+    rows = [row for row in rows if (row["ended_at"] is None) == (view == "active")]
     can_initiate = query(
         "SELECT 1 FROM paper WHERE owner_person_id = %s AND institute_id = %s LIMIT 1",
         (me, g.user["institute_id"]), one=True,
     ) is not None
     return render_template("batches.html", batches=rows, paper_id=paper_id,
-                           is_admin=admin_here, can_initiate=can_initiate)
+                           is_admin=admin_here, can_initiate=can_initiate,
+                           view=view, active_count=active_count,
+                           history_count=history_count)
 
 
 @bp.route("/batches/<int:batch_id>")

@@ -152,7 +152,8 @@ def can_view_paper(paper):
     me = user["person_id"]
     same = paper["institute_id"] == user["institute_id"]
     if (same and has_role("ADMIN")) or paper["owner_person_id"] == me \
-            or is_maintainer(paper["paper_id"]):
+            or is_maintainer(paper["paper_id"]) \
+            or _is_current_author(paper["paper_id"], me):
         return True
     level = paper["public_level"]
     if level == "PUBLIC":
