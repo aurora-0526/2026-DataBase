@@ -17,7 +17,7 @@
   <div class="card-head">
     <div>
       <div class="card-title">👥 作者候选人与当前作者</div>
-      <div class="card-sub">候选人包括本所人员（含外部合作者）以及当前名单中已离所的作者；已离所人员保留时无法发起新批次，历史批次不受影响。</div>
+      <div class="card-sub">候选人包括本所人员（含外部合作者）以及当前名单中已离所的作者；已离所作者保留在当前名单时可继续参与确认，历史批次不受影响。</div>
     </div>
     <span class="badge gray">{{ persons | length }} 人</span>
   </div>
@@ -61,7 +61,7 @@
   <div class="card-body">
     <div class="row">
       <button class="btn btn-primary" type="submit">保存作者名单</button>
-      <span class="hint">已离所人员若保留在当前名单中，新批次将无法发起；可以先把他从名单中移除，再发起新批次。</span>
+      <span class="hint">已离所作者仍保留作者确认登录权限（仅作者职责，管理角色不生效）；历史批次保留原快照。</span>
     </div>
   </div>
   </form>

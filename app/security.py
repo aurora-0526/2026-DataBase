@@ -51,6 +51,9 @@ def load_logged_in_user():
         """,
         (account_id,),
     )
+    if row["person_status"] != "ACTIVE":
+        # 离所人员即使仍保留作者确认登录权限，也不再拥有任何管理类角色。
+        roles = []
     g.roles = [r["role_code"] for r in roles]
     g.user["roles"] = roles
 

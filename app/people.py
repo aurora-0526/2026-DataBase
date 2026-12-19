@@ -280,6 +280,7 @@ def edit_person(person_id):
         return render_template("person_edit.html", person=person, form=form)
 
     leaving = form["status"] == "LEFT"
+    keep_author_account = False
     try:
         with tx() as db, db.cursor() as cur:
             cur.execute(
@@ -292,23 +293,40 @@ def edit_person(person_id):
                  join_date, leave_date, form["status"], person_id, g.user["institute_id"]),
             )
             if leaving:
+                # 仍保留作者身份（当前作者或任意历史批次作者）时，保留最低限度的作者确认登录权限；
+                # 管理类角色由 security.load_logged_in_user() 对非 ACTIVE 人员统一清空。
                 cur.execute(
-                    """UPDATE account SET status = 'DISABLED'
-                       WHERE person_id = %s AND status = 'ENABLED'""",
-                    (person_id,),
+                    """SELECT 1 FROM paper_author WHERE person_id = %s
+                       UNION SELECT 1 FROM batch_author WHERE person_id = %s LIMIT 1""",
+                    (person_id, person_id),
                 )
+                keep_author_account = cur.fetchone() is not None
+                if not keep_author_account:
+                    cur.execute(
+                        """UPDATE account SET status = 'DISABLED'
+                           WHERE person_id = %s AND status = 'ENABLED'""",
+                        (person_id,),
+                    )
             cur.execute(
                 """INSERT INTO operation_log
                        (operator_person_id, object_type, object_id, action, detail)
                    VALUES (%s, 'PERSON', %s, %s, %s)""",
                 (g.user["person_id"], person_id,
                  "LEAVE" if leaving else "UPDATE",
-                 "办理离所并停用登录账号" if leaving else "更新人员档案信息"),
+                 ("办理离所；因仍为论文/批次作者，保留作者确认登录权限"
+                  if leaving and keep_author_account else
+                  ("办理离所并停用登录账号" if leaving else "更新人员档案信息"))),
             )
     except pymysql.MySQLError:
         flash("保存失败，请检查输入后重试。", "error")
         return render_template("person_edit.html", person=person, form=form)
-    flash("人员信息已更新，登录账号已停用。" if leaving else "人员信息已更新。", "success")
+    if leaving:
+        if keep_author_account:
+            flash("人员信息已更新；该人员仍为论文/批次作者，已保留作者确认登录权限，管理角色不再生效。", "success")
+        else:
+            flash("人员信息已更新，登录账号已停用。", "success")
+    else:
+        flash("人员信息已更新。", "success")
     return redirect(url_for("people.index"))
 
 

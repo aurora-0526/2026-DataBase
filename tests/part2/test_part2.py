@@ -107,7 +107,18 @@ def run():
     c.eq("作者名单写入 2 人", one("SELECT COUNT(*) AS n FROM paper_author WHERE paper_id=%s",
                                  (paper_id,))["n"], 2)
 
-    execute_sql("UPDATE person SET status='LEFT', leave_date=CURDATE() WHERE person_id=2")
+    person2 = one("SELECT * FROM person WHERE person_id=2")
+    body = admin.post("/people/2/edit", {
+        "name": person2["name"], "employee_no": person2["employee_no"],
+        "contact": person2["contact"] or "", "person_type": person2["person_type"],
+        "title_grade": person2["title_grade"] or "",
+        "join_date": str(person2["join_date"] or ""),
+        "leave_date": "2026-12-20", "status": "LEFT",
+    })[1]
+    c.contains("离所作者保留确认登录权限", body, "保留作者确认登录权限")
+    c.eq("离所作者账号保持启用",
+         one("SELECT status FROM account WHERE person_id=2")["status"], "ENABLED")
+    c.ok("离所作者仍可登录", login("zhangmin") is not None)
     body = owner.get("/papers/%d/authors" % paper_id)[1]
     c.ok("已离所作者仍显示在当前名单", "张敏" in body and "已离所" in body)
     body = owner.post("/papers/%d/authors" % paper_id, {
@@ -196,18 +207,39 @@ def run():
     body = author.get("/papers/1")[1]
     c.contains("论文概览显示开工检查", body, "开工检查")
 
-    # ------------------------------------------------------------------ 冻结前检查已离所作者
+    # ------------------------------------------------------------------ 离所作者继续参与确认
     owner.post("/batches/2/withdraw", {"reason": "补充测试准备新批次"})
-    execute_sql("UPDATE person SET status='LEFT', leave_date=CURDATE() WHERE person_id=4")
-    before_count = one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"]
+    person4 = one("SELECT * FROM person WHERE person_id=4")
+    body = admin.post("/people/4/edit", {
+        "name": person4["name"], "employee_no": person4["employee_no"],
+        "contact": person4["contact"] or "", "person_type": person4["person_type"],
+        "title_grade": person4["title_grade"] or "",
+        "join_date": str(person4["join_date"] or ""),
+        "leave_date": "2026-12-20", "status": "LEFT",
+    })[1]
+    c.contains("离所批次作者保留登录权限", body, "保留作者确认登录权限")
+    c.eq("离所批次作者账号保持启用",
+         one("SELECT status FROM account WHERE person_id=4")["status"], "ENABLED")
     body = owner.post("/papers/1/new-batch", {
         "paper_version_id": "2", "result_id": ["1"],
         "figure_1": "图 5", "conclusion_1": "补充测试结论",
         "env_1": "Ubuntu / CUDA 12.1 / RTX 4090",
     })[1]
-    c.contains("含已离所作者时不能冻结新批次", body, "已离所人员")
-    c.eq("冻结被拒后不新增批次",
-         one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"], before_count)
+    c.contains("离所作者可参与冻结新批次", body, "已冻结本轮内容")
+    new_batch_id = one("SELECT batch_id FROM batch WHERE paper_id=1 AND open_key IS NOT NULL")["batch_id"]
+    left_author = login("zhaoyiming")
+    c.ok("离所作者仍可登录", left_author is not None)
+    if left_author:
+        st, body = left_author.post("/batches/%d/confirm" % new_batch_id)
+        c.status("离所作者可提交本人确认", st)
+        c.contains("离所作者确认成功提示", body, "已确认本批次冻结内容")
+    else:
+        c.status("离所作者可提交本人确认", 0, 200)
+        c.contains("离所作者确认成功提示", "", "已确认本批次冻结内容")
+    c.ok("离所作者确认写入数据库", one(
+        """SELECT 1 AS ok FROM confirmation
+           WHERE batch_id=%s AND person_id=4 AND status='CONFIRMED'""",
+        (new_batch_id,)) is not None)
     execute_sql("UPDATE person SET status='ACTIVE', leave_date=NULL WHERE person_id=4")
 
     # ------------------------------------------------------------------ 材料版本触发器

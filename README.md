@@ -172,7 +172,7 @@ python tests/run_all.py main       # 只跑主流程
 - 每个套件开始前重建 `paper_hj` 并重新生成演示文件，测试互不影响、可重复执行。
 - 结果写入 `docs/测试结果.json` 与 `docs/测试结果.md`；详细报告见 `docs/测试报告.md`。
 - 当前规模：[175 项回归检查通过](docs/版本管理回归结果.md)（录入创建 24 / 主流程 61 / 异常 29 / 版本管理 52 / 并发 9）。
-- 第二部分补充自动化测试位于 `tests/part2/`，先启动服务后运行 `python tests/part2/run_part2.py`；当前 52 项，独立于主套件，测试前同样会重建 `paper_hj`。
+- 第二部分补充自动化测试位于 `tests/part2/`，先启动服务后运行 `python tests/part2/run_part2.py`；当前 60 项，独立于主套件，测试前同样会重建 `paper_hj`。
 
 ## 七、第二阶段交付物
 
