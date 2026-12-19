@@ -40,6 +40,18 @@
         <dt>DOI</dt><dd class="mono small">{{ paper.doi or '—' }}</dd>
       </dl>
       {% if paper.abstract %}<p class="small muted" style="margin-top:12px">{{ paper.abstract }}</p>{% endif %}
+      {% if is_admin_here %}
+      <form method="post" action="{{ url_for('papers.reassign_owner', paper_id=paper.paper_id) }}" class="row" style="margin-top:14px">
+        <label for="new_owner_person_id">变更负责人</label>
+        <select class="select" id="new_owner_person_id" name="owner_person_id" style="flex:1">
+          {% for p in owner_candidates %}
+          <option value="{{ p.person_id }}" {% if p.person_id == paper.owner_person_id %}selected{% endif %}>{{ p.name }}（{{ p.title_grade or p.person_type }}）</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-ghost btn-sm" type="submit">变更负责人</button>
+      </form>
+      <p class="hint" style="margin-top:6px">本所管理员可在负责人离所或无法登录时转移负责人；未结束批次由新负责人继续处理。</p>
+      {% endif %}
     </div>
   </div>
 

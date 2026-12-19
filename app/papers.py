@@ -165,6 +165,14 @@ def paper_detail(paper_id):
         (paper_id,), one=True,
     )["n"]
     material_type_set = {row["material_type"] for row in all_material_rows if row["version_id"]}
+    admin_here = _is_admin() and _same_institute(paper)
+    owner_candidates = query(
+        """SELECT person_id, name, title_grade, person_type
+           FROM person
+           WHERE institute_id = %s AND status = 'ACTIVE'
+           ORDER BY person_id""",
+        (paper["institute_id"],),
+    ) if admin_here else []
     setup = {
         "author_count": len(current_authors),
         "material_version_count": sum(1 for row in all_material_rows if row["version_id"]),
@@ -207,7 +215,64 @@ def paper_detail(paper_id):
         current_batch_id=batch["batch_id"] if batch else None,
         paper_batches=paper_batches,
         setup=setup,
+        is_admin_here=admin_here,
+        owner_candidates=owner_candidates,
     )
+
+
+@bp.route("/papers/<int:paper_id>/owner", methods=("POST",))
+@login_required
+def reassign_owner(paper_id):
+    """本所管理员在负责人离所、无法登录或需要交接时变更负责人。"""
+    paper = get_paper(paper_id)
+    if paper is None:
+        return render_template("error.html", message="论文不存在。"), 404
+    if not (_is_admin() and _same_institute(paper)):
+        return render_template("error.html", message="仅论文所属研究所管理员可以变更负责人。"), 403
+    new_owner_id = request.form.get("owner_person_id", type=int)
+    if not new_owner_id:
+        flash("请选择新的论文负责人。", "error")
+        return redirect(url_for("papers.paper_detail", paper_id=paper_id))
+    try:
+        with tx() as db, db.cursor() as cur:
+            cur.execute(
+                "SELECT owner_person_id FROM paper WHERE paper_id = %s FOR UPDATE",
+                (paper_id,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise BusinessError("论文不存在。")
+            cur.execute(
+                """SELECT person_id, name FROM person
+                   WHERE person_id = %s AND institute_id = %s AND status = 'ACTIVE'
+                   FOR SHARE""",
+                (new_owner_id, paper["institute_id"]),
+            )
+            new_owner = cur.fetchone()
+            if not new_owner:
+                raise BusinessError("新负责人必须是本所在职人员。")
+            if row["owner_person_id"] == new_owner_id:
+                flash("负责人未变化。", "info")
+                return redirect(url_for("papers.paper_detail", paper_id=paper_id))
+            cur.execute(
+                "UPDATE paper SET owner_person_id = %s WHERE paper_id = %s",
+                (new_owner_id, paper_id),
+            )
+            cur.execute(
+                """INSERT INTO operation_log
+                       (operator_person_id, object_type, object_id, action, detail)
+                   VALUES (%s, 'PAPER', %s, 'TRANSFER_OWNER', %s)""",
+                (g.user["person_id"], paper_id,
+                 "将论文负责人变更为 %s（person_id=%s）" % (new_owner["name"], new_owner_id)),
+            )
+    except BusinessError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("papers.paper_detail", paper_id=paper_id))
+    except pymysql.MySQLError:
+        flash("保存失败，请稍后重试。", "error")
+        return redirect(url_for("papers.paper_detail", paper_id=paper_id))
+    flash("论文负责人已变更。若有未结束批次，将由新负责人继续处理。", "success")
+    return redirect(url_for("papers.paper_detail", paper_id=paper_id))
 
 
 @bp.route("/papers/new", methods=("GET", "POST"))

@@ -265,6 +265,15 @@ def edit_person(person_id):
                 errors.append("该人员是研究所负责人，请先在研究所信息中更换负责人。")
             if form["person_type"] != "INTERNAL":
                 errors.append("研究所负责人必须为内部成员，请先更换负责人。")
+        if not errors and form["status"] == "LEFT" and person["status"] != "LEFT":
+            owned = query(
+                "SELECT COUNT(*) AS n FROM paper WHERE owner_person_id = %s",
+                (person_id,), one=True,
+            )["n"]
+            if owned:
+                errors.append(
+                    "该人员仍是 %d 篇论文的负责人，请先由本所管理员在论文信息中变更负责人后再办理离所。" % owned
+                )
     if errors:
         for message in errors:
             flash(message, "error")
