@@ -52,8 +52,9 @@ def run():
 
     # ------------------------------------------------------------------ 新建论文校验与负责人限制
     body = owner.get("/papers/new")[1]
-    c.ok("新建论文负责人候选排除外部人员",
-         "刘洋（" not in body and "赵一鸣（" not in body and "张敏（" in body)
+    c.ok("新建论文负责人固定为当前账号",
+         "当前登录账号" in body and "李思远" in body
+         and 'name="owner_person_id"' not in body)
 
     before_count = one("SELECT COUNT(*) AS n FROM paper")["n"]
     body = owner.post("/papers/new", {
@@ -67,21 +68,18 @@ def run():
     })[1]
     c.contains("新建论文非法投稿状态被拒", body, "投稿状态不合法")
     c.contains("新建论文非法公开级别被拒", body, "公开级别不合法")
-    body = owner.post("/papers/new", {
-        "title": "外部负责人测试", "owner_person_id": "6",
-        "public_level": "INSTITUTE", "submission_status": "DRAFT",
-    })[1]
-    c.contains("新建论文外部负责人被拒", body, "内部人员")
     c.eq("校验失败不写入新论文", one("SELECT COUNT(*) AS n FROM paper")["n"], before_count)
 
     body = owner.post("/papers/new", {
-        "title": "第二部分测试论文", "owner_person_id": "1",
+        "title": "第二部分测试论文", "owner_person_id": "2",
         "public_level": "INSTITUTE", "submission_status": "DRAFT",
     })[1]
     c.contains("新建论文成功", body, "论文已创建")
     new_paper = one("SELECT * FROM paper WHERE title = '第二部分测试论文'")
     paper_id = new_paper["paper_id"]
     c.ok("新建论文写入数据库", new_paper is not None)
+    c.eq("新建论文始终以当前登录账号为负责人",
+         new_paper["owner_person_id"], 1)
 
     # ------------------------------------------------------------------ 作者名单
     body = owner.get("/papers/%d/authors" % paper_id)[1]
@@ -168,13 +166,6 @@ def run():
          "论文与材料" in body and "当前账号无权查看该论文" not in body)
     c.eq("编辑页转交负责人写入数据库",
          one("SELECT owner_person_id FROM paper WHERE paper_id=%s", (hidden_paper,))["owner_person_id"], 2)
-
-    body = owner.post("/papers/new", {
-        "title": "创建后不可见测试", "owner_person_id": "2",
-        "public_level": "PROJECT", "submission_status": "DRAFT",
-    })[1]
-    c.ok("创建论文后无可见权时返回论文列表",
-         "论文已创建" in body and "论文与材料" in body and "当前账号无权查看该论文" not in body)
 
     # ------------------------------------------------------------------ 独立稿件引用入口与新发起入口
     before_batches = one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"]

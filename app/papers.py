@@ -285,17 +285,13 @@ def reassign_owner(paper_id):
 @bp.route("/papers/new", methods=("GET", "POST"))
 @login_required
 def new_paper():
-    """创建论文项目：负责人由本所人员中选择，作者名单在创建后维护。"""
+    """创建论文项目：当前登录账号自动作为负责人，作者名单在创建后维护。"""
     if not (has_role("AUTHOR_OWNER") or _is_admin()):
         return render_template("error.html", message="仅论文负责人或管理员可以创建论文项目。"), 403
-    persons = query(
-        """SELECT person_id, name, person_type, title_grade FROM person
-           WHERE institute_id = %s AND status = 'ACTIVE' AND person_type = 'INTERNAL'
-           ORDER BY person_id""",
-        (g.user["institute_id"],),
-    )
+    if g.user["person_type"] != "INTERNAL" or g.user["person_status"] != "ACTIVE":
+        return render_template("error.html", message="仅本所在职内部人员可以创建论文项目。"), 403
     if request.method == "GET":
-        return render_template("paper_new.html", persons=persons, form={})
+        return render_template("paper_new.html", form={})
 
     form = {
         "title": (request.form.get("title") or "").strip(),
@@ -306,7 +302,6 @@ def new_paper():
         "submission_status": request.form.get("submission_status") or "DRAFT",
         "doi": (request.form.get("doi") or "").strip(),
         "public_level": request.form.get("public_level") or "INSTITUTE",
-        "owner_person_id": request.form.get("owner_person_id", type=int),
     }
     errors = []
     if not form["title"]:
@@ -327,20 +322,17 @@ def new_paper():
         errors.append("投稿状态不合法。")
     if form["public_level"] not in ("PUBLIC", "INSTITUTE", "PROJECT", "CUSTOM"):
         errors.append("公开级别不合法。")
-    if not form["owner_person_id"] or not any(
-            p["person_id"] == form["owner_person_id"] for p in persons):
-        errors.append("请选择本所在职内部人员作为论文负责人。")
     if errors:
         for message in errors:
             flash(message, "error")
-        return render_template("paper_new.html", persons=persons, form=form)
+        return render_template("paper_new.html", form=form)
 
     try:
         paper_id = execute(
             """INSERT INTO paper (institute_id, owner_person_id, title, abstract, keywords,
                                   research_field, venue, submission_status, doi, public_level)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-            (g.user["institute_id"], form["owner_person_id"], form["title"],
+            (g.user["institute_id"], g.user["person_id"], form["title"],
              form["abstract"] or None, form["keywords"] or None,
              form["research_field"] or None, form["venue"] or None,
              form["submission_status"], form["doi"] or None,
@@ -348,7 +340,7 @@ def new_paper():
         )
     except pymysql.MySQLError:
         flash("保存失败，请检查输入长度或负责人状态后重试。", "error")
-        return render_template("paper_new.html", persons=persons, form=form)
+        return render_template("paper_new.html", form=form)
     created = get_paper(paper_id)
     if created and can_view_paper(created):
         flash("论文已创建，请继续维护作者名单并上传材料。", "success")

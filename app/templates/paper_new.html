@@ -66,15 +66,9 @@
         </div>
       </div>
       <div class="field">
-        <label for="owner_person_id">负责人 *</label>
-        <select class="select" id="owner_person_id" name="owner_person_id" required>
-          {% for p in persons %}
-          <option value="{{ p.person_id }}" {% if (f.get('owner_person_id') or g.user.person_id) == p.person_id %}selected{% endif %}>
-            {{ p.name }}（{{ p.title_grade or p.person_type }}）
-          </option>
-          {% endfor %}
-        </select>
-        <div class="small subtle" style="margin-top:4px">负责人必须是本所在职内部人员（外部合作者可以作为作者，但不能担任负责人）；负责人是否计入作者名单由作者维护页决定。</div>
+        <label>负责人</label>
+        <div><b>{{ g.user.name }}</b>（当前登录账号，自动作为负责人）</div>
+        <div class="small subtle" style="margin-top:4px">创建论文时当前账号自动成为负责人；如需交接，由本所管理员在论文概览中变更。负责人是否计入作者名单由作者维护页决定。</div>
       </div>
       <button class="btn btn-primary" type="submit">创建论文</button>
     </form>
