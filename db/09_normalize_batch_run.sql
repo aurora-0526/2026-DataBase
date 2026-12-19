@@ -1,10 +1,26 @@
--- 仅旧库升级一次。先备份并暂停写入，成功后重新导入 05_procedures.sql。
+-- 仅用于尚未执行过本脚本的旧库，且只执行一次。先备份并暂停写入。
+-- 前置：已执行 10_review_decider.sql 并导入 06_triggers.sql；成功后导入 05_procedures.sql。
+-- 已执行过 09 的库请直接跳过：batch_run 已没有 code_version_id/data_version_id，
+-- 重跑会读取已删除的列；本脚本的守卫会报错并拒绝继续，不修改任何数据。
 USE paper_hj;
 
 DROP PROCEDURE IF EXISTS migrate_batch_run_versions;
 DELIMITER $$
 CREATE PROCEDURE migrate_batch_run_versions()
 BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=DATABASE() AND table_name='batch_run'
+          AND column_name='code_version_id'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=DATABASE() AND table_name='batch_run'
+          AND column_name='data_version_id'
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT='batch_run 已无旧版本列，说明 09 已执行或结构不符；请跳过本脚本并核对数据库结构。';
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1 FROM information_schema.triggers
         WHERE trigger_schema=DATABASE() AND event_object_table='experiment_run'

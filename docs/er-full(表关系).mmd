@@ -142,6 +142,7 @@ erDiagram
         bigint review_id PK "审核记录ID"
         bigint batch_id FK "批次（唯一，1:1）"
         bigint reviewer_person_id FK "受理管理员"
+        bigint decider_person_id FK "结论管理员（通过/退回时填写）"
         datetime submitted_at "负责人提交时间"
         datetime accepted_at "管理员受理时间"
         enum decision "PASS / RETURN"

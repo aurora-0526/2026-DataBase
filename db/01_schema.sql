@@ -286,6 +286,7 @@ CREATE TABLE review (
   review_id          BIGINT   NOT NULL AUTO_INCREMENT,
   batch_id           BIGINT   NOT NULL COMMENT '一个批次一条审核记录',
   reviewer_person_id BIGINT   NULL COMMENT '受理管理员（受理时填写）',
+  decider_person_id  BIGINT   NULL COMMENT '作出审核结论的管理员（通过/退回时填写）',
   submitted_at       DATETIME NOT NULL COMMENT '负责人提交时间',
   accepted_at        DATETIME NULL     COMMENT '管理员受理时间',
   decision           ENUM('PASS','RETURN') NULL COMMENT '通过/退回，受理后填写',
@@ -295,8 +296,12 @@ CREATE TABLE review (
   UNIQUE KEY uk_review_batch (batch_id),
   CONSTRAINT fk_review_batch    FOREIGN KEY (batch_id)           REFERENCES batch (batch_id),
   CONSTRAINT fk_review_reviewer FOREIGN KEY (reviewer_person_id) REFERENCES person (person_id),
+  CONSTRAINT fk_review_decider  FOREIGN KEY (decider_person_id)  REFERENCES person (person_id),
   CONSTRAINT ck_review_decision CHECK ((decision IS NULL AND decided_at IS NULL)
                                     OR (decision IS NOT NULL AND decided_at IS NOT NULL)),
+  -- 受理人与结论人可以不同；作出结论时必须留下结论人
+  CONSTRAINT ck_review_decider CHECK ((decision IS NULL AND decider_person_id IS NULL)
+                                   OR (decision IS NOT NULL AND decider_person_id IS NOT NULL)),
   -- 退回必须写明意见，否则作者无从修改
   CONSTRAINT ck_review_return_comment CHECK (decision IS NULL OR decision <> 'RETURN' OR comment IS NOT NULL),
   -- 时间顺序：提交 ≤ 受理 ≤ 结论

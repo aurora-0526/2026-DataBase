@@ -1,5 +1,5 @@
 """按稿件维护引用，按批次冻结实际运行和版本。"""
-from .db import BusinessError, query, tx
+from .db import BusinessError, query, retry_on_deadlock, tx
 from .services import materials, experiments_of
 
 
@@ -37,6 +37,7 @@ def _text(form, key, default, limit=500):
     return value or None
 
 
+@retry_on_deadlock
 def save_selection(paper_id, person_id, form):
     """串行化同论文的名单和批次操作。任何检查失败时保留原稿件引用。"""
     manuscript = int(form.get("paper_version_id") or 0)
@@ -45,8 +46,7 @@ def save_selection(paper_id, person_id, form):
     if not manuscript or not selected:
         raise BusinessError("请选择稿件并至少勾选一项实验结果。")
     with tx() as db, db.cursor() as cur:
-        # 权限读取在事务前完成，重新建立一致性视图，先锁论文再读取当前名单与引用。
-        db.begin()
+        # tx() 已重新 BEGIN 并建立新事务视图；先锁论文，再读取当前名单与引用。
         cur.execute("SELECT * FROM paper WHERE paper_id=%s FOR UPDATE", (paper_id,))
         paper = cur.fetchone()
         if not paper or paper["owner_person_id"] != person_id:

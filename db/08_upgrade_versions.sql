@@ -1,4 +1,6 @@
 -- 仅用于从 aeae3ba 升级一次，先备份。遇到重复存储路径须先核对实际文件，禁止自动覆盖。
+-- 本脚本只补 Tables/索引与数据；之后按 docs/部署说明.md 的旧库路径执行
+-- 10_review_decider.sql → 06_triggers.sql → 09_normalize_batch_run.sql → 05_procedures.sql。
 USE paper_hj;
 ALTER TABLE material_version ADD UNIQUE KEY uk_storage_key (storage_key);
 
@@ -42,4 +44,6 @@ JOIN (SELECT batch_id, MIN(version_id) vid FROM batch_material
   ON pv.batch_id=br.batch_id;
 SELECT b.batch_id,b.status FROM batch b WHERE NOT EXISTS
   (SELECT 1 FROM batch_result r WHERE r.batch_id=b.batch_id);
--- 接着导入 06_triggers.sql、09_normalize_batch_run.sql 和 05_procedures.sql。无法还原的旧批次保留原状。
+-- 接着依次执行 10_review_decider.sql、06_triggers.sql、09_normalize_batch_run.sql
+-- （仅在尚未执行过 09 时）和 05_procedures.sql。无法还原的旧批次保留原状。
+-- 新版 06 的审核触发器引用 review.decider_person_id，所以 10 必须在 06 之前。

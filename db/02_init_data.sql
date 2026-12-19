@@ -243,8 +243,8 @@ INSERT INTO confirmation_log (batch_id, person_id, action, from_status, to_statu
 
 -- ---------------------------------------------------------------- 审核
 -- B1 已退回：提交 → 受理 → 退回
-INSERT INTO review (review_id, batch_id, reviewer_person_id, submitted_at, accepted_at, decision, comment, decided_at) VALUES
-(1, 1, 5, '2026-11-11 17:42:00', '2026-11-12 09:10:00', 'RETURN',
+INSERT INTO review (review_id, batch_id, reviewer_person_id, decider_person_id, submitted_at, accepted_at, decision, comment, decided_at) VALUES
+(1, 1, 5, 5, '2026-11-11 17:42:00', '2026-11-12 09:10:00', 'RETURN',
  '请补充操作系统版本和显卡型号', '2026-11-13 10:05:00');
 
 -- ---------------------------------------------------------------- 共享授权
