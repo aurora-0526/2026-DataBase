@@ -169,7 +169,7 @@ def paper_detail(paper_id):
     owner_candidates = query(
         """SELECT person_id, name, title_grade, person_type
            FROM person
-           WHERE institute_id = %s AND status = 'ACTIVE'
+           WHERE institute_id = %s AND status = 'ACTIVE' AND person_type = 'INTERNAL'
            ORDER BY person_id""",
         (paper["institute_id"],),
     ) if admin_here else []
@@ -244,13 +244,14 @@ def reassign_owner(paper_id):
                 raise BusinessError("论文不存在。")
             cur.execute(
                 """SELECT person_id, name FROM person
-                   WHERE person_id = %s AND institute_id = %s AND status = 'ACTIVE'
+                   WHERE person_id = %s AND institute_id = %s
+                     AND status = 'ACTIVE' AND person_type = 'INTERNAL'
                    FOR SHARE""",
                 (new_owner_id, paper["institute_id"]),
             )
             new_owner = cur.fetchone()
             if not new_owner:
-                raise BusinessError("新负责人必须是本所在职人员。")
+                raise BusinessError("新负责人必须是本所在职内部人员。")
             if row["owner_person_id"] == new_owner_id:
                 flash("负责人未变化。", "info")
                 return redirect(url_for("papers.paper_detail", paper_id=paper_id))
@@ -283,7 +284,8 @@ def new_paper():
         return render_template("error.html", message="仅论文负责人或管理员可以创建论文项目。"), 403
     persons = query(
         """SELECT person_id, name, person_type, title_grade FROM person
-           WHERE institute_id = %s AND status = 'ACTIVE' ORDER BY person_id""",
+           WHERE institute_id = %s AND status = 'ACTIVE' AND person_type = 'INTERNAL'
+           ORDER BY person_id""",
         (g.user["institute_id"],),
     )
     if request.method == "GET":
@@ -321,7 +323,7 @@ def new_paper():
         errors.append("公开级别不合法。")
     if not form["owner_person_id"] or not any(
             p["person_id"] == form["owner_person_id"] for p in persons):
-        errors.append("请选择本所人员作为论文负责人。")
+        errors.append("请选择本所在职内部人员作为论文负责人。")
     if errors:
         for message in errors:
             flash(message, "error")
@@ -356,7 +358,7 @@ def edit_paper(paper_id):
         return render_template("error.html", message="仅论文负责人可以维护论文信息。"), 403
     persons = query(
         """SELECT person_id, name, title_grade, person_type, status
-           FROM person WHERE institute_id = %s
+           FROM person WHERE institute_id = %s AND person_type = 'INTERNAL'
            ORDER BY status = 'ACTIVE' DESC, person_id""",
         (paper["institute_id"],),
     )
@@ -395,7 +397,7 @@ def edit_paper(paper_id):
         errors.append("公开级别不合法。")
     active_ids = {p["person_id"] for p in persons if p["status"] == "ACTIVE"}
     if not form["owner_person_id"] or form["owner_person_id"] not in active_ids:
-        errors.append("负责人必须是本所在职人员。")
+        errors.append("负责人必须是本所在职内部人员。")
     if errors:
         for message in errors:
             flash(message, "error")
