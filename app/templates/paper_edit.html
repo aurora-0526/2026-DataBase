@@ -10,14 +10,14 @@
     <p class="page-desc">维护论文元数据、公开级别与负责人；已有批次快照与归档不受影响。</p>
   </div>
   <div class="card-actions">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id) }}">返回论文详情</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id) }}">返回论文详情</a>
   </div>
 </div>
 
 <div class="card">
   <div class="card-head"><div class="card-title">📘 论文信息</div></div>
   <div class="card-body">
-    <form method="post" action="{{ url_for('main.edit_paper', paper_id=paper.paper_id) }}">
+    <form method="post" action="{{ url_for('papers.edit_paper', paper_id=paper.paper_id) }}">
       <div class="field">
         <label for="title">标题 *</label>
         <input class="input" id="title" name="title" maxlength="200" required

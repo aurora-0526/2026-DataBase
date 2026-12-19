@@ -9,14 +9,14 @@
     <p class="page-desc">创建后先维护作者名单，再上传论文与材料，最后发起批次确认。</p>
   </div>
   <div class="card-actions">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.papers') }}">返回论文列表</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('papers.papers') }}">返回论文列表</a>
   </div>
 </div>
 
 <div class="card">
   <div class="card-head"><div class="card-title">📘 论文信息</div></div>
   <div class="card-body">
-    <form method="post" action="{{ url_for('main.new_paper') }}">
+    <form method="post" action="{{ url_for('papers.new_paper') }}">
       <div class="field">
         <label for="title">标题 *</label>
         <input class="input" id="title" name="title" required placeholder="例如：面向多模态医学影像的弱监督分割方法研究">

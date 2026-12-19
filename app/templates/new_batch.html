@@ -5,7 +5,7 @@
   <div><div class="eyebrow">论文 #{{ paper.paper_id }} · {{ paper.public_level }}</div>
     <h1 class="page-title">核对汇交内容</h1><p class="page-desc">{{ paper.title }}</p>
   </div>
-  <a class="btn btn-ghost" href="{{ url_for('main.paper_detail',paper_id=paper.paper_id,tab='citations') }}">返回论文详情</a>
+  <a class="btn btn-ghost" href="{{ url_for('papers.paper_detail',paper_id=paper.paper_id,tab='citations') }}">返回论文详情</a>
 </div>
 {% if not papers %}
 <div class="card empty">请先在「材料版本」中上传论文稿。</div>
@@ -20,7 +20,7 @@
   </form>
   <p class="hint">切换前请先保存引用。{% if has_refs %}已载入本稿件保存的引用。{% else %}本稿件还没有引用，已预选成功运行的结果，请取消未使用的结果。{% endif %}</p>
 </div></div>
-<form method="post" action="{{ url_for('main.do_new_batch',paper_id=paper.paper_id) }}">
+<form method="post" action="{{ url_for('papers.do_new_batch',paper_id=paper.paper_id) }}">
   <input type="hidden" name="paper_version_id" value="{{ manuscript }}">
   {% for run in runs %}
   <div class="card">

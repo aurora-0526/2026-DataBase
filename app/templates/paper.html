@@ -13,7 +13,7 @@
   <div class="card-actions">
     {% if batch %}<span class="badge {{ batch.status | status_class }}">{{ batch.status | status_label }}</span>{% endif %}
     {% if g.user.person_id == paper.owner_person_id %}
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.edit_paper', paper_id=paper.paper_id) }}">编辑论文信息</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('papers.edit_paper', paper_id=paper.paper_id) }}">编辑论文信息</a>
     {% endif %}
   </div>
 </div>
@@ -21,7 +21,7 @@
 <div class="tabs">
   {% for key, label in tabs %}
   <a class="tab {% if tab == key %}active{% endif %}"
-     href="{{ url_for('main.paper_detail', paper_id=paper.paper_id, tab=key) }}">{{ label }}</a>
+     href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab=key) }}">{{ label }}</a>
   {% endfor %}
 </div>
 
@@ -62,14 +62,14 @@
           <span style="width: {{ (confirmed_cnt / author_total * 100) | round | int if author_total else 0 }}%"></span>
         </div>
         <div class="row" style="margin-top:12px">
-          <a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_detail', batch_id=batch.batch_id) }}">查看批次详情</a>
-          <a class="btn btn-sm btn-ghost" href="{{ url_for('main.batch_list', paper_id=paper.paper_id) }}">该论文全部批次</a>
+          <a class="btn btn-sm btn-primary" href="{{ url_for('batches.batch_detail', batch_id=batch.batch_id) }}">查看批次详情</a>
+          <a class="btn btn-sm btn-ghost" href="{{ url_for('batches.batch_list', paper_id=paper.paper_id) }}">该论文全部批次</a>
         </div>
         <p class="hint" style="margin-top:8px">当前工作内容修改不会影响这一批已冻结的快照；需要送审时请到“汇交批次”中发起新一轮。</p>
       {% else %}
         <div class="empty">当前没有进行中的汇交批次。</div>
         <div class="row" style="margin-top:10px">
-          <a class="btn btn-sm btn-ghost" href="{{ url_for('main.batch_list', paper_id=paper.paper_id) }}">查看该论文的批次历史</a>
+          <a class="btn btn-sm btn-ghost" href="{{ url_for('batches.batch_list', paper_id=paper.paper_id) }}">查看该论文的批次历史</a>
         </div>
       {% endif %}
     </div>
@@ -81,7 +81,7 @@
 <div class="card"><div class="card-body"><b>本论文维护成员</b>
   <p class="hint">仅允许维护材料和登记实验。候选人需先由管理员分配维护角色。</p>
   {% for m in maintainers %}
-  <form class="row" action="{{ url_for('main.set_maintainer',paper_id=paper.paper_id) }}" method="post">
+  <form class="row" action="{{ url_for('papers.set_maintainer',paper_id=paper.paper_id) }}" method="post">
     {{ m.name }}<input type="hidden" name="person_id" value="{{ m.person_id }}">
     <button class="btn btn-sm btn-ghost" name="action" value="{{ 'remove' if m.assigned else 'grant' }}">{{ '撤销维护权' if m.assigned else '授予维护权' }}</button>
   </form>
@@ -95,7 +95,7 @@
       <div class="card-sub">论文当前作者名单{% if batch %}（修改会在后续新批次中生效，当前批次仍以冻结快照为准）{% endif %}</div>
     </div>
     {% if can_change_authors %}
-    <a class="btn btn-sm btn-ghost" href="{{ url_for('main.paper_authors_page', paper_id=paper.paper_id) }}">维护作者名单</a>
+    <a class="btn btn-sm btn-ghost" href="{{ url_for('papers.paper_authors_page', paper_id=paper.paper_id) }}">维护作者名单</a>
     {% endif %}
   </div>
   <div class="table-wrap">
@@ -131,7 +131,7 @@
   </div>
   <div class="card-body">
     <div class="grid two">
-      <form method="post" action="{{ url_for('main.upload_material', paper_id=paper.paper_id) }}"
+      <form method="post" action="{{ url_for('papers.upload_material', paper_id=paper.paper_id) }}"
             enctype="multipart/form-data">
         <div class="small subtle" style="margin-bottom:6px"><b>新建材料</b>（自动生成 V1）</div>
         <div class="field">
@@ -155,7 +155,7 @@
         <button class="btn btn-primary btn-sm" type="submit">新建并上传</button>
       </form>
 
-      <form method="post" action="{{ url_for('main.upload_material', paper_id=paper.paper_id) }}"
+      <form method="post" action="{{ url_for('papers.upload_material', paper_id=paper.paper_id) }}"
             enctype="multipart/form-data">
         <div class="small subtle" style="margin-bottom:6px"><b>为已有材料上传新版本</b></div>
         <div class="field">
@@ -227,7 +227,7 @@
     <div class="row">
       <span class="small muted">登记新的实验任务与运行，绑定本次实际使用的代码 / 数据 / 配置 / 日志版本。</span>
       <span class="spacer"></span>
-      <a class="btn btn-primary btn-sm" href="{{ url_for('main.new_experiment', paper_id=paper.paper_id) }}">＋ 登记实验</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('experiments.new_experiment', paper_id=paper.paper_id) }}">＋ 登记实验</a>
     </div>
   </div>
 </div>
@@ -271,7 +271,7 @@
       <tbody>
         {% for r in run.results %}
         <tr>
-          <td class="small"><a href="{{ url_for('main.trace',paper_id=paper.paper_id,result_id=r.result_id) }}">{{ r.file_name }}</a></td>
+          <td class="small"><a href="{{ url_for('experiments.trace',paper_id=paper.paper_id,result_id=r.result_id) }}">{{ r.file_name }}</a></td>
           <td><span class="badge blue">V{{ r.version_no }}</span></td>
           <td class="small">{% for ref in r.refs %}{{ ref.file_name }} V{{ ref.version_no }} · {{ ref.figure_no or '未标图号' }}<br>{% else %}{{ r.figure_no or '—' }}{% endfor %}</td>
           <td class="small">{{ r.metric_value or '—' }}</td>
@@ -301,7 +301,7 @@
     {% if not co or not co.papers %}
       <div class="empty">当前没有可查看的稿件引用；请先上传论文稿或确认有关版本的访问权限。</div>
     {% else %}
-      <form method="get" action="{{ url_for('main.paper_detail', paper_id=paper.paper_id) }}" class="row">
+      <form method="get" action="{{ url_for('papers.paper_detail', paper_id=paper.paper_id) }}" class="row">
         <input type="hidden" name="tab" value="citations">
         <label for="paper_version_id">论文稿件</label>
         <select class="select" name="paper_version_id" id="paper_version_id" style="flex:1" onchange="this.form.submit()">
@@ -327,7 +327,7 @@
           {% endif %}
         {% endfor %}
       {% else %}
-      <form method="post" action="{{ url_for('main.save_citations', paper_id=paper.paper_id) }}">
+      <form method="post" action="{{ url_for('papers.save_citations', paper_id=paper.paper_id) }}">
         <input type="hidden" name="paper_version_id" value="{{ co.manuscript }}">
         <input type="hidden" name="action" value="save">
         {% for run in co.runs %}

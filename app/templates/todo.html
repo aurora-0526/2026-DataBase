@@ -11,7 +11,7 @@
     </p>
   </div>
   <div class="card-actions">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.papers') }}">论文与材料</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('papers.papers') }}">论文与材料</a>
   </div>
 </div>
 
@@ -44,7 +44,7 @@
             {% elif b.my_status == 'DISPUTED' %}<span class="badge red">有异议</span>
             {% else %}<span class="badge orange">待确认</span>{% endif %}
           </td>
-          <td><a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_detail', batch_id=b.batch_id) }}">进入确认</a></td>
+          <td><a class="btn btn-sm btn-primary" href="{{ url_for('batches.batch_detail', batch_id=b.batch_id) }}">进入确认</a></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -72,7 +72,7 @@
           <td>{{ b.title }}</td>
           <td><span class="badge {{ b.status | status_class }}">{{ b.status | status_label }}</span></td>
           <td class="small">{{ b.confirmed_cnt }}/{{ b.author_total }}</td>
-          <td><a class="btn btn-sm btn-ghost" href="{{ url_for('main.batch_detail', batch_id=b.batch_id) }}">查看并提交</a></td>
+          <td><a class="btn btn-sm btn-ghost" href="{{ url_for('batches.batch_detail', batch_id=b.batch_id) }}">查看并提交</a></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -101,7 +101,7 @@
           <td><span class="badge {{ b.status | status_class }}">{{ b.status | status_label }}</span></td>
           <td class="small">{{ b.confirmed_cnt }}/{{ b.author_total }}</td>
           <td class="small muted">{{ b.submitted_at or '—' }}</td>
-          <td><a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_detail', batch_id=b.batch_id) }}">去审核</a></td>
+          <td><a class="btn btn-sm btn-primary" href="{{ url_for('batches.batch_detail', batch_id=b.batch_id) }}">去审核</a></td>
         </tr>
         {% endfor %}
       </tbody>

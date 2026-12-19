@@ -16,7 +16,7 @@
     <div class="row">
       {% for p in papers %}
       <a class="btn btn-sm {% if paper and p.paper_id == paper.paper_id %}btn-primary{% else %}btn-ghost{% endif %}"
-         href="{{ url_for('main.trace', paper_id=p.paper_id) }}">{{ p.title }}</a>
+         href="{{ url_for('experiments.trace', paper_id=p.paper_id) }}">{{ p.title }}</a>
       {% else %}
       <span class="hint">本研究所还没有论文。</span>
       {% endfor %}

@@ -18,7 +18,7 @@
     <div class="card-title">🔍 状态筛选</div>
   </div>
   <div class="card-body">
-    <form method="get" action="{{ url_for('main.board') }}" class="row" style="flex-wrap:wrap;gap:8px">
+    <form method="get" action="{{ url_for('batches.board') }}" class="row" style="flex-wrap:wrap;gap:8px">
       <select class="select" name="status" style="min-width:190px">
         <option value="">全部状态</option>
         {% for code, meta in status_options.items() %}
@@ -26,7 +26,7 @@
         {% endfor %}
       </select>
       <button class="btn btn-primary btn-sm" type="submit">应用筛选</button>
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('main.board') }}">重置</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('batches.board') }}">重置</a>
     </form>
   </div>
 </div>
@@ -46,7 +46,7 @@
         <tr>
           <td><b>#{{ r.batch_id }}</b><div class="small subtle">第 {{ r.round_no }} 轮</div></td>
           <td>
-            <a href="{{ url_for('main.paper_detail', paper_id=r.paper_id) }}"><b>{{ r.title }}</b></a>
+            <a href="{{ url_for('papers.paper_detail', paper_id=r.paper_id) }}"><b>{{ r.title }}</b></a>
             <div class="small subtle">{{ r.public_level }}</div>
           </td>
           <td><span class="badge {{ r.status | status_class }}">{{ r.status | status_label }}</span></td>
@@ -64,11 +64,11 @@
           </td>
           <td>
             {% if r.status in ('PENDING_AUTHORS', 'READY_TO_SUBMIT') %}
-            <a class="btn btn-sm btn-ghost" href="{{ url_for('main.batch_detail', batch_id=r.batch_id) }}">查看批次</a>
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('batches.batch_detail', batch_id=r.batch_id) }}">查看批次</a>
             {% elif r.status in ('PENDING_REVIEW', 'IN_REVIEW') %}
-            <a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_detail', batch_id=r.batch_id) }}">去审核</a>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('batches.batch_detail', batch_id=r.batch_id) }}">去审核</a>
             {% else %}
-            <a class="btn btn-sm btn-ghost" href="{{ url_for('main.paper_detail', paper_id=r.paper_id) }}">查看详情</a>
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('papers.paper_detail', paper_id=r.paper_id) }}">查看详情</a>
             {% endif %}
           </td>
         </tr>

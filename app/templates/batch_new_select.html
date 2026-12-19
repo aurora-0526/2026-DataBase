@@ -9,7 +9,7 @@
     <p class="page-desc">只有论文负责人可以发起新一轮汇交；每篇论文同一时间只能有一个未结束批次。</p>
   </div>
   <div class="card-actions">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.batch_list') }}">返回批次列表</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('batches.batch_list') }}">返回批次列表</a>
   </div>
 </div>
 
@@ -37,9 +37,9 @@
           </td>
           <td>
             {% if p.open_batch_id %}
-              <a class="btn btn-sm btn-ghost" href="{{ url_for('main.batch_detail', batch_id=p.open_batch_id) }}">查看当前批次</a>
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('batches.batch_detail', batch_id=p.open_batch_id) }}">查看当前批次</a>
             {% else %}
-              <a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_new', paper_id=p.paper_id) }}">选择并核对本轮内容</a>
+              <a class="btn btn-sm btn-primary" href="{{ url_for('papers.batch_new', paper_id=p.paper_id) }}">选择并核对本轮内容</a>
             {% endif %}
           </td>
         </tr>

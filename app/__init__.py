@@ -31,13 +31,16 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
 
-    from . import auth, db, main, people, security, sharing
+    from . import auth, batches, db, experiments, main, papers, people, security, sharing
 
     db.init_app(app)
     security.register(app)
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(main.bp)
+    app.register_blueprint(papers.bp)
+    app.register_blueprint(batches.bp)
+    app.register_blueprint(experiments.bp)
     app.register_blueprint(sharing.bp)
     app.register_blueprint(people.bp)
 

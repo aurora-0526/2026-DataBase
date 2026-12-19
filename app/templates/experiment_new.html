@@ -9,14 +9,14 @@
     <p class="page-desc">运行必须绑定本次实际使用的代码版本与数据版本；发起确认前请登记完整的运行时间、参数、软硬件环境、配置、日志与结果。</p>
   </div>
   <div class="card-actions">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id, tab='experiments') }}">返回实验页</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='experiments') }}">返回实验页</a>
   </div>
 </div>
 
 <div class="card">
   <div class="card-head"><div class="card-title">🧪 实验信息</div></div>
   <div class="card-body">
-    <form method="post" action="{{ url_for('main.new_experiment', paper_id=paper.paper_id) }}">
+    <form method="post" action="{{ url_for('experiments.new_experiment', paper_id=paper.paper_id) }}">
       <div class="field">
         <label for="task_id">所属任务</label>
         <select class="select" id="task_id" name="task_id" onchange="document.getElementById('new-task').hidden=!!this.value">

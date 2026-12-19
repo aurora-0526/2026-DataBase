@@ -108,6 +108,42 @@ def _internal_active_same_institute(institute_id):
     )
 
 
+def is_admin():
+    """当前登录账号是否具有研究所管理员角色。"""
+    user = _user()
+    return bool(user and has_role("ADMIN"))
+
+
+def same_institute(paper):
+    """对象所属研究所是否与当前登录账号一致。"""
+    user = _user()
+    return bool(paper and user and paper["institute_id"] == user["institute_id"])
+
+
+def is_owner(paper_id):
+    """当前登录账号是否为指定论文的负责人。"""
+    user = _user()
+    if not user:
+        return False
+    return query(
+        "SELECT 1 FROM paper WHERE paper_id = %s AND owner_person_id = %s",
+        (paper_id, user["person_id"]),
+        one=True,
+    ) is not None
+
+
+def can_edit_material(paper):
+    """材料维护权限：本所 + 负责人 / 管理员 / 授权维护成员。"""
+    user = _user()
+    if not paper or not user or not same_institute(paper):
+        return False
+    return (
+        paper["owner_person_id"] == user["person_id"]
+        or is_admin()
+        or is_maintainer(paper["paper_id"])
+    )
+
+
 def can_view_paper(paper):
     """论文详情/作者名单等页面级访问入口。"""
     user = _user()

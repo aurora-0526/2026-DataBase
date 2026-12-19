@@ -12,8 +12,8 @@
   <div class="card-actions">
     <span class="badge {{ batch.status | status_class }}">{{ batch.status | status_label }}</span>
     {% if batch.ended_at %}<span class="badge gray">已结束</span>{% else %}<span class="badge blue">进行中</span>{% endif %}
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.batch_list', paper_id=batch.paper_id) }}">该论文批次</a>
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.batch_list') }}">全部批次</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('batches.batch_list', paper_id=batch.paper_id) }}">该论文批次</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('batches.batch_list') }}">全部批次</a>
   </div>
 </div>
 
@@ -114,16 +114,16 @@
     {% if editable %}
     <div class="row" style="margin-top:10px">
       {% if mine != 'CONFIRMED' %}
-      <form method="post" action="{{ url_for('main.do_confirm', batch_id=batch.batch_id) }}">
+      <form method="post" action="{{ url_for('batches.do_confirm', batch_id=batch.batch_id) }}">
         <button class="btn btn-primary" type="submit">确认本批次内容</button>
       </form>
       {% endif %}
       {% if mine == 'CONFIRMED' %}
-      <form method="post" action="{{ url_for('main.do_withdraw_confirm', batch_id=batch.batch_id) }}">
+      <form method="post" action="{{ url_for('batches.do_withdraw_confirm', batch_id=batch.batch_id) }}">
         <button class="btn btn-ghost" type="submit">撤回确认</button>
       </form>
       {% endif %}
-      <form method="post" action="{{ url_for('main.do_dispute', batch_id=batch.batch_id) }}" class="row" style="flex:1">
+      <form method="post" action="{{ url_for('batches.do_dispute', batch_id=batch.batch_id) }}" class="row" style="flex:1">
         <input class="input" name="reason" placeholder="提出异议的理由（至少 4 个字）" style="flex:1; min-width:220px">
         <button class="btn btn-danger" type="submit">提出异议</button>
       </form>
@@ -152,19 +152,19 @@
       <div class="hint">本批次已结束，不能再次提交或撤回。</div>
       <div class="row" style="margin-top:10px">
         {% if open_batch %}
-        <a class="btn btn-ghost" href="{{ url_for('main.batch_detail', batch_id=open_batch.batch_id) }}">查看当前进行中的批次</a>
+        <a class="btn btn-ghost" href="{{ url_for('batches.batch_detail', batch_id=open_batch.batch_id) }}">查看当前进行中的批次</a>
         {% else %}
-        <a class="btn btn-primary" href="{{ url_for('main.batch_new', paper_id=batch.paper_id) }}">发起新一轮汇交</a>
+        <a class="btn btn-primary" href="{{ url_for('papers.batch_new', paper_id=batch.paper_id) }}">发起新一轮汇交</a>
         {% endif %}
       </div>
     {% else %}
       <div class="row">
-        <form method="post" action="{{ url_for('main.do_submit', batch_id=batch.batch_id) }}">
+        <form method="post" action="{{ url_for('batches.do_submit', batch_id=batch.batch_id) }}">
           <button class="btn btn-primary" type="submit"
             {% if not all_confirmed or batch.status != 'READY_TO_SUBMIT' %}disabled{% endif %}>提交审核</button>
         </form>
         {% if batch.status in ('PENDING_AUTHORS', 'READY_TO_SUBMIT', 'PENDING_REVIEW') %}
-        <form method="post" action="{{ url_for('main.do_withdraw_batch', batch_id=batch.batch_id) }}" class="row" style="flex:1">
+        <form method="post" action="{{ url_for('batches.do_withdraw_batch', batch_id=batch.batch_id) }}" class="row" style="flex:1">
           <input class="input" name="reason" placeholder="整体撤回的原因（至少 4 个字）" style="flex:1; min-width:220px">
           <button class="btn btn-danger" type="submit">整体撤回本批次</button>
         </form>
@@ -192,17 +192,17 @@
       <div class="hint">本批次已结束，不能再次受理、通过或退回。</div>
     {% else %}
       <div class="row">
-        <form method="post" action="{{ url_for('main.do_accept', batch_id=batch.batch_id) }}">
+        <form method="post" action="{{ url_for('batches.do_accept', batch_id=batch.batch_id) }}">
           <button class="btn btn-ghost" type="submit"
             {% if batch.status != 'PENDING_REVIEW' or not all_confirmed %}disabled{% endif %}>受理</button>
         </form>
-        <form method="post" action="{{ url_for('main.do_pass', batch_id=batch.batch_id) }}">
+        <form method="post" action="{{ url_for('batches.do_pass', batch_id=batch.batch_id) }}">
           <button class="btn btn-green" type="submit"
             {% if batch.status != 'IN_REVIEW' %}disabled{% endif %}>通过并归档</button>
         </form>
       </div>
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:16px 0">
-      <form method="post" action="{{ url_for('main.do_return', batch_id=batch.batch_id) }}">
+      <form method="post" action="{{ url_for('batches.do_return', batch_id=batch.batch_id) }}">
         <div class="field">
           <label for="comment">退回意见（至少 4 个字）</label>
           <textarea class="textarea" id="comment" name="comment" placeholder="例如：运行环境缺少关键软件版本，请补充 CUDA 与 PyTorch 版本"></textarea>

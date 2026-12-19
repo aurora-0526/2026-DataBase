@@ -10,13 +10,13 @@
   </div>
   {% if can_initiate %}
   <div class="card-actions">
-    <a class="btn btn-primary btn-sm" href="{{ url_for('main.batch_new') }}">＋ 发起新一轮汇交</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('papers.batch_new') }}">＋ 发起新一轮汇交</a>
   </div>
   {% endif %}
 </div>
 
 {% if paper_id %}
-<div class="banner blue">当前仅显示论文 #{{ paper_id }} 的批次。<a href="{{ url_for('main.batch_list') }}">查看全部批次</a></div>
+<div class="banner blue">当前仅显示论文 #{{ paper_id }} 的批次。<a href="{{ url_for('batches.batch_list') }}">查看全部批次</a></div>
 {% endif %}
 
 <div class="card">
@@ -38,7 +38,7 @@
           <td><b>#{{ b.batch_id }}</b><div class="small subtle">第 {{ b.round_no }} 轮</div></td>
           <td>
             {% if b.paper_viewable %}
-            <a href="{{ url_for('main.paper_detail', paper_id=b.paper_id) }}"><b>{{ b.title }}</b></a>
+            <a href="{{ url_for('papers.paper_detail', paper_id=b.paper_id) }}"><b>{{ b.title }}</b></a>
             {% else %}
             <b>{{ b.title }}</b>
             <div class="small subtle">当前账号无权打开论文项目页，仅可查看本批次快照</div>
@@ -57,7 +57,7 @@
           </td>
           <td class="small muted">{{ b.initiated_at or '—' }}<br>{{ b.ended_at or '—' }}</td>
           <td>
-            <a class="btn btn-sm btn-primary" href="{{ url_for('main.batch_detail', batch_id=b.batch_id) }}">{{ b.action_label }}</a>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('batches.batch_detail', batch_id=b.batch_id) }}">{{ b.action_label }}</a>
           </td>
         </tr>
         {% else %}

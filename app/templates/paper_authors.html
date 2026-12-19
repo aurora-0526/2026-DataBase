@@ -9,7 +9,7 @@
     <p class="page-desc">填写作者顺序（留空表示不是作者）；通讯作者可多选。修改只影响后续批次，已冻结批次的作者快照保持不变。</p>
   </div>
   <div class="card-actions">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.paper_detail', paper_id=paper.paper_id, tab='authors') }}">返回详情</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='authors') }}">返回详情</a>
   </div>
 </div>
 
@@ -22,7 +22,7 @@
     <table class="table">
       <thead><tr><th>姓名</th><th>类别</th><th>工号 / 学号</th><th>作者顺序</th><th>通讯作者</th><th>单位</th></tr></thead>
       <tbody>
-        <form method="post" action="{{ url_for('main.paper_authors_page', paper_id=paper.paper_id) }}">
+        <form method="post" action="{{ url_for('papers.paper_authors_page', paper_id=paper.paper_id) }}">
         {% for p in persons %}
         <tr>
           <td>

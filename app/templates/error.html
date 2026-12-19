@@ -12,7 +12,7 @@
     <p class="auth-sub">{{ message }}</p>
     {% if g.user %}
       <a class="btn btn-primary" href="{{ url_for('main.todo') }}">返回我的待办</a>
-      <a class="btn btn-ghost" href="{{ url_for('main.batch_list') }}">查看我的汇交批次</a>
+      <a class="btn btn-ghost" href="{{ url_for('batches.batch_list') }}">查看我的汇交批次</a>
     {% else %}
       <a class="btn btn-primary" href="{{ url_for('auth.login') }}">去登录</a>
     {% endif %}

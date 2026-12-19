@@ -10,7 +10,7 @@
   </div>
   {% if 'AUTHOR_OWNER' in g.roles or 'ADMIN' in g.roles %}
   <div class="card-actions">
-    <a class="btn btn-primary btn-sm" href="{{ url_for('main.new_paper') }}">＋ 新建论文</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('papers.new_paper') }}">＋ 新建论文</a>
   </div>
   {% endif %}
 </div>
@@ -22,7 +22,7 @@
     </div>
   </div>
   <div class="card-body">
-    <form method="get" action="{{ url_for('main.papers') }}" class="row" style="flex-wrap:wrap;gap:8px">
+    <form method="get" action="{{ url_for('papers.papers') }}" class="row" style="flex-wrap:wrap;gap:8px">
       <input class="input" name="q" value="{{ filters.q }}" placeholder="标题或关键词" style="min-width:180px">
       <select class="select" name="owner_id" style="min-width:150px">
         <option value="">全部负责人</option>
@@ -44,7 +44,7 @@
         {% endfor %}
       </select>
       <button class="btn btn-primary btn-sm" type="submit">筛选</button>
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('main.papers') }}">重置</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('papers.papers') }}">重置</a>
     </form>
   </div>
 </div>
@@ -78,7 +78,7 @@
           <td class="small">
             {% if p.batch_id %}{{ p.confirmed_cnt }}/{{ p.author_total }}{% else %}—{% endif %}
           </td>
-          <td><a class="btn btn-sm btn-ghost" href="{{ url_for('main.paper_detail', paper_id=p.paper_id) }}">查看详情</a></td>
+          <td><a class="btn btn-sm btn-ghost" href="{{ url_for('papers.paper_detail', paper_id=p.paper_id) }}">查看详情</a></td>
         </tr>
         {% else %}
         <tr><td colspan="6"><div class="empty">还没有论文。</div></td></tr>
