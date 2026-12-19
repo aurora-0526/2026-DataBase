@@ -42,7 +42,10 @@ MATERIAL_TYPES = (
 )
 ALLOWED_EXT = {
     ".pdf", ".doc", ".docx", ".zip", ".tar", ".gz", ".csv", ".yaml", ".yml",
-    ".log", ".txt", ".json", ".png", ".jpg", ".jpeg",
+    ".log", ".txt", ".json", ".md", ".png", ".jpg", ".jpeg",
+    # 代码与配置类材料
+    ".py", ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp",
+    ".java", ".js", ".ts", ".sh", ".sql", ".ipynb", ".r", ".m", ".go", ".rs",
 }
 
 
@@ -419,6 +422,9 @@ def paper_authors_page(paper_id):
         if len({r[0] for r in rows}) != len(rows):
             flash("同一作者不能重复。", "error")
             return redirect(url_for("papers.paper_authors_page", paper_id=paper_id))
+        if used_orders != set(range(1, len(rows) + 1)):
+            flash("作者顺序必须从 1 开始连续，不能跳号。", "error")
+            return redirect(url_for("papers.paper_authors_page", paper_id=paper_id))
         with tx() as db, db.cursor() as cur:
             cur.execute("SELECT paper_id FROM paper WHERE paper_id=%s FOR UPDATE", (paper_id,))
             cur.execute("SELECT person_id FROM person WHERE institute_id=%s AND status='ACTIVE' FOR SHARE",
@@ -446,8 +452,14 @@ def paper_authors_page(paper_id):
         row["person_id"]: row
         for row in query("SELECT * FROM paper_author WHERE paper_id = %s", (paper_id,))
     }
+    institute = query(
+        "SELECT name FROM institute WHERE institute_id = %s",
+        (paper["institute_id"],), one=True,
+    )
+    default_affiliation = institute["name"] if institute else ""
     return render_template(
-        "paper_authors.html", paper=paper, persons=persons, current=current, can_edit=editable
+        "paper_authors.html", paper=paper, persons=persons, current=current,
+        can_edit=editable, default_affiliation=default_affiliation,
     )
 
 

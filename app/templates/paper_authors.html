@@ -43,7 +43,7 @@
           </td>
           <td>
             <input class="input" name="affiliation"
-                   value="{{ (current[p.person_id].affiliation or '') if p.person_id in current else '' }}"
+                   value="{{ (current[p.person_id].affiliation or default_affiliation) if p.person_id in current else default_affiliation }}"
                    {% if not can_edit %}disabled{% endif %}>
           </td>
         </tr>
