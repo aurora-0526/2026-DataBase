@@ -45,7 +45,8 @@
 │  ├─ test_exception.py          # 异常场景 8 条
 │  ├─ test_versions.py           # 版本快照、稿件引用和下载权限
 │  ├─ test_concurrency.py        # 送审 vs 撤回、重复提交、重复确认
-│  └─ run_all.py                 # 入口：python tests/run_all.py
+│  ├─ run_all.py                 # 主套件入口：python tests/run_all.py
+│  └─ part2/                     # 第二部分补充自动化测试（独立运行，不并入主 175 项）
 ├─ scripts/
 │  ├─ make_demo_files.py         # 生成演示材料占位文件（下载可演示）
 │  ├─ md_to_docx.py              # Markdown 转 Word（测试报告）
@@ -171,6 +172,7 @@ python tests/run_all.py main       # 只跑主流程
 - 每个套件开始前重建 `paper_hj` 并重新生成演示文件，测试互不影响、可重复执行。
 - 结果写入 `docs/测试结果.json` 与 `docs/测试结果.md`；详细报告见 `docs/测试报告.md`。
 - 当前规模：[175 项回归检查通过](docs/版本管理回归结果.md)（录入创建 24 / 主流程 61 / 异常 29 / 版本管理 52 / 并发 9）。
+- 第二部分补充自动化测试位于 `tests/part2/`，先启动服务后运行 `python tests/part2/run_part2.py`；当前 53 项，独立于主套件，测试前同样会重建 `paper_hj`。
 
 ## 七、第二阶段交付物
 

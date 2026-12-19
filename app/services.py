@@ -59,6 +59,7 @@ def list_papers(owner_id=None, author_id=None, batch_status=None, keyword=None):
         JOIN institute i ON i.institute_id = p.institute_id
         LEFT JOIN batch b ON b.paper_id = p.paper_id
             AND b.round_no = (SELECT MAX(b2.round_no) FROM batch b2 WHERE b2.paper_id = p.paper_id)
+        WHERE 1 = 1
     """
     args = []
     if owner_id:

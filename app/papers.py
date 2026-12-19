@@ -12,6 +12,7 @@ from werkzeug.datastructures import MultiDict
 from .access import (
     can_edit_material as _can_edit_material,
     can_view_paper,
+    can_view_version,
     filter_citation_options,
     filter_experiments,
     filter_material_rows,
@@ -156,15 +157,20 @@ def paper_detail(paper_id):
         paper_batches = list_batches(
             g.user["person_id"], g.user["institute_id"], _is_admin(), paper_id
         )
-    citation_count = query(
-        """SELECT COUNT(*) AS n
+    material_type_set = {row["material_type"] for row in material_rows if row["version_id"]}
+    citation_rows = query(
+        """SELECT pvr.paper_version_id, er.result_version_id
            FROM paper_version_result pvr
+           JOIN experiment_result er USING(result_id)
            JOIN material_version pv ON pv.version_id = pvr.paper_version_id
            JOIN material m ON m.material_id = pv.material_id
            WHERE m.paper_id = %s""",
-        (paper_id,), one=True,
-    )["n"]
-    material_type_set = {row["material_type"] for row in all_material_rows if row["version_id"]}
+        (paper_id,),
+    )
+    citation_count = sum(
+        1 for row in citation_rows
+        if can_view_version(row["paper_version_id"]) and can_view_version(row["result_version_id"])
+    )
     admin_here = _is_admin() and _same_institute(paper)
     owner_candidates = query(
         """SELECT person_id, name, title_grade, person_type
@@ -175,7 +181,7 @@ def paper_detail(paper_id):
     ) if admin_here else []
     setup = {
         "author_count": len(current_authors),
-        "material_version_count": sum(1 for row in all_material_rows if row["version_id"]),
+        "material_version_count": sum(1 for row in material_rows if row["version_id"]),
         "has_paper": any(t.startswith("PAPER_") for t in material_type_set),
         "has_code": "CODE" in material_type_set,
         "has_data": "RAW_DATA" in material_type_set,
@@ -343,8 +349,12 @@ def new_paper():
     except pymysql.MySQLError:
         flash("保存失败，请检查输入长度或负责人状态后重试。", "error")
         return render_template("paper_new.html", persons=persons, form=form)
-    flash("论文已创建，请继续维护作者名单并上传材料。", "success")
-    return redirect(url_for("papers.paper_detail", paper_id=paper_id, tab="authors"))
+    created = get_paper(paper_id)
+    if created and can_view_paper(created):
+        flash("论文已创建，请继续维护作者名单并上传材料。", "success")
+        return redirect(url_for("papers.paper_detail", paper_id=paper_id, tab="authors"))
+    flash("论文已创建；你当前不在该论文可见范围内，已返回论文列表。", "success")
+    return redirect(url_for("papers.papers"))
 
 
 @bp.route("/papers/<int:paper_id>/edit", methods=("GET", "POST"))
@@ -443,8 +453,12 @@ def edit_paper(paper_id):
     except pymysql.MySQLError:
         flash("保存失败，请检查输入长度或负责人状态后重试。", "error")
         return render_template("paper_edit.html", paper=paper, persons=persons, form=form)
+    updated = get_paper(paper_id)
     flash("论文信息已更新。", "success")
-    return redirect(url_for("papers.paper_detail", paper_id=paper_id))
+    if updated and can_view_paper(updated):
+        return redirect(url_for("papers.paper_detail", paper_id=paper_id))
+    flash("你已不再负责该论文且当前无权查看，已返回论文列表。", "info")
+    return redirect(url_for("papers.papers"))
 
 
 @bp.route("/papers/<int:paper_id>/citations", methods=("POST",))
@@ -531,7 +545,10 @@ def paper_authors_page(paper_id):
             cur.execute("SELECT paper_id FROM paper WHERE paper_id=%s FOR UPDATE", (paper_id,))
             cur.execute("SELECT person_id FROM person WHERE institute_id=%s AND status='ACTIVE' FOR SHARE",
                         (paper["institute_id"],))
-            if not {r[0] for r in rows} <= {r["person_id"] for r in cur.fetchall()}:
+            active_ids = {r["person_id"] for r in cur.fetchall()}
+            cur.execute("SELECT person_id FROM paper_author WHERE paper_id=%s FOR SHARE", (paper_id,))
+            existing_ids = {r["person_id"] for r in cur.fetchall()}
+            if not {r[0] for r in rows} <= (active_ids | existing_ids):
                 flash("请核对作者所属研究所和在所状态。", "error")
                 return redirect(url_for("papers.paper_authors_page", paper_id=paper_id))
             cur.execute("DELETE FROM paper_author WHERE paper_id=%s", (paper_id,))
@@ -546,9 +563,15 @@ def paper_authors_page(paper_id):
         return redirect(url_for("papers.paper_detail", paper_id=paper_id, tab="authors"))
 
     persons = query(
-        """SELECT person_id, name, employee_no, person_type, title_grade, institute_id
-           FROM person WHERE institute_id = %s AND status = 'ACTIVE' ORDER BY person_id""",
-        (paper["institute_id"],),
+        """SELECT p.person_id, p.name, p.employee_no, p.person_type, p.title_grade,
+                  p.institute_id, p.status
+           FROM person p
+           WHERE p.institute_id = %s
+             AND (p.status = 'ACTIVE'
+                  OR p.person_id IN (SELECT pa.person_id FROM paper_author pa
+                                     WHERE pa.paper_id = %s))
+           ORDER BY p.person_id""",
+        (paper["institute_id"], paper_id),
     )
     current = {
         row["person_id"]: row

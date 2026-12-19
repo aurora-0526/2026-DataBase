@@ -1,0 +1,253 @@
+# -*- coding: utf-8 -*-
+"""第二部分补充自动化测试：论文、作者、材料版本与批次冻结相关改动。"""
+from urllib.parse import quote
+
+from common import Checker, execute_sql, login, one
+
+
+def run():
+    c = Checker("第二部分补充测试")
+    owner = login("lisiyuan")
+    admin = login("wangjianguo")
+    zhoumin = login("zhoumin")
+    liuyang = login("liuyang")
+    author = login("zhaoyiming")
+
+    # ------------------------------------------------------------------ 论文列表口径与筛选
+    body = owner.get("/papers")[1]
+    c.ok("论文列表展示本所可见论文", "面向多模态医学影像" in body and "科研数据治理实践指南" in body)
+    c.ok("论文列表不展示不可见的外所 PROJECT 论文", "跨机构科研数据可信共享机制研究" not in body)
+
+    body = zhoumin.get("/papers")[1]
+    c.ok("第二研究所账号可看到本所论文与外所 PUBLIC 论文",
+         "跨机构科研数据可信共享机制研究" in body and "科研数据治理实践指南" in body
+         and "面向多模态医学影像" not in body)
+
+    body = liuyang.get("/papers")[1]
+    c.ok("外部数据使用者只看到 PUBLIC 论文",
+         "科研数据治理实践指南" in body and "面向多模态医学影像" not in body)
+
+    body = owner.get("/papers?q=%s&owner_id=1&author_id=2&status=PENDING_AUTHORS" % quote("医学"))[1]
+    c.ok("论文列表四条件组合筛选", "面向多模态医学影像" in body and "科研数据治理实践指南" not in body)
+
+    body = owner.get("/papers?q=%s" % quote("不存在关键词xyz"))[1]
+    c.ok("关键词无匹配时列表为空", "面向多模态医学影像" not in body and "科研数据治理实践指南" not in body)
+
+    body = owner.get("/papers?status=NONE")[1]
+    c.ok("status=NONE 筛选未发起汇交的论文",
+         "科研数据治理实践指南" in body and "面向多模态医学影像" not in body)
+
+    archived_paper = execute_sql(
+        """INSERT INTO paper (institute_id, owner_person_id, title, public_level)
+           VALUES (1, 1, '归档状态筛选测试论文', 'INSTITUTE')"""
+    )
+    execute_sql(
+        """INSERT INTO batch (paper_id, round_no, status, initiator_person_id,
+                             initiated_at, ended_at, snap_title, snap_public_level, snap_author_count)
+           VALUES (%s, 1, 'ARCHIVED', 1, NOW(), NOW(), '归档状态筛选测试论文', 'INSTITUTE', 0)""",
+        (archived_paper,),
+    )
+    body = owner.get("/papers?status=ARCHIVED")[1]
+    c.ok("已归档论文可按最新批次状态筛选", "归档状态筛选测试论文" in body)
+
+    # ------------------------------------------------------------------ 新建论文校验与负责人限制
+    body = owner.get("/papers/new")[1]
+    c.ok("新建论文负责人候选排除外部人员",
+         "刘洋（" not in body and "赵一鸣（" not in body and "张敏（" in body)
+
+    before_count = one("SELECT COUNT(*) AS n FROM paper")["n"]
+    body = owner.post("/papers/new", {
+        "title": "超" * 201, "owner_person_id": "1",
+        "public_level": "INSTITUTE", "submission_status": "DRAFT",
+    })[1]
+    c.contains("新建论文超长标题被拒", body, "论文标题不能超过 200 个字")
+    body = owner.post("/papers/new", {
+        "title": "非法枚举测试", "owner_person_id": "1",
+        "public_level": "BAD", "submission_status": "BAD",
+    })[1]
+    c.contains("新建论文非法投稿状态被拒", body, "投稿状态不合法")
+    c.contains("新建论文非法公开级别被拒", body, "公开级别不合法")
+    body = owner.post("/papers/new", {
+        "title": "外部负责人测试", "owner_person_id": "6",
+        "public_level": "INSTITUTE", "submission_status": "DRAFT",
+    })[1]
+    c.contains("新建论文外部负责人被拒", body, "内部人员")
+    c.eq("校验失败不写入新论文", one("SELECT COUNT(*) AS n FROM paper")["n"], before_count)
+
+    body = owner.post("/papers/new", {
+        "title": "第二部分测试论文", "owner_person_id": "1",
+        "public_level": "INSTITUTE", "submission_status": "DRAFT",
+    })[1]
+    c.contains("新建论文成功", body, "论文已创建")
+    new_paper = one("SELECT * FROM paper WHERE title = '第二部分测试论文'")
+    paper_id = new_paper["paper_id"]
+    c.ok("新建论文写入数据库", new_paper is not None)
+
+    # ------------------------------------------------------------------ 作者名单
+    body = owner.get("/papers/%d/authors" % paper_id)[1]
+    form_pos = body.find('action="/papers/%d/authors"' % paper_id)
+    tbody_pos = body.find("<tbody>")
+    c.ok("作者维护页表单位于表格外", 0 <= form_pos < tbody_pos)
+    c.ok("作者维护页表格内没有嵌套表单",
+         "<form" not in body[tbody_pos:body.find("</tbody>")])
+    c.contains("作者维护页默认填入研究所单位", body, "智能计算研究所")
+
+    body = owner.post("/papers/%d/authors" % paper_id, {
+        "person_id": ["1", "2"], "author_order": ["1", "3"],
+        "affiliation": ["智能计算研究所", "智能计算研究所"],
+    })[1]
+    c.contains("作者顺序跳号被拒", body, "作者顺序必须从 1 开始连续")
+    c.eq("跳号失败不写入作者", one("SELECT COUNT(*) AS n FROM paper_author WHERE paper_id=%s",
+                                   (paper_id,))["n"], 0)
+
+    body = owner.post("/papers/%d/authors" % paper_id, {
+        "person_id": ["1", "2"], "author_order": ["1", "2"],
+        "corresponding": ["1"],
+        "affiliation": ["智能计算研究所", "智能计算研究所"],
+    })[1]
+    c.contains("作者名单保存成功", body, "作者名单已保存")
+    c.eq("作者名单写入 2 人", one("SELECT COUNT(*) AS n FROM paper_author WHERE paper_id=%s",
+                                 (paper_id,))["n"], 2)
+
+    execute_sql("UPDATE person SET status='LEFT', leave_date=CURDATE() WHERE person_id=2")
+    body = owner.get("/papers/%d/authors" % paper_id)[1]
+    c.ok("已离所作者仍显示在当前名单", "张敏" in body and "已离所" in body)
+    body = owner.post("/papers/%d/authors" % paper_id, {
+        "person_id": ["1", "2"], "author_order": ["1", "2"],
+        "affiliation": ["智能计算研究所", "智能计算研究所"],
+    })[1]
+    c.contains("已离所作者可保留在当前名单", body, "作者名单已保存")
+    execute_sql("UPDATE person SET status='ACTIVE', leave_date=NULL WHERE person_id=2")
+
+    # ------------------------------------------------------------------ 负责人转移与离所保护
+    transfer_paper = execute_sql(
+        """INSERT INTO paper (institute_id, owner_person_id, title, public_level)
+           VALUES (1, 1, '负责人转移测试论文', 'INSTITUTE')"""
+    )
+    body = admin.get("/papers/%d" % transfer_paper)[1]
+    c.contains("管理员论文概览显示变更负责人入口", body, "变更负责人")
+
+    body = admin.post("/papers/%d/owner" % transfer_paper, {"owner_person_id": "6"})[1]
+    c.contains("管理员不能把负责人转给外部人员", body, "内部人员")
+    c.eq("拒绝外部负责人后负责人不变",
+         one("SELECT owner_person_id FROM paper WHERE paper_id=%s", (transfer_paper,))["owner_person_id"], 1)
+
+    body = admin.post("/papers/%d/owner" % transfer_paper, {"owner_person_id": "2"})[1]
+    c.contains("管理员可变更负责人为本所内部人员", body, "论文负责人已变更")
+    c.eq("负责人转移写入论文",
+         one("SELECT owner_person_id FROM paper WHERE paper_id=%s", (transfer_paper,))["owner_person_id"], 2)
+    c.ok("负责人转移写入操作日志", one(
+        """SELECT COUNT(*) AS n FROM operation_log
+           WHERE object_type='PAPER' AND object_id=%s AND action='TRANSFER_OWNER'""",
+        (transfer_paper,))["n"] == 1)
+
+    person2 = one("SELECT * FROM person WHERE person_id=2")
+    body = admin.post("/people/2/edit", {
+        "name": person2["name"], "employee_no": person2["employee_no"],
+        "contact": person2["contact"] or "", "person_type": person2["person_type"],
+        "title_grade": person2["title_grade"] or "",
+        "join_date": str(person2["join_date"] or ""),
+        "leave_date": "2026-12-20", "status": "LEFT",
+    })[1]
+    c.contains("论文负责人不能直接办理离所", body, "仍是")
+    c.contains("离所被拒后保留负责人提示", body, "变更负责人")
+    c.eq("离所拦截不改变人员状态",
+         one("SELECT status FROM person WHERE person_id=2")["status"], "ACTIVE")
+
+    hidden_paper = execute_sql(
+        """INSERT INTO paper (institute_id, owner_person_id, title, public_level)
+           VALUES (1, 1, '转交后不可见测试', 'PROJECT')"""
+    )
+    body = owner.post("/papers/%d/edit" % hidden_paper, {
+        "title": "转交后不可见测试", "abstract": "", "keywords": "",
+        "research_field": "", "venue": "", "doi": "",
+        "submission_status": "DRAFT", "public_level": "PROJECT",
+        "owner_person_id": "2",
+    })[1]
+    c.ok("负责人转交后失去可见性时返回论文列表",
+         "论文与材料" in body and "当前账号无权查看该论文" not in body)
+    c.eq("编辑页转交负责人写入数据库",
+         one("SELECT owner_person_id FROM paper WHERE paper_id=%s", (hidden_paper,))["owner_person_id"], 2)
+
+    body = owner.post("/papers/new", {
+        "title": "创建后不可见测试", "owner_person_id": "2",
+        "public_level": "PROJECT", "submission_status": "DRAFT",
+    })[1]
+    c.ok("创建论文后无可见权时返回论文列表",
+         "论文已创建" in body and "论文与材料" in body and "当前账号无权查看该论文" not in body)
+
+    # ------------------------------------------------------------------ 独立稿件引用入口与新发起入口
+    before_batches = one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"]
+    body = owner.post("/papers/1/citations", {
+        "paper_version_id": "2", "result_id": "1",
+        "figure_1": "补充测试图", "conclusion_1": "补充测试结论",
+    })[1]
+    c.contains("独立稿件引用入口保存成功", body, "稿件引用已保存")
+    c.eq("保存稿件引用不创建批次",
+         one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"], before_batches)
+    c.eq("稿件引用写入当前稿件",
+         one("""SELECT figure_no FROM paper_version_result
+                WHERE paper_version_id=2 AND result_id=1""")["figure_no"], "补充测试图")
+
+    c.status("新发起入口页面可打开", owner.get("/batches/new")[0])
+    c.status("新发起入口选择论文可打开", owner.get("/batches/new?paper_id=3")[0])
+    c.status("非负责人不能打开发起确认页", login("zhangmin").get("/batches/new?paper_id=1")[0], 403)
+
+    # ------------------------------------------------------------------ 当前作者可见性与历史批次
+    body = author.get("/papers")[1]
+    c.ok("当前外部作者可在论文列表看到参与论文",
+         "面向多模态医学影像" in body and "科研数据治理实践指南" in body)
+    c.status("当前外部作者可打开论文详情", author.get("/papers/1")[0])
+    body = author.get("/batches")[1]
+    c.ok("批次入口显示进行中标签", "进行中" in body and "历史批次" in body)
+    c.status("作者可切换查看历史批次", author.get("/batches?view=history")[0])
+
+    body = author.get("/papers/1")[1]
+    c.contains("论文概览显示开工检查", body, "开工检查")
+
+    # ------------------------------------------------------------------ 冻结前检查已离所作者
+    owner.post("/batches/2/withdraw", {"reason": "补充测试准备新批次"})
+    execute_sql("UPDATE person SET status='LEFT', leave_date=CURDATE() WHERE person_id=4")
+    before_count = one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"]
+    body = owner.post("/papers/1/new-batch", {
+        "paper_version_id": "2", "result_id": ["1"],
+        "figure_1": "图 5", "conclusion_1": "补充测试结论",
+        "env_1": "Ubuntu / CUDA 12.1 / RTX 4090",
+    })[1]
+    c.contains("含已离所作者时不能冻结新批次", body, "已离所人员")
+    c.eq("冻结被拒后不新增批次",
+         one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"], before_count)
+    execute_sql("UPDATE person SET status='ACTIVE', leave_date=NULL WHERE person_id=4")
+
+    # ------------------------------------------------------------------ 材料版本触发器
+    try:
+        execute_sql("UPDATE material_version SET file_name='x.pdf' WHERE version_id=1")
+        update_blocked = False
+        update_msg = ""
+    except Exception as exc:  # noqa: BLE001
+        update_blocked = True
+        update_msg = str(exc)
+    c.ok("材料版本触发器拒绝 UPDATE", update_blocked and "只增不改" in update_msg)
+
+    try:
+        execute_sql("DELETE FROM material_version WHERE version_id=1")
+        delete_blocked = False
+        delete_msg = ""
+    except Exception as exc:  # noqa: BLE001
+        delete_blocked = True
+        delete_msg = str(exc)
+    c.ok("材料版本触发器拒绝 DELETE", delete_blocked and "历史记录只读" in delete_msg)
+
+    new_vid = execute_sql(
+        """INSERT INTO material_version
+           (material_id, version_no, file_name, file_format, file_size, storage_key,
+            sha256, uploader_id, change_note)
+           VALUES (1, 99, 'part2-trigger.pdf', 'pdf', 1, 'part2-trigger-key', %s, 1, '触发器测试')""",
+        ("a" * 64,),
+    )
+    c.ok("材料新增版本触发器写入审计日志", one(
+        """SELECT COUNT(*) AS n FROM operation_log
+           WHERE object_type='MATERIAL_VERSION' AND object_id=%s AND action='CREATE'""",
+        (new_vid,))["n"] == 1)
+
+    return c.rows

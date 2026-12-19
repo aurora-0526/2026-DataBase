@@ -86,10 +86,12 @@ def save_selection(paper_id, person_id, form):
         cur.execute("SELECT batch_id FROM batch WHERE open_key=%s FOR UPDATE", (paper_id,))
         if cur.fetchone():
             raise BusinessError("当前仍有未结束的批次，请先结束原批次。")
-        authors = query("""SELECT a.*,p.person_type FROM paper_author a JOIN person p USING(person_id)
+        authors = query("""SELECT a.*,p.person_type,p.status FROM paper_author a JOIN person p USING(person_id)
                            WHERE a.paper_id=%s ORDER BY a.author_order FOR SHARE""", (paper_id,))
         if not authors:
             raise BusinessError("作者名单不能为空。")
+        if form.get("action") != "save" and any(a["status"] != "ACTIVE" for a in authors):
+            raise BusinessError("当前作者名单包含已离所人员，请先在“人员与权限”中调整作者名单后再发起汇交。")
         cur.execute("SELECT round_no FROM batch WHERE paper_id=%s ORDER BY round_no DESC LIMIT 1 FOR UPDATE",
                     (paper_id,))
         number = (cur.fetchone() or {}).get("round_no", 0) + 1
