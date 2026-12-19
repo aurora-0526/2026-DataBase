@@ -2,7 +2,7 @@
 {% block title %}{{ paper.title }} · 科研论文原始数据汇交管理平台{% endblock %}
 
 {% block content %}
-{% set tabs = [('overview', '概览'), ('authors', '作者'), ('materials', '材料版本'), ('experiments', '实验'), ('citations', '稿件引用')] %}
+{% set tabs = [('overview', '概览'), ('authors', '人员与权限'), ('materials', '材料版本'), ('experiments', '实验与结果'), ('citations', '稿件引用'), ('batches', '汇交批次')] %}
 
 <div class="page-head">
   <div>
@@ -63,19 +63,52 @@
         </div>
         <div class="row" style="margin-top:12px">
           <a class="btn btn-sm btn-primary" href="{{ url_for('batches.batch_detail', batch_id=batch.batch_id) }}">查看批次详情</a>
-          <a class="btn btn-sm btn-ghost" href="{{ url_for('batches.batch_list', paper_id=paper.paper_id) }}">该论文全部批次</a>
+          <a class="btn btn-sm btn-ghost" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='batches') }}">该论文全部批次</a>
         </div>
-        <p class="hint" style="margin-top:8px">当前工作内容修改不会影响这一批已冻结的快照；需要送审时请到“汇交批次”中发起新一轮。</p>
+        <p class="hint" style="margin-top:8px">当前工作内容修改不会影响这一批已冻结的快照；需要送审时请到“汇交批次”页签中发起新一轮。</p>
       {% else %}
         <div class="empty">当前没有进行中的汇交批次。</div>
         <div class="row" style="margin-top:10px">
-          <a class="btn btn-sm btn-ghost" href="{{ url_for('batches.batch_list', paper_id=paper.paper_id) }}">查看该论文的批次历史</a>
+          <a class="btn btn-sm btn-ghost" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='batches') }}">查看该论文的批次历史</a>
         </div>
       {% endif %}
     </div>
   </div>
 </div>
 
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">✅ 开工检查</div>
+      <div class="card-sub">按顺序准备论文项目；绿色表示已有内容，灰色表示还没有</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="row" style="flex-wrap:wrap;gap:10px 24px">
+      <span>1. 作者名单
+        <span class="badge {{ 'green' if setup.author_count else 'gray' }}">{{ setup.author_count }} 人</span>
+        <a class="small" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='authors') }}">查看作者</a>
+      </span>
+      <span>2. 材料版本
+        <span class="badge {{ 'green' if setup.has_paper and setup.has_code and setup.has_data and setup.has_config and setup.has_log and setup.has_result else 'gray' }}">{{ setup.material_version_count }} 个版本</span>
+        <a class="small" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='materials') }}">查看材料</a>
+      </span>
+      <span>3. 实验与结果
+        <span class="badge {{ 'green' if setup.experiment_count else 'gray' }}">{{ setup.experiment_count }} 个任务</span>
+        <a class="small" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='experiments') }}">查看实验</a>
+      </span>
+      <span>4. 稿件引用
+        <span class="badge {{ 'green' if setup.citation_count else 'gray' }}">{{ setup.citation_count }} 条</span>
+        <a class="small" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='citations') }}">查看引用</a>
+      </span>
+      <span>5. 汇交批次
+        <span class="badge {{ 'green' if setup.has_open_batch else 'gray' }}">{{ '进行中' if setup.has_open_batch else '未发起' }}</span>
+        <a class="small" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='batches') }}">查看批次</a>
+      </span>
+    </div>
+    <p class="hint" style="margin-top:10px">材料至少需要论文稿、代码、原始数据、配置、日志和结果；实验登记前请先上传对应的代码与数据版本。</p>
+  </div>
+</div>
 {% elif tab == 'authors' %}
 {% if maintainers %}
 <div class="card"><div class="card-body"><b>本论文维护成员</b>
@@ -121,14 +154,14 @@
 
 {% elif tab == 'materials' %}
 {% if can_edit %}
-<div class="card">
-  <div class="card-head">
+<details class="card">
+  <summary class="card-head">
     <div>
       <div class="card-title">⬆️ 上传材料</div>
       <div class="card-sub">保存时自动计算 SHA-256 与文件大小；已有版本只读，更新即新增版本</div>
     </div>
     <span class="badge blue">仅负责人 / 管理员 / 授权维护成员</span>
-  </div>
+  </summary>
   <div class="card-body">
     <div class="grid two">
       <form method="post" action="{{ url_for('papers.upload_material', paper_id=paper.paper_id) }}"
@@ -180,7 +213,7 @@
       </form>
     </div>
   </div>
-</div>
+</details>
 {% endif %}
 
 <div class="card">
@@ -365,6 +398,42 @@
       </form>
       {% endif %}
     {% endif %}
+  </div>
+</div>
+{% elif tab == 'batches' %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">📦 汇交批次</div>
+      <div class="card-sub">这篇论文的批次历史；每个批次都是发起确认时冻结的快照</div>
+    </div>
+    {% if g.user.person_id == paper.owner_person_id and not batch %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('papers.batch_new', paper_id=paper.paper_id) }}">＋ 发起新一轮汇交</a>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>批次</th><th>轮次</th><th>状态</th><th>确认进度</th><th>发起时间</th><th>结束时间</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for b in paper_batches %}
+        <tr>
+          <td class="mono small">#{{ b.batch_id }}</td>
+          <td>第 {{ b.round_no }} 轮</td>
+          <td><span class="badge {{ b.status | status_class }}">{{ b.status | status_label }}</span>
+            {% if b.review_decision %}<div class="small subtle">审核：{{ b.review_decision }}</div>{% endif %}
+          </td>
+          <td class="small">{{ b.confirmed_cnt }}/{{ b.author_total }}</td>
+          <td class="small muted">{{ b.initiated_at or '—' }}</td>
+          <td class="small muted">{{ b.ended_at or '—' }}</td>
+          <td><a class="btn btn-sm btn-ghost" href="{{ url_for('batches.batch_detail', batch_id=b.batch_id) }}">查看详情</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="empty">
+          {% if g.user.person_id == paper.owner_person_id %}这篇论文还没有汇交批次，可以点击右上角“发起新一轮汇交”。{% else %}当前账号没有可查看的批次记录。{% endif %}
+        </div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 </div>
 {% endif %}

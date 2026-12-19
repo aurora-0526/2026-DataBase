@@ -28,6 +28,7 @@ from .services import (
     download_stats,
     experiments_of,
     get_paper,
+    list_batches,
     list_papers,
     materials,
     paper_filter_options,
@@ -109,12 +110,12 @@ def papers():
     author_id = request.args.get("author_id", type=int)
     batch_status = (request.args.get("status") or "").strip() or None
     keyword = (request.args.get("q") or "").strip() or None
-    rows = list_papers(g.user["institute_id"], owner_id, author_id, batch_status, keyword)
+    rows = list_papers(owner_id, author_id, batch_status, keyword)
     rows = [row for row in rows if can_view_paper(row)]
     return render_template(
         "papers.html",
         papers=rows,
-        people=paper_filter_options(g.user["institute_id"]),
+        people=paper_filter_options(),
         filters={"owner_id": owner_id, "author_id": author_id, "status": batch_status, "q": keyword or ""},
         status_options=STATUS_META,
     )
@@ -139,6 +140,44 @@ def paper_detail(paper_id):
             flash("稿件不属于该论文，已切换为本论文当前稿件。", "error")
             citation_options = choices(paper_id)
         citation_options = filter_citation_options(citation_options)
+
+    current_authors = query(
+        """SELECT pa.author_order, pa.person_id, p.name, p.employee_no,
+                  p.person_type AS author_type, pa.is_corresponding, pa.affiliation
+           FROM paper_author pa JOIN person p ON p.person_id = pa.person_id
+           WHERE pa.paper_id = %s ORDER BY pa.author_order""",
+        (paper_id,),
+    )
+    all_material_rows = materials(paper_id)
+    material_rows = filter_material_rows(all_material_rows)
+    experiments = filter_experiments(experiments_of(paper_id))
+    paper_batches = []
+    if tab == "batches":
+        paper_batches = list_batches(
+            g.user["person_id"], g.user["institute_id"], _is_admin(), paper_id
+        )
+    citation_count = query(
+        """SELECT COUNT(*) AS n
+           FROM paper_version_result pvr
+           JOIN material_version pv ON pv.version_id = pvr.paper_version_id
+           JOIN material m ON m.material_id = pv.material_id
+           WHERE m.paper_id = %s""",
+        (paper_id,), one=True,
+    )["n"]
+    material_type_set = {row["material_type"] for row in all_material_rows if row["version_id"]}
+    setup = {
+        "author_count": len(current_authors),
+        "material_version_count": sum(1 for row in all_material_rows if row["version_id"]),
+        "has_paper": any(t.startswith("PAPER_") for t in material_type_set),
+        "has_code": "CODE" in material_type_set,
+        "has_data": "RAW_DATA" in material_type_set,
+        "has_config": "CONFIG" in material_type_set,
+        "has_log": "LOG" in material_type_set,
+        "has_result": "RESULT" in material_type_set,
+        "experiment_count": len(experiments),
+        "citation_count": citation_count,
+        "has_open_batch": batch is not None,
+    }
     return render_template(
         "paper.html",
         paper=paper,
@@ -146,15 +185,9 @@ def paper_detail(paper_id):
         batch=batch,
         author_total=total,
         confirmed_cnt=confirmed,
-        current_authors=query(
-            """SELECT pa.author_order, pa.person_id, p.name, p.employee_no,
-                      p.person_type AS author_type, pa.is_corresponding, pa.affiliation
-               FROM paper_author pa JOIN person p ON p.person_id = pa.person_id
-               WHERE pa.paper_id = %s ORDER BY pa.author_order""",
-            (paper_id,),
-        ),
+        current_authors=current_authors,
         citation_options=citation_options,
-        material_rows=filter_material_rows(materials(paper_id)),
+        material_rows=material_rows,
         material_list=query(
             "SELECT material_id, material_type, name FROM material WHERE paper_id = %s ORDER BY material_id",
             (paper_id,),
@@ -167,11 +200,13 @@ def paper_detail(paper_id):
             JOIN role r ON r.role_id=ar.role_id AND r.role_code='MAINTAINER'
             LEFT JOIN paper_maintainer pm ON pm.person_id=p.person_id AND pm.paper_id=%s
             WHERE p.institute_id=%s AND p.status='ACTIVE' AND a.status='ENABLED'""",
-            (paper_id,paper["institute_id"])) if paper["owner_person_id"] == g.user["person_id"] else [],
+            (paper_id, paper["institute_id"])) if paper["owner_person_id"] == g.user["person_id"] else [],
         can_edit=_can_edit_material(paper),
         can_change_authors=_is_owner(paper_id) or (_is_admin() and _same_institute(paper)),
-        experiments=filter_experiments(experiments_of(paper_id)),
+        experiments=experiments,
         current_batch_id=batch["batch_id"] if batch else None,
+        paper_batches=paper_batches,
+        setup=setup,
     )
 
 
