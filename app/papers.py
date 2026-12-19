@@ -184,33 +184,60 @@ def new_paper():
         (g.user["institute_id"],),
     )
     if request.method == "GET":
-        return render_template("paper_new.html", persons=persons)
+        return render_template("paper_new.html", persons=persons, form={})
 
-    title = (request.form.get("title") or "").strip()
-    owner_id = request.form.get("owner_person_id", type=int)
-    if not title:
-        flash("论文标题不能为空。", "error")
-        return render_template("paper_new.html", persons=persons)
-    if not owner_id or not any(p["person_id"] == owner_id for p in persons):
-        flash("请选择本所人员作为论文负责人。", "error")
-        return render_template("paper_new.html", persons=persons)
+    form = {
+        "title": (request.form.get("title") or "").strip(),
+        "abstract": (request.form.get("abstract") or "").strip(),
+        "keywords": (request.form.get("keywords") or "").strip(),
+        "research_field": (request.form.get("research_field") or "").strip(),
+        "venue": (request.form.get("venue") or "").strip(),
+        "submission_status": request.form.get("submission_status") or "DRAFT",
+        "doi": (request.form.get("doi") or "").strip(),
+        "public_level": request.form.get("public_level") or "INSTITUTE",
+        "owner_person_id": request.form.get("owner_person_id", type=int),
+    }
+    errors = []
+    if not form["title"]:
+        errors.append("论文标题不能为空。")
+    elif len(form["title"]) > 200:
+        errors.append("论文标题不能超过 200 个字。")
+    if len(form["abstract"]) > 20000:
+        errors.append("摘要不能超过 20000 个字。")
+    if len(form["keywords"]) > 200:
+        errors.append("关键词不能超过 200 个字。")
+    if len(form["research_field"]) > 100:
+        errors.append("研究方向不能超过 100 个字。")
+    if len(form["venue"]) > 150:
+        errors.append("期刊/会议不能超过 150 个字。")
+    if len(form["doi"]) > 100:
+        errors.append("DOI 不能超过 100 个字。")
+    if form["submission_status"] not in ("DRAFT", "UNDER_REVIEW", "ACCEPTED", "PUBLISHED"):
+        errors.append("投稿状态不合法。")
+    if form["public_level"] not in ("PUBLIC", "INSTITUTE", "PROJECT", "CUSTOM"):
+        errors.append("公开级别不合法。")
+    if not form["owner_person_id"] or not any(
+            p["person_id"] == form["owner_person_id"] for p in persons):
+        errors.append("请选择本所人员作为论文负责人。")
+    if errors:
+        for message in errors:
+            flash(message, "error")
+        return render_template("paper_new.html", persons=persons, form=form)
 
-    public_level = request.form.get("public_level") or "INSTITUTE"
-    if public_level not in ("PUBLIC", "INSTITUTE", "PROJECT", "CUSTOM"):
-        public_level = "INSTITUTE"
-    paper_id = execute(
-        """INSERT INTO paper (institute_id, owner_person_id, title, abstract, keywords,
-                              research_field, venue, submission_status, doi, public_level)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-        (g.user["institute_id"], owner_id, title,
-         (request.form.get("abstract") or "").strip() or None,
-         (request.form.get("keywords") or "").strip() or None,
-         (request.form.get("research_field") or "").strip() or None,
-         (request.form.get("venue") or "").strip() or None,
-         request.form.get("submission_status") or "DRAFT",
-         (request.form.get("doi") or "").strip() or None,
-         public_level),
-    )
+    try:
+        paper_id = execute(
+            """INSERT INTO paper (institute_id, owner_person_id, title, abstract, keywords,
+                                  research_field, venue, submission_status, doi, public_level)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (g.user["institute_id"], form["owner_person_id"], form["title"],
+             form["abstract"] or None, form["keywords"] or None,
+             form["research_field"] or None, form["venue"] or None,
+             form["submission_status"], form["doi"] or None,
+             form["public_level"]),
+        )
+    except pymysql.MySQLError:
+        flash("保存失败，请检查输入长度或负责人状态后重试。", "error")
+        return render_template("paper_new.html", persons=persons, form=form)
     flash("论文已创建，请继续维护作者名单并上传材料。", "success")
     return redirect(url_for("papers.paper_detail", paper_id=paper_id, tab="authors"))
 
@@ -413,7 +440,7 @@ def paper_authors_page(paper_id):
     persons = query(
         """SELECT person_id, name, employee_no, person_type, title_grade, institute_id
            FROM person WHERE institute_id = %s AND status = 'ACTIVE' ORDER BY person_id""",
-        (g.user["institute_id"],),
+        (paper["institute_id"],),
     )
     current = {
         row["person_id"]: row

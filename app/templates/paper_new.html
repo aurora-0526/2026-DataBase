@@ -16,48 +16,52 @@
 <div class="card">
   <div class="card-head"><div class="card-title">📘 论文信息</div></div>
   <div class="card-body">
+    {% set f = form if form is defined else {} %}
     <form method="post" action="{{ url_for('papers.new_paper') }}">
       <div class="field">
         <label for="title">标题 *</label>
-        <input class="input" id="title" name="title" required placeholder="例如：面向多模态医学影像的弱监督分割方法研究">
+        <input class="input" id="title" name="title" maxlength="200" required
+               value="{{ f.get('title', '') }}" placeholder="例如：面向多模态医学影像的弱监督分割方法研究">
       </div>
       <div class="field">
         <label for="abstract">摘要</label>
-        <textarea class="textarea" id="abstract" name="abstract" rows="4"></textarea>
+        <textarea class="textarea" id="abstract" name="abstract" maxlength="20000" rows="4">{{ f.get('abstract', '') }}</textarea>
       </div>
       <div class="grid two">
         <div class="field">
           <label for="keywords">关键词</label>
-          <input class="input" id="keywords" name="keywords" placeholder="用分号分隔">
+          <input class="input" id="keywords" name="keywords" maxlength="200"
+                 value="{{ f.get('keywords', '') }}" placeholder="用分号分隔">
         </div>
         <div class="field">
           <label for="research_field">研究方向</label>
-          <input class="input" id="research_field" name="research_field">
+          <input class="input" id="research_field" name="research_field" maxlength="100"
+                 value="{{ f.get('research_field', '') }}">
         </div>
         <div class="field">
           <label for="venue">期刊 / 会议</label>
-          <input class="input" id="venue" name="venue">
+          <input class="input" id="venue" name="venue" maxlength="150"
+                 value="{{ f.get('venue', '') }}">
         </div>
         <div class="field">
           <label for="doi">DOI</label>
-          <input class="input" id="doi" name="doi">
+          <input class="input" id="doi" name="doi" maxlength="100"
+                 value="{{ f.get('doi', '') }}">
         </div>
         <div class="field">
           <label for="submission_status">投稿状态</label>
           <select class="select" id="submission_status" name="submission_status">
-            <option value="DRAFT">草稿</option>
-            <option value="UNDER_REVIEW">审稿中</option>
-            <option value="ACCEPTED">已录用</option>
-            <option value="PUBLISHED">已发表</option>
+            {% for value, label in [('DRAFT','草稿'),('UNDER_REVIEW','审稿中'),('ACCEPTED','已录用'),('PUBLISHED','已发表')] %}
+            <option value="{{ value }}" {% if (f.get('submission_status') or 'DRAFT') == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
           </select>
         </div>
         <div class="field">
           <label for="public_level">公开级别</label>
           <select class="select" id="public_level" name="public_level">
-            <option value="INSTITUTE">研究所内部</option>
-            <option value="PUBLIC">公开</option>
-            <option value="PROJECT">项目成员</option>
-            <option value="CUSTOM">指定人员</option>
+            {% for value, label in [('INSTITUTE','研究所内部'),('PUBLIC','公开'),('PROJECT','项目成员'),('CUSTOM','指定人员')] %}
+            <option value="{{ value }}" {% if (f.get('public_level') or 'INSTITUTE') == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
           </select>
         </div>
       </div>
@@ -65,7 +69,7 @@
         <label for="owner_person_id">负责人 *</label>
         <select class="select" id="owner_person_id" name="owner_person_id" required>
           {% for p in persons %}
-          <option value="{{ p.person_id }}" {% if p.person_id == g.user.person_id %}selected{% endif %}>
+          <option value="{{ p.person_id }}" {% if (f.get('owner_person_id') or g.user.person_id) == p.person_id %}selected{% endif %}>
             {{ p.name }}（{{ p.title_grade or p.person_type }}）
           </option>
           {% endfor %}
