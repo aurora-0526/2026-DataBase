@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 """登录态、口令校验与权限装饰器。"""
-import hashlib
 from functools import wraps
 
 from flask import abort, flash, g, redirect, request, session, url_for
@@ -10,11 +9,9 @@ from .db import execute, query
 
 
 def verify_password(stored, password):
-    """兼容两种存法：初始化脚本里的 SHA2 十六进制串，或 werkzeug 生成的加盐哈希。"""
+    """校验 werkzeug 加盐哈希（scrypt/pbkdf2 等）；库里只存这一种口令格式。"""
     if not stored:
         return False
-    if len(stored) == 64 and all(c in "0123456789abcdefABCDEF" for c in stored):
-        return hashlib.sha256(password.encode("utf-8")).hexdigest().lower() == stored.lower()
     try:
         return check_password_hash(stored, password)
     except Exception:

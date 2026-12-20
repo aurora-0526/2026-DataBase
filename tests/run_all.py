@@ -2,17 +2,25 @@
 """测试入口：按顺序执行 录入/主流程/异常/版本/并发 五个套件，输出 JSON 与 Markdown 结果。
 
 用法（项目根目录）：
-    .venv\\Scripts\\python.exe tests\\run_all.py            # 全部
+    .venv\\Scripts\\python.exe tests\\run_all.py            # 全部（预先启动 Flask：默认 127.0.0.1:5000）
     .venv\\Scripts\\python.exe tests\\run_all.py main       # 只跑主流程
     .venv\\Scripts\\python.exe tests\\run_all.py --no-reset # 不重建数据库（仅调试用）
+    .venv\\Scripts\\python.exe tests\\run_all.py --isolated # 临时库 + 临时上传目录，自动启动 Flask
 
-前提：MySQL 已启动、.env 配置正确、Flask 服务运行在 TEST_BASE_URL（默认 127.0.0.1:5000）。
+前提：MySQL 已启动、.env 配置正确。常规模式复用 TEST_BASE_URL（默认 127.0.0.1:5000）
+上已启动的服务；隔离模式自行在随机端口启动服务，不修改 paper_hj 与 uploads/。
 """
 import argparse
+import logging
 import os
+import shutil
 import sys
+import tempfile
+import threading
 import time
 import traceback
+from contextlib import contextmanager
+from uuid import uuid4
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -42,14 +50,53 @@ def server_ok():
         return False
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("suite", nargs="?", default="all", help="setup|main|exception|versions|concurrency|all")
-    parser.add_argument("--no-reset", action="store_true", help="不重建数据库（仅调试）")
-    args = parser.parse_args()
+@contextmanager
+def isolated_environment():
+    """为 --isolated 创建临时库与临时上传目录，并在当前进程内启动 Flask。"""
+    sys.path.insert(0, common.ROOT)
+    from app import create_app
+    from werkzeug.serving import make_server
 
+    database = "paper_hj_test_%s" % uuid4().hex[:8]
+    uploads = tempfile.mkdtemp(prefix="paper_hj_uploads_")
+    old = (common.BASE, common.DB_NAME, common.ENV["db"], common.ENV["upload_dir"])
+    server = thread = None
+    try:
+        app = create_app({
+            "DB_HOST": common.ENV["host"], "DB_PORT": common.ENV["port"],
+            "DB_USER": common.ENV["user"], "DB_PASSWORD": common.ENV["password"],
+            "DB_NAME": database, "UPLOAD_DIR": uploads,
+        })
+        logging.getLogger("werkzeug").setLevel(logging.WARNING)
+        server = make_server("127.0.0.1", 0, app, threaded=True)
+        common.BASE = "http://127.0.0.1:%d" % server.server_port
+        common.DB_NAME = database
+        common.ENV["db"] = database
+        common.ENV["upload_dir"] = uploads
+        common.reset_database()
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        print("隔离模式：临时库 %s，临时上传目录 %s，Flask %s" % (database, uploads, common.BASE))
+        yield
+    finally:
+        if thread is not None and thread.is_alive():
+            server.shutdown()
+            thread.join()
+        if server is not None:
+            server.server_close()
+        try:
+            common.run_mysql(None, sql_text="DROP DATABASE IF EXISTS `%s`" % database)
+        except Exception as exc:
+            print("清理临时库失败：%s" % exc)
+        shutil.rmtree(uploads, ignore_errors=True)
+        common.BASE, common.DB_NAME, common.ENV["db"], common.ENV["upload_dir"] = old
+        print("隔离模式清理完成。")
+
+
+def run_suites(args):
     if not server_ok():
-        print("错误：无法连接 %s，请先启动服务（start.bat 或 python run.py）。" % common.BASE)
+        print("错误：无法连接 %s，请先启动服务（start.bat 或 python run.py），或加 --isolated。"
+              % common.BASE)
         return 2
 
     selected = [s for s in SUITES if args.suite == "all" or s[0] == args.suite]
@@ -104,6 +151,19 @@ def main():
                          "通过" if row["passed"] else "**失败**"))
     print("结果已写入 docs/测试结果.json 与 docs/测试结果.md")
     return 0 if passed == total else 1
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("suite", nargs="?", default="all", help="setup|main|exception|versions|concurrency|all")
+    parser.add_argument("--no-reset", action="store_true", help="不重建数据库（仅调试）")
+    parser.add_argument("--isolated", action="store_true",
+                        help="使用 paper_hj_test_* 临时库与临时上传目录，并自动启动 Flask")
+    args = parser.parse_args()
+    if args.isolated:
+        with isolated_environment():
+            return run_suites(args)
+    return run_suites(args)
 
 
 if __name__ == "__main__":

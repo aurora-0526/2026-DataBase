@@ -50,7 +50,7 @@ FOR EACH ROW
 BEGIN
     IF NEW.decision IS NOT NULL AND (OLD.decision IS NULL OR OLD.decision <> NEW.decision) THEN
         INSERT INTO operation_log (operator_person_id, object_type, object_id, action, detail)
-        VALUES (COALESCE(NEW.reviewer_person_id, OLD.reviewer_person_id),
+        VALUES (COALESCE(NEW.decider_person_id, NEW.reviewer_person_id, OLD.reviewer_person_id),
                 'REVIEW', NEW.review_id, NEW.decision,
                 CONCAT('批次 ', NEW.batch_id, ' 审核结论：', NEW.decision,
                        CASE WHEN NEW.comment IS NULL THEN '' ELSE CONCAT('，意见：', NEW.comment) END));

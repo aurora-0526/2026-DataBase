@@ -1,6 +1,8 @@
 -- =============================================================================
 -- 05 存储过程（承担实际业务：条件校验 + 状态更新，事务内完成）
 -- 约定：业务校验失败用 SIGNAL SQLSTATE '45000' 抛出，应用层按 errno 1644 提示。
+-- 事务：写过程都使用 EXIT HANDLER，异常时先 ROLLBACK 再 RESIGNAL，
+--       保证直接 CALL 中途失败时也不会残留已写了一半的审核/归档记录。
 -- =============================================================================
 USE paper_hj;
 
@@ -75,6 +77,12 @@ BEGIN
     DECLARE v_total INT DEFAULT 0;
     DECLARE v_confirmed INT DEFAULT 0;
 
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
     START TRANSACTION;
 
     SELECT status, paper_id INTO v_status, v_paper
@@ -85,7 +93,7 @@ BEGIN
     END IF;
 
     SELECT owner_person_id INTO v_owner FROM paper WHERE paper_id = v_paper;
-    IF p_person <> v_owner THEN
+    IF p_person IS NULL OR p_person <> v_owner THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '仅论文负责人可以提交审核。';
     END IF;
 
@@ -121,14 +129,38 @@ END$$
 CREATE PROCEDURE sp_accept_batch(IN p_batch BIGINT, IN p_person BIGINT)
 BEGIN
     DECLARE v_status VARCHAR(30) DEFAULT NULL;
+    DECLARE v_paper BIGINT DEFAULT NULL;
+    DECLARE v_institute BIGINT DEFAULT NULL;
     DECLARE v_submitted DATETIME DEFAULT NULL;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
 
     START TRANSACTION;
 
-    SELECT status INTO v_status FROM batch WHERE batch_id = p_batch FOR UPDATE;
+    SELECT status, paper_id INTO v_status, v_paper
+    FROM batch WHERE batch_id = p_batch FOR UPDATE;
     IF v_status IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次不存在。';
     END IF;
+
+    SELECT institute_id INTO v_institute FROM paper WHERE paper_id = v_paper;
+    IF NOT EXISTS (
+        SELECT 1
+        FROM account a
+        JOIN account_role ar ON ar.account_id = a.account_id AND ar.revoked_at IS NULL
+        JOIN role r ON r.role_id = ar.role_id AND r.role_code = 'ADMIN'
+        JOIN person p ON p.person_id = a.person_id
+        WHERE a.person_id = p_person
+          AND a.status = 'ENABLED'
+          AND p.institute_id = v_institute
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '仅本研究所管理员可以受理批次。';
+    END IF;
+
     IF v_status <> 'PENDING_REVIEW' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次不在待受理状态，可能已受理或已结束。';
     END IF;
@@ -159,17 +191,45 @@ CREATE PROCEDURE sp_pass_batch(IN p_batch BIGINT, IN p_person BIGINT)
 BEGIN
     DECLARE v_status VARCHAR(30) DEFAULT NULL;
     DECLARE v_paper BIGINT DEFAULT NULL;
+    DECLARE v_institute BIGINT DEFAULT NULL;
     DECLARE v_accepted DATETIME DEFAULT NULL;
     DECLARE v_archive BIGINT DEFAULT NULL;
 
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    -- 事务外只读定位论文（batch.paper_id 创建后不变），事务内统一按
+    -- paper → batch 的顺序加锁，与发起新批次/保存稿件引用的顺序一致。
+    SELECT paper_id INTO v_paper FROM batch WHERE batch_id = p_batch;
+    IF v_paper IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次不存在。';
+    END IF;
+
     START TRANSACTION;
 
-    SELECT status, paper_id INTO v_status, v_paper
-    FROM batch WHERE batch_id = p_batch FOR UPDATE;
+    SELECT institute_id INTO v_institute FROM paper WHERE paper_id = v_paper FOR UPDATE;
+    SELECT status INTO v_status FROM batch WHERE batch_id = p_batch FOR UPDATE;
 
     IF v_status IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次不存在。';
     END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM account a
+        JOIN account_role ar ON ar.account_id = a.account_id AND ar.revoked_at IS NULL
+        JOIN role r ON r.role_id = ar.role_id AND r.role_code = 'ADMIN'
+        JOIN person p ON p.person_id = a.person_id
+        WHERE a.person_id = p_person
+          AND a.status = 'ENABLED'
+          AND p.institute_id = v_institute
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '仅本研究所管理员可以通过批次。';
+    END IF;
+
     IF v_status <> 'IN_REVIEW' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次未处于审核中，不能作出通过结论。';
     END IF;
@@ -184,7 +244,7 @@ BEGIN
     UPDATE review
        SET decision = 'PASS',
            decided_at = NOW(),
-           reviewer_person_id = COALESCE(reviewer_person_id, p_person)
+           decider_person_id = p_person
      WHERE batch_id = p_batch AND decision IS NULL;
 
     IF ROW_COUNT() = 0 THEN
@@ -193,7 +253,8 @@ BEGIN
 
     INSERT INTO archive (batch_id, paper_id, archive_no, archived_by, archived_at)
     VALUES (p_batch, v_paper,
-            CONCAT('DA-', DATE_FORMAT(NOW(), '%Y'), '-', LPAD(p_batch, 4, '0')),
+            CONCAT('DA-', DATE_FORMAT(NOW(), '%Y'), '-',
+                   IF(p_batch < 10000, LPAD(p_batch, 4, '0'), CAST(p_batch AS CHAR))),
             p_person, NOW());
 
     SET v_archive = LAST_INSERT_ID();
@@ -214,14 +275,38 @@ END$$
 CREATE PROCEDURE sp_return_batch(IN p_batch BIGINT, IN p_person BIGINT, IN p_comment VARCHAR(500))
 BEGIN
     DECLARE v_status VARCHAR(30) DEFAULT NULL;
+    DECLARE v_paper BIGINT DEFAULT NULL;
+    DECLARE v_institute BIGINT DEFAULT NULL;
     DECLARE v_accepted DATETIME DEFAULT NULL;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
 
     START TRANSACTION;
 
-    SELECT status INTO v_status FROM batch WHERE batch_id = p_batch FOR UPDATE;
+    SELECT status, paper_id INTO v_status, v_paper
+    FROM batch WHERE batch_id = p_batch FOR UPDATE;
     IF v_status IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次不存在。';
     END IF;
+
+    SELECT institute_id INTO v_institute FROM paper WHERE paper_id = v_paper;
+    IF NOT EXISTS (
+        SELECT 1
+        FROM account a
+        JOIN account_role ar ON ar.account_id = a.account_id AND ar.revoked_at IS NULL
+        JOIN role r ON r.role_id = ar.role_id AND r.role_code = 'ADMIN'
+        JOIN person p ON p.person_id = a.person_id
+        WHERE a.person_id = p_person
+          AND a.status = 'ENABLED'
+          AND p.institute_id = v_institute
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '仅本研究所管理员可以退回批次。';
+    END IF;
+
     IF v_status <> 'IN_REVIEW' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次未处于审核中，不能退回。';
     END IF;
@@ -238,7 +323,7 @@ BEGIN
        SET decision = 'RETURN',
            comment = p_comment,
            decided_at = NOW(),
-           reviewer_person_id = COALESCE(reviewer_person_id, p_person)
+           decider_person_id = p_person
      WHERE batch_id = p_batch AND decision IS NULL;
 
     IF ROW_COUNT() = 0 THEN

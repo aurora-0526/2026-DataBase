@@ -34,10 +34,11 @@
 │  ├─ 03_views.sql               # 汇交总览视图、论文版本视图
 │  ├─ 04_queries.sql             # 三类查询（确认明细 / 未完成确认论文 / 结果反向追溯）
 │  ├─ 05_procedures.sql          # 提交审核、受理、通过归档、退回（事务 + 条件校验）
-│  ├─ 06_triggers.sql            # 确认审计、材料版本只增不改、上传审计、审核结论留痕
+│  ├─ 06_triggers.sql            # 审核/确认/材料版本审计与历史只读保护
 │  ├─ 07_explain.sql             # 四类代表查询的执行计划
 │  ├─ 08_upgrade_versions.sql    # 仅从 aeae3ba 升级一次
 │  ├─ 09_normalize_batch_run.sql # 旧库核对并精简实验快照，新库跳过
+│  ├─ 10_review_decider.sql      # 旧库补齐审核结论人字段（新库直接使用 01）
 │  └─ 11_account_author_only.sql # 旧库扩展账号状态：仅作者确认
 ├─ tests/                        # 自动化测试（可重复执行）
 │  ├─ common.py                  # 数据库重置、HTTP 会话、断言记录
@@ -50,6 +51,11 @@
 │  └─ part2/                     # 第二部分补充自动化测试（独立运行，不并入主 175 项）
 ├─ scripts/
 │  ├─ make_demo_files.py         # 生成演示材料占位文件（下载可演示）
+│  ├─ upgrade_password_hashes.py # 旧库：把 SHA-256 口令散列升级为 werkzeug 加盐哈希
+│  ├─ backup_data.py / .bat      # 一次性备份数据库与 uploads/（可挂任务计划，默认保留 7 份）
+│  ├─ health_check.py / .bat     # 巡检 /login、MySQL、上传目录与最近备份
+│  ├─ verify_part4_db.py         # 第四部分专项验收（独立 Flask 和临时数据库）
+│  ├─ verify_part4_upgrade.py    # 旧库升级路径验收（只使用 upgrade_* 临时库）
 │  ├─ md_to_docx.py              # Markdown 转 Word（测试报告）
 │  ├─ build_final_report.py      # 合并第一阶段报告与新增章节，生成最终报告
 │  └─ build_report.py / draw_er.py / draw_state.py / build_ppt.py  # 第一阶段报告、E-R 图、状态图与 PPT
@@ -113,6 +119,8 @@ python run.py                   # 或双击 start.bat
 | `sunli` | 孙立 | 研究所管理员 | 数据科学研究所 | 对照所管理员，验证跨所隔离 |
 | `zhoumin` / `wudi` | 周敏 / 吴迪 | 负责人 / 共同作者 | 数据科学研究所 | 对照论文（越权测试目标） |
 
+账号口令以 werkzeug 加盐哈希（scrypt）存储，`db/02_init_data.sql` 与 `/people/new` 保持一致；旧库中遗留的 SHA-256 散列可用 `scripts/upgrade_password_hashes.py` 升级，新装无需此步。
+
 ## 三、功能与实现对应
 
 | 功能 | 页面 | 关键实现 |
@@ -147,6 +155,7 @@ python run.py                   # 或双击 start.bat
 - **确认必须属于本批次名单**：`confirmation(batch_id, person_id)` 以复合外键指向
   `batch_author(batch_id, person_id)`，两个独立外键做不到这一点。
 - **每篇论文只有一个未结束批次**：`batch.open_key` 生成列 + 唯一索引。
+- **审核记录区分受理人与结论人**：`review.reviewer_person_id` 记受理管理员，`review.decider_person_id` 记作出通过/退回结论的管理员；审计触发器按结论人记日志。
 - **一篇论文可多次归档**：`archive.batch_id` 唯一、`paper_id` 不重复约束；`paper.current_archive_id` 以循环外键指向档案。
 - **授权到版本**：`access_request_item(request_id, version_id, valid_until)`，新增版本不自动继承授权；
   `access_request.revoked_at` 支持撤销；`download_log` 记录每次下载用于统计与审计。
@@ -159,20 +168,25 @@ python run.py                   # 或双击 start.bat
 |---|---|---|
 | 视图 | `03_views.sql` | `v_handover_overview`（汇交总览）、`v_paper_version`（论文版本） |
 | 查询 | `04_queries.sql` | 确认明细（关联）、未完成确认论文（聚合 + 存在性判断）、结果反向追溯（多次自连接） |
-| 存储过程 | `05_procedures.sql` | 提交审核 / 受理 / 通过归档 / 退回，以及快照校验 `sp_check_snapshot`（发起确认、送审、归档前检查冻结清单）；`SELECT ... FOR UPDATE` 锁批次行，`SIGNAL 45000` 报业务错误 |
+| 存储过程 | `05_procedures.sql` | 提交审核 / 受理 / 通过归档 / 退回，以及快照校验 `sp_check_snapshot`（发起确认、送审、归档前检查冻结清单）；`SELECT ... FOR UPDATE` 锁批次行，`SIGNAL 45000` 报业务错误，`EXIT HANDLER` 异常回滚，受理/通过/退回复核本所管理员身份 |
 | 触发器 | `06_triggers.sql` | 15 个：确认审计、材料版本只增不改、上传审计、审核结论留痕，以及 11 个历史记录只读保护触发器（运行、结果、批次快照等不可改不可删） |
 | 索引分析 | `07_explain.sql` + `docs/执行计划分析.md` | 复合索引、覆盖索引与 2 万行数据量实验 |
 
 ## 六、测试
 
 ```bash
-python tests/run_all.py            # 全部五个套件（会重建数据库）
-python tests/run_all.py main       # 只跑主流程
+python tests/run_all.py                    # 全部五个套件（默认模式，会重建 paper_hj）
+python tests/run_all.py main               # 只跑主流程
+python tests/run_all.py --isolated         # 隔离模式：临时库 + 临时上传目录 + 自动启动 Flask
+python scripts/verify_part4_db.py          # 启动独立 Flask，只使用本次创建的 part4_* 库
+python scripts/verify_part4_upgrade.py     # 只使用本次创建的 upgrade_* 库
 ```
 
-- 每个套件开始前重建 `paper_hj` 并重新生成演示文件，测试互不影响、可重复执行。
+- 默认模式每个套件开始前重建 `paper_hj` 并重新生成 `uploads/` 下的演示文件，测试互不影响、可重复执行。
+- `--isolated` 模式不需要预先启动服务：自动创建 `paper_hj_test_*` 临时库与临时上传目录，在随机端口启动 Flask，结束后删除，不会改动 `paper_hj` 与 `uploads/`。
 - 结果写入 `docs/测试结果.json` 与 `docs/测试结果.md`；详细报告见 `docs/测试报告.md`。
-- 当前规模：[175 项回归检查通过](docs/版本管理回归结果.md)（录入创建 24 / 主流程 61 / 异常 29 / 版本管理 52 / 并发 9）。
+- 当前规模：[175 项回归检查通过](docs/测试结果.md)（录入创建 24 / 主流程 61 / 异常 29 / 版本管理 52 / 并发 9）；两个 `verify_part4_*.py` 脚本是常规套件外的数据库层/升级路径专项验收。
+- 全路由权限矩阵：2026-12-20 在隔离临时库完成（41 条路由/51 个方法组合 × 未登录、普通用户、外所管理员三种身份），发现并修复 1 处跨所人员账号/角色越权；结果见 `docs/测试报告.md` 第十章。
 - 第二部分补充自动化测试位于 `tests/part2/`，先启动服务后运行 `python tests/part2/run_part2.py`；当前 93 项，独立于主套件，测试前同样会重建 `paper_hj`。
 - 第二部分已完成内容和剩余待办见 [第二部分完成情况与待办](docs/第二部分-完成情况与待办.md)。
 
@@ -192,8 +206,20 @@ python tests/run_all.py main       # 只跑主流程
 
 - `uploads/` 中的演示文件是脚本生成的**合成占位文件**，体积与库中记录的原始 `file_size` 不一致；
   材料版本按“只增不改”原则不可回写，故保留汇交时的原始元数据。
-- 口令在初始化脚本中以 `SHA2('123456',256)` 存放，便于一行 SQL 造数据；应用层同时兼容 werkzeug
-  加盐哈希（`/people/new` 生成），生产环境应统一改用后者。
-- 并发控制依赖 InnoDB 行锁；高并发压测与死锁重试策略未实现（当前并发测试覆盖送审/撤回/重复提交）。
+- 并发控制依赖 InnoDB 行锁；存储过程、批次确认、撤回确认、异议、整体撤回与 `save_selection()`，以及第一部分的人员管理事务（`new_person()`、`update_roles()`、`institute_edit()`、`edit_person()`）已对 MySQL 1213/1205 做有限次重试，`verify_part4_db.py` 含 20 会话专项验证；数百连接容量/长时间压测和其他事务路径的统一重试未实现。
 - 提高要求中未实现：邮件提醒与催办、大文件断点续传、对象存储；已实现多研究所隔离、
   授权有效期与撤销与下载统计、可视化追溯。
+- 备份与巡检由 `scripts/backup_data.py`、`scripts/health_check.py` 配合 Windows 任务计划提供，
+  未接入常驻监控平台、即时告警与自动恢复演练。
+
+## 九、备份与巡检
+
+```bat
+:: 备份数据库与 uploads/（默认保留最近 7 份，可用 --keep / --out 调整）
+.venv\Scripts\python.exe scripts\backup_data.py
+
+:: 健康巡检（HTTP、MySQL、上传目录、最近备份）
+.venv\Scripts\python.exe scripts\health_check.py
+```
+
+生成的备份在 `backups\paper_hj_<时间戳>\`（包含 `paper_hj.sql`、`uploads\` 和 `manifest.json`），巡检日志在 `logs\health_check.log`；两个目录都不纳入 Git。`health_check.py` 全部通过返回 0，有失败或警告返回非 0。两个脚本可配合 Windows 任务计划定期执行，配置示例见《部署说明》8.4 节。

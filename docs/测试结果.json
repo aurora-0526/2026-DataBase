@@ -1,8 +1,8 @@
 {
   "meta": {
     "base_url": "http://127.0.0.1:5000",
-    "elapsed_seconds": 6.8,
-    "generated_at": "2026-12-14 16:00:23"
+    "elapsed_seconds": 114.1,
+    "generated_at": "2026-12-19 21:12:26"
   },
   "results": [
     {
@@ -1169,65 +1169,65 @@
     },
     {
       "suite": "并发",
-      "name": "并发A-1 送审与撤回确认互斥且结果合法",
-      "expected": "批次回到待确认，张三已撤回，送审被拒（无审核记录）",
-      "actual": "status=PENDING_AUTHORS, 张三=WITHDRAWN, review=0",
+      "name": "并发A-1 送审与撤回确认互斥且响应与最终状态一致",
+      "expected": "批次回到待确认，张敏已撤回，review=0，送审被拒",
+      "actual": "status=PENDING_AUTHORS, 张敏=WITHDRAWN, review=0, submit=http=200[当前状态不可提交], withdraw=http=200[已撤回确认]",
       "passed": true
     },
     {
       "suite": "并发",
-      "name": "并发A-2 送审与撤回确认互斥且结果合法",
-      "expected": "批次回到待确认，张三已撤回，送审被拒（无审核记录）",
-      "actual": "status=PENDING_AUTHORS, 张三=WITHDRAWN, review=0",
+      "name": "并发A-2 送审与撤回确认互斥且响应与最终状态一致",
+      "expected": "批次待管理员审核，张敏确认仍为 CONFIRMED，review=1，撤回被拒",
+      "actual": "status=PENDING_REVIEW, 张敏=CONFIRMED, review=1, submit=http=200[等待管理员受理], withdraw=http=200[不可撤回确认]",
       "passed": true
     },
     {
       "suite": "并发",
-      "name": "并发A-3 送审与撤回确认互斥且结果合法",
-      "expected": "批次回到待确认，张三已撤回，送审被拒（无审核记录）",
-      "actual": "status=PENDING_AUTHORS, 张三=WITHDRAWN, review=0",
+      "name": "并发A-3 送审与撤回确认互斥且响应与最终状态一致",
+      "expected": "批次待管理员审核，张敏确认仍为 CONFIRMED，review=1，撤回被拒",
+      "actual": "status=PENDING_REVIEW, 张敏=CONFIRMED, review=1, submit=http=200[等待管理员受理], withdraw=http=200[不可撤回确认]",
       "passed": true
     },
     {
       "suite": "并发",
-      "name": "并发A 两种顺序均被观察到或至少结果一致（无死锁/500）",
-      "expected": "成立",
-      "actual": "成立",
+      "name": "并发A 两种合法顺序确定性覆盖，3 轮竞态响应均无 500/操作失败",
+      "expected": "送审先成功、撤回先完成均被稳定验证；并发轮次只出现两种合法结果，两个响应均与最终状态一致",
+      "actual": "确定性[送审先成功]=True status=PENDING_REVIEW, 张敏=CONFIRMED, review=1, submit=http=200[等待管理员受理], withdraw=http=200[不可撤回确认]；[撤回先完成]=True status=PENDING_AUTHORS, 张敏=WITHDRAWN, review=0, submit=http=200[当前状态不可提交], withdraw=http=200[已撤回确认]；并发={'送审先成功': 2, '撤回先完成': 1, '非法': 0}",
       "passed": true
     },
     {
       "suite": "并发",
       "name": "并发B-1 重复提交只成功一次且只产生一条审核记录",
-      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW",
-      "actual": "review=1, 被拒=1, status=PENDING_REVIEW",
+      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW，两个响应均正常",
+      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[当前状态不可提交]",
       "passed": true
     },
     {
       "suite": "并发",
       "name": "并发B-2 重复提交只成功一次且只产生一条审核记录",
-      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW",
-      "actual": "review=1, 被拒=1, status=PENDING_REVIEW",
+      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW，两个响应均正常",
+      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[当前状态不可提交]",
       "passed": true
     },
     {
       "suite": "并发",
       "name": "并发B-3 重复提交只成功一次且只产生一条审核记录",
-      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW",
-      "actual": "review=1, 被拒=1, status=PENDING_REVIEW",
+      "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW，两个响应均正常",
+      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[当前状态不可提交]",
       "passed": true
     },
     {
       "suite": "并发",
-      "name": "并发C 同一作者并发确认只保留一条有效记录",
-      "expected": "1",
-      "actual": "1",
+      "name": "并发C 未确认作者的两次并发确认均正常返回且只保留一条有效记录",
+      "expected": "前置未确认；两次响应均提示确认成功；confirmation=1；批次 READY_TO_SUBMIT；confirmation_log 两条",
+      "actual": "前置=0, confirmation=1, 状态=CONFIRMED, batch=READY_TO_SUBMIT, 日志=2, 响应=http=200[已确认本批次冻结内容] / http=200[已确认本批次冻结内容]",
       "passed": true
     },
     {
       "suite": "并发",
-      "name": "并发D 并发结束后批次处于合法状态",
-      "expected": "成立",
-      "actual": "成立",
+      "name": "并发D 并发确认后批次为 READY_TO_SUBMIT 且四人已确认",
+      "expected": "批次 READY_TO_SUBMIT，已确认 4/4",
+      "actual": "status=READY_TO_SUBMIT, confirmed=4",
       "passed": true
     }
   ],

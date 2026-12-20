@@ -1,8 +1,8 @@
 -- =============================================================================
 -- 02 初始化数据（演示数据）
 -- 依赖：01_schema.sql 已执行；本脚本可重复执行（先清空业务表）
--- 说明：口令统一为 123456，以 SHA2('123456',256) 存放；
---       应用层同时兼容 werkzeug 的加盐哈希（见 app/security.py）。
+-- 说明：口令统一为 123456，以 werkzeug 加盐哈希（scrypt）存放，与 /people/new 保持一致；
+--       哈希由 werkzeug.security.generate_password_hash 生成，校验见 app/security.py。
 -- =============================================================================
 SET NAMES utf8mb4;
 
@@ -58,15 +58,15 @@ UPDATE institute SET leader_person_id = 7 WHERE institute_id = 2;
 
 -- ---------------------------------------------------------------- 账号
 INSERT INTO account (account_id, person_id, login_name, password_hash, status) VALUES
-(1, 1, 'lisiyuan',    SHA2('123456', 256), 'ENABLED'),
-(2, 2, 'zhangmin',    SHA2('123456', 256), 'ENABLED'),
-(3, 3, 'chenhao',     SHA2('123456', 256), 'ENABLED'),
-(4, 4, 'zhaoyiming',  SHA2('123456', 256), 'ENABLED'),
-(5, 5, 'wangjianguo', SHA2('123456', 256), 'ENABLED'),
-(6, 6, 'liuyang',     SHA2('123456', 256), 'ENABLED'),
-(7, 7, 'sunli',       SHA2('123456', 256), 'ENABLED'),
-(8, 8, 'zhoumin',     SHA2('123456', 256), 'ENABLED'),
-(9, 9, 'wudi',        SHA2('123456', 256), 'ENABLED');
+(1, 1, 'lisiyuan',    'scrypt:32768:8:1$lAZ13GKDjtbLNpA4$fe0d3b9c427994b961b93cfc404da6fd84cadd8c8c646cb74520ee92c071167a5696845d55acc41c47b402b74ae0518bd6b4d85ca49527ed84893c59db8dbf14', 'ENABLED'),
+(2, 2, 'zhangmin',    'scrypt:32768:8:1$1nipkmFxXkG3Prvn$5d04b189c3056843dfaa967e1de82fc542d4be129cdb3985eb0f31fcd46f1fb01da9ad369a260440f3ab9ba8d484aac24398dcfe5e4d9836b58963ebe2a1b9d6', 'ENABLED'),
+(3, 3, 'chenhao',     'scrypt:32768:8:1$hM5YMjFm4VuZfb7D$1ee94b9453073a3657d0c0857fb38b19394d724cd77ddf546225280d2bc077adbe9031db7b8aa2688153b17223eb07feae68107c386e83967e4d365e1c7fcd4e', 'ENABLED'),
+(4, 4, 'zhaoyiming',  'scrypt:32768:8:1$pzeFgd4PUCgULpbm$813795de3518554ccfb05916187c6d66d97e87da5a04ac27102e6f6c009c509fdda3ce2c7bb6ec398c67d47bfed40da2d8610a5556c42376f1dcc2f2f61da4e0', 'ENABLED'),
+(5, 5, 'wangjianguo', 'scrypt:32768:8:1$SdM6UgotJlgxsevP$82e7fb34ae56cd9d1a304d986529d66fc90992f479e3b75cc2dfed676ebd4ca82be351a215391bb3d83824c753111c06c71a1b99bb83362b9e6addc77eadc1bb', 'ENABLED'),
+(6, 6, 'liuyang',     'scrypt:32768:8:1$lKeH5KGpx6b0z2XY$40134c9da2997bf29147a7570bd5d3cb9563e5761aab3c28e14c720efb15ee2971afb8f7d68b6f60e2937824eae465340704aae963f42b0008e509bc267e038b', 'ENABLED'),
+(7, 7, 'sunli',       'scrypt:32768:8:1$QV20vWnqAOkrNw5o$201a073427df3199dceaa6fc5fb92ed178711a06be6b677717f6a2835cd8bd7b4a837b9d4fb88adf496331e3f383eae71e3ed2c8c9f84d3e001274c7df3d64a0', 'ENABLED'),
+(8, 8, 'zhoumin',     'scrypt:32768:8:1$A1c97OAulkTHHXo0$061d04d203ddaf950f1c92c9a87cc4cff6d036684c38a5c376bd22d4b4ac1238899b6e4dfb525fb1cb37cb77f843a0de52b7dab38f289a2015b1fd1cd3df7965', 'ENABLED'),
+(9, 9, 'wudi',        'scrypt:32768:8:1$tb78nSf5UcY9FKCw$dd630f9967cecee13ed3884c92d1e57c2352e865af5fc2b4f0ce62af1917dafb92f9c9bad7a06e0c27acea4f73f8b9a07afc6372f29c1bdec4a00bb54d4283ab', 'ENABLED');
 
 -- ---------------------------------------------------------------- 角色与授权
 INSERT INTO role (role_id, role_code, role_name) VALUES
@@ -243,8 +243,8 @@ INSERT INTO confirmation_log (batch_id, person_id, action, from_status, to_statu
 
 -- ---------------------------------------------------------------- 审核
 -- B1 已退回：提交 → 受理 → 退回
-INSERT INTO review (review_id, batch_id, reviewer_person_id, submitted_at, accepted_at, decision, comment, decided_at) VALUES
-(1, 1, 5, '2026-11-11 17:42:00', '2026-11-12 09:10:00', 'RETURN',
+INSERT INTO review (review_id, batch_id, reviewer_person_id, decider_person_id, submitted_at, accepted_at, decision, comment, decided_at) VALUES
+(1, 1, 5, 5, '2026-11-11 17:42:00', '2026-11-12 09:10:00', 'RETURN',
  '请补充操作系统版本和显卡型号', '2026-11-13 10:05:00');
 
 -- ---------------------------------------------------------------- 共享授权

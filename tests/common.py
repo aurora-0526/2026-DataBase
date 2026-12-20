@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """测试公共设施：数据库重置、HTTP 会话、断言记录。
 
-设计目标：测试可重复执行——每个套件开始前把 paper_hj 重建为演示初始状态，
+设计目标：测试可重复执行——每个套件开始前把当前测试库（默认 paper_hj，
+`--isolated` 模式为 paper_hj_test_* 临时库）重建为演示初始状态，
 因此测试之间互不影响，也不依赖执行顺序。
 """
 import glob
@@ -74,20 +75,29 @@ def mysql_bin():
 
 
 def run_mysql(args, sql_text=None, script=None, database=None):
-    cmd = [mysql_bin(), "-u", ENV["user"], "--default-character-set=utf8mb4"]
+    """执行 SQL 或脚本文件；SQL 从标准输入传入，连接参数取自 .env。"""
+    cmd = [
+        mysql_bin(), "--protocol=TCP",
+        "-h", ENV["host"], "-P", str(ENV["port"]),
+        "-u", ENV["user"], "--default-character-set=utf8mb4",
+    ]
     if database:
         cmd.append("--database=%s" % database)
-    if sql_text is not None:
-        cmd += ["-e", sql_text]
+
     if script is not None:
-        cmd += ["-e", "source %s" % script.replace("\\", "/")]
+        with open(script, encoding="utf-8") as fh:
+            sql = fh.read()
+    else:
+        sql = sql_text or ""
     child_env = dict(os.environ, MYSQL_PWD=ENV["password"])
-    result = subprocess.run(cmd, capture_output=True, text=True,
-                            encoding="utf-8", errors="replace", env=child_env)
+    result = subprocess.run(cmd, input=sql.encode("utf-8"), capture_output=True,
+                            env=child_env, timeout=180)
     if result.returncode != 0:
         raise RuntimeError("mysql 执行失败：%s\n%s\n%s"
-                           % (" ".join(cmd), result.stdout, result.stderr))
-    return result.stdout
+                           % (" ".join(cmd),
+                              result.stdout.decode("utf-8", "replace"),
+                              result.stderr.decode("utf-8", "replace")))
+    return result.stdout.decode("utf-8", "replace")
 
 
 SCRIPTS = [
@@ -100,19 +110,31 @@ SCRIPTS = [
 
 
 def reset_database(with_files=True):
-    """重建演示数据库；可选清理并重新生成演示材料文件。"""
+    """重建当前测试数据库；可选清理并重新生成演示材料文件。"""
     run_mysql(None, sql_text="DROP DATABASE IF EXISTS `%s`" % DB_NAME)
     for script, database in SCRIPTS:
-        run_mysql(None, script=os.path.join(ROOT, "db", script), database=database)
+        with open(os.path.join(ROOT, "db", script), encoding="utf-8") as fh:
+            sql = fh.read()
+        # 隔离模式使用 paper_hj_test_* 临时库，建库/切库语句中的库名同步替换
+        if DB_NAME != "paper_hj":
+            sql = sql.replace("paper_hj", DB_NAME)
+        run_mysql(None, sql_text=sql, database=(DB_NAME if database is not None else None))
     if with_files:
         upload_dir = ENV["upload_dir"]
         os.makedirs(upload_dir, exist_ok=True)
         for path in glob.glob(os.path.join(upload_dir, "*")):
             if os.path.isfile(path):
                 os.remove(path)
-        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "make_demo_files.py")],
-                       cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+        child_env = dict(
+            os.environ,
+            DB_HOST=ENV["host"], DB_PORT=str(ENV["port"]), DB_USER=ENV["user"],
+            DB_PASSWORD=ENV["password"], DB_NAME=DB_NAME, UPLOAD_DIR=upload_dir,
+        )
+        proc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "make_demo_files.py")],
+                              cwd=ROOT, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", env=child_env)
+        if proc.returncode != 0:
+            raise RuntimeError("生成演示文件失败：\n%s\n%s" % (proc.stdout, proc.stderr))
 
 
 def db_connect():

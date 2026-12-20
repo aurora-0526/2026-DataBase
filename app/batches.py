@@ -10,7 +10,14 @@ from .access import (
     is_owner as _is_owner,
     same_institute as _same_institute,
 )
-from .db import BusinessError, call_proc, execute, query, tx
+from .db import (
+    BusinessError,
+    call_proc,
+    execute,
+    query,
+    retry_on_deadlock,
+    tx,
+)
 from .security import login_required
 from .services import (
     EDITABLE_STATUSES,
@@ -177,6 +184,7 @@ def confirm_page(batch_id):
 
 @bp.route("/batches/<int:batch_id>/confirm", methods=("POST",))
 @login_required
+@retry_on_deadlock
 def do_confirm(batch_id):
     me = g.user["person_id"]
     try:
@@ -232,6 +240,7 @@ def do_confirm(batch_id):
 
 @bp.route("/batches/<int:batch_id>/withdraw-confirm", methods=("POST",))
 @login_required
+@retry_on_deadlock
 def do_withdraw_confirm(batch_id):
     me = g.user["person_id"]
     try:
@@ -268,6 +277,7 @@ def do_withdraw_confirm(batch_id):
 
 @bp.route("/batches/<int:batch_id>/dispute", methods=("POST",))
 @login_required
+@retry_on_deadlock
 def do_dispute(batch_id):
     """任一作者提出异议 → 本轮结束（DISPUTED）。"""
     me = g.user["person_id"]
@@ -344,6 +354,7 @@ def do_submit(batch_id):
 
 @bp.route("/batches/<int:batch_id>/withdraw", methods=("POST",))
 @login_required
+@retry_on_deadlock
 def do_withdraw_batch(batch_id):
     """负责人整体撤回：仅限未受理（待确认 / 待提交 / 待审核）。"""
     batch = get_batch(batch_id)
