@@ -172,8 +172,10 @@ def run():
             (owner2, "/batches/%d/submit" % BATCH),
         ])
         status, _, reviews = _state()
-        rejected = sum(1 for r in results_b if "当前状态不可提交" in r[1])
-        succeeded = sum(1 for r in results_b if "等待管理员受理" in r[1])
+        # 批次详情页在“待管理员审核”状态下会固定显示“等待管理员受理”，
+        # 因此只认本次请求产生的提示元素，而不是页面上的任意文字。
+        rejected = sum(1 for r in results_b if '<div class="flash error">当前状态不可提交' in r[1])
+        succeeded = sum(1 for r in results_b if '<div class="flash success">已提交审核' in r[1])
         ok = (reviews == 1 and rejected == 1 and succeeded == 1
               and status == "PENDING_REVIEW"
               and all(_clean(r) for r in results_b))
