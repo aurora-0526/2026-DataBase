@@ -2,7 +2,6 @@
 """共享与按版本授权：申请、审批、受控下载。"""
 
 import os
-from datetime import date, timedelta
 
 from flask import (
     Blueprint,
@@ -17,7 +16,7 @@ from flask import (
     url_for,
 )
 
-from .db import execute, query
+from .db import BusinessError, execute, query, retry_on_deadlock, tx
 from .access import (
     can_view_version,
     grant_info,
@@ -26,6 +25,30 @@ from .access import (
 from .security import has_role, login_required
 
 bp = Blueprint("sharing", __name__)
+
+
+def _require_admin(message):
+    if not has_role("ADMIN"):
+        flash(message, "error")
+        return False
+    return True
+
+
+def _lock_request(cur, request_id, status, missing_message):
+    """锁定处于指定状态的申请；同一申请被同时处理时在此串行化。"""
+    cur.execute(
+        "SELECT paper_id FROM access_request WHERE request_id = %s AND status = %s FOR UPDATE",
+        (request_id, status),
+    )
+    request_row = cur.fetchone()
+    institute_id = None
+    if request_row is not None:
+        cur.execute("SELECT institute_id FROM paper WHERE paper_id = %s", (request_row["paper_id"],))
+        paper_row = cur.fetchone()
+        institute_id = paper_row["institute_id"] if paper_row else None
+    # 外所的申请与不存在的申请给出相同提示，不泄露其他研究所的申请编号。
+    if institute_id != g.user["institute_id"]:
+        raise BusinessError(missing_message)
 
 
 @bp.route("/sharing")
@@ -98,7 +121,7 @@ def index():
         (g.user["institute_id"],),
     )
 
-    # 管理员：已批准但仍在有效期内的授权，可撤销（提高项）
+    # 管理员：已批准的授权记录（含已过期的历史授权），仍可撤销
     active = []
     if has_role("ADMIN"):
         active = query(
@@ -115,8 +138,7 @@ def index():
                    DATEDIFF((SELECT MIN(ari3.valid_until) FROM access_request_item ari3
                               WHERE ari3.request_id = ar.request_id), CURDATE()) AS days_left,
                    (SELECT COUNT(*) FROM download_log dl
-                      JOIN access_request_item ari2 ON ari2.version_id = dl.version_id
-                     WHERE ari2.request_id = ar.request_id) AS download_cnt
+                     WHERE dl.request_id = ar.request_id) AS download_cnt
             FROM access_request ar
             JOIN person p ON p.person_id = ar.applicant_person_id
             JOIN paper pa ON pa.paper_id = ar.paper_id
@@ -139,13 +161,17 @@ def index():
 @bp.route("/sharing/apply", methods=("POST",))
 @login_required
 def apply():
-    version_ids = request.form.getlist("version_ids", type=int)
+    # 页面多选框不会重复，手工构造的请求可能重复；去重后明细不会撞主键。
+    version_ids = list(dict.fromkeys(request.form.getlist("version_ids", type=int)))
     reason = (request.form.get("reason") or "").strip()
     if not version_ids:
         flash("请选择要申请的材料版本。", "error")
         return redirect(url_for("sharing.index"))
     if len(reason) < 4:
         flash("请至少填写 4 个字的申请理由。", "error")
+        return redirect(url_for("sharing.index"))
+    if len(reason) > 500:
+        flash("申请理由不能超过 500 个字。", "error")
         return redirect(url_for("sharing.index"))
 
     scopes = [version_scope(vid) for vid in version_ids]
@@ -158,122 +184,139 @@ def apply():
         return redirect(url_for("sharing.index"))
     paper_id = paper_ids.pop()
 
-    request_id = execute(
-        """INSERT INTO access_request (applicant_person_id, paper_id, reason, status)
-           VALUES (%s, %s, %s, 'PENDING')""",
-        (g.user["person_id"], paper_id, reason),
-    )
-    for vid in version_ids:
-        execute(
+    # 申请与明细写入同一事务，不会留下没有明细的申请。
+    with tx() as db, db.cursor() as cur:
+        cur.execute(
+            """INSERT INTO access_request (applicant_person_id, paper_id, reason, status)
+               VALUES (%s, %s, %s, 'PENDING')""",
+            (g.user["person_id"], paper_id, reason),
+        )
+        request_id = cur.lastrowid
+        cur.executemany(
             "INSERT INTO access_request_item (request_id, version_id, granted) VALUES (%s, %s, 0)",
-            (request_id, vid),
+            [(request_id, vid) for vid in version_ids],
         )
     flash("申请已提交，等待研究所管理员审批。", "success")
     return redirect(url_for("sharing.index"))
 
 
-def _pending_request(request_id):
-    return query(
-        """
-        SELECT ar.*, pa.institute_id FROM access_request ar
-        JOIN paper pa ON pa.paper_id = ar.paper_id
-        WHERE ar.request_id = %s AND ar.status = 'PENDING'
-        """,
-        (request_id,),
-        one=True,
-    )
+@retry_on_deadlock
+def _approve(request_id, days):
+    """批准待审批的申请：结论、获准范围与审计日志写入同一事务；返回写入的有效期。"""
+    with tx() as db, db.cursor() as cur:
+        _lock_request(cur, request_id, "PENDING", "申请不存在或已处理。")
+        cur.execute(
+            """UPDATE access_request SET status='APPROVED', reviewer_person_id=%s, reviewed_at=NOW()
+               WHERE request_id=%s""",
+            (g.user["person_id"], request_id),
+        )
+        cur.execute(
+            """UPDATE access_request_item
+               SET granted=1, valid_until=DATE_ADD(CURDATE(), INTERVAL %s DAY)
+               WHERE request_id=%s""",
+            (days, request_id),
+        )
+        cur.execute(
+            """INSERT INTO operation_log (operator_person_id, object_type, object_id, action, detail)
+               VALUES (%s, 'ACCESS_REQUEST', %s, 'APPROVE', %s)""",
+            (g.user["person_id"], request_id, "批准访问申请，有效期 %d 天" % days),
+        )
+        cur.execute(
+            "SELECT MIN(valid_until) AS valid_until FROM access_request_item WHERE request_id=%s",
+            (request_id,),
+        )
+        return cur.fetchone()["valid_until"]
+
+
+@retry_on_deadlock
+def _reject(request_id, comment):
+    """驳回待审批的申请：结论、理由与审计日志写入同一事务。"""
+    with tx() as db, db.cursor() as cur:
+        _lock_request(cur, request_id, "PENDING", "申请不存在或已处理。")
+        cur.execute(
+            """UPDATE access_request SET status='REJECTED', reviewer_person_id=%s,
+                                         reviewed_at=NOW(), comment=%s
+               WHERE request_id=%s""",
+            (g.user["person_id"], comment, request_id),
+        )
+        cur.execute(
+            """INSERT INTO operation_log (operator_person_id, object_type, object_id, action, detail)
+               VALUES (%s, 'ACCESS_REQUEST', %s, 'REJECT', %s)""",
+            (g.user["person_id"], request_id, "驳回访问申请：" + comment),
+        )
+
+
+@retry_on_deadlock
+def _revoke(request_id):
+    """撤销已批准的授权：立即失效，历史保留。"""
+    with tx() as db, db.cursor() as cur:
+        _lock_request(cur, request_id, "APPROVED", "授权不存在或已失效。")
+        cur.execute(
+            """UPDATE access_request
+               SET status='REVOKED', revoked_at=NOW(), revoked_by=%s
+               WHERE request_id=%s""",
+            (g.user["person_id"], request_id),
+        )
+        cur.execute(
+            """INSERT INTO operation_log (operator_person_id, object_type, object_id, action, detail)
+               VALUES (%s, 'ACCESS_REQUEST', %s, 'REVOKE', '撤销已批准的材料访问授权')""",
+            (g.user["person_id"], request_id),
+        )
 
 
 @bp.route("/sharing/<int:request_id>/approve", methods=("POST",))
 @login_required
 def approve(request_id):
-    if not has_role("ADMIN"):
-        flash("仅研究所管理员可以审批共享申请。", "error")
+    if not _require_admin("仅研究所管理员可以审批共享申请。"):
         return redirect(url_for("sharing.index"))
-    row = _pending_request(request_id)
-    if row is None or row["institute_id"] != g.user["institute_id"]:
-        flash("申请不存在或已处理。", "error")
-        return redirect(url_for("sharing.index"))
-    days = request.form.get("days", type=int) or 30
-    if days < 1 or days > 365:
+    # 有效期留空时沿用页面默认的 30 天；其余输入必须是 1 到 365 的整数。
+    days_text = (request.form.get("days") or "").strip() or "30"
+    days = int(days_text) if days_text.isdigit() else 0
+    if not 1 <= days <= 365:
         flash("授权有效期需在 1 到 365 天之间。", "error")
         return redirect(url_for("sharing.index"))
-    execute(
-        """UPDATE access_request SET status='APPROVED', reviewer_person_id=%s, reviewed_at=NOW()
-           WHERE request_id=%s""",
-        (g.user["person_id"], request_id),
-    )
-    execute(
-        """UPDATE access_request_item
-           SET granted=1, valid_until=DATE_ADD(CURDATE(), INTERVAL %s DAY)
-           WHERE request_id=%s""",
-        (days, request_id),
-    )
-    execute(
-        """INSERT INTO operation_log (operator_person_id, object_type, object_id, action, detail)
-           VALUES (%s, 'ACCESS_REQUEST', %s, 'APPROVE', %s)""",
-        (g.user["person_id"], request_id, "批准访问申请，有效期 %d 天" % days),
-    )
-    flash("已批准，授权有效期 %d 天（至 %s）。申请人可下载获批版本。"
-          % (days, (date.today() + timedelta(days=days)).isoformat()), "success")
+    try:
+        valid_until = _approve(request_id, days)
+    except BusinessError as exc:
+        flash(str(exc), "error")
+    else:
+        flash("已批准，授权有效期 %d 天（至 %s）。申请人可下载获批版本。" % (days, valid_until),
+              "success")
     return redirect(url_for("sharing.index"))
 
 
 @bp.route("/sharing/<int:request_id>/revoke", methods=("POST",))
 @login_required
 def revoke(request_id):
-    """撤销已批准的授权（提高项）：立即失效，历史保留。"""
-    if not has_role("ADMIN"):
-        flash("仅研究所管理员可以撤销授权。", "error")
+    if not _require_admin("仅研究所管理员可以撤销授权。"):
         return redirect(url_for("sharing.index"))
-    row = query(
-        """
-        SELECT ar.*, pa.institute_id FROM access_request ar
-        JOIN paper pa ON pa.paper_id = ar.paper_id
-        WHERE ar.request_id = %s AND ar.status = 'APPROVED'
-        """,
-        (request_id,),
-        one=True,
-    )
-    if row is None or row["institute_id"] != g.user["institute_id"]:
-        flash("授权不存在或已失效。", "error")
-        return redirect(url_for("sharing.index"))
-    execute(
-        """UPDATE access_request
-           SET status='REVOKED', revoked_at=NOW(), revoked_by=%s
-           WHERE request_id=%s AND status='APPROVED'""",
-        (g.user["person_id"], request_id),
-    )
-    execute(
-        """INSERT INTO operation_log (operator_person_id, object_type, object_id, action, detail)
-           VALUES (%s, 'ACCESS_REQUEST', %s, 'REVOKE', '撤销已批准的材料访问授权')""",
-        (g.user["person_id"], request_id),
-    )
-    flash("已撤销该授权，相关版本立即不可下载。", "warning")
+    try:
+        _revoke(request_id)
+    except BusinessError as exc:
+        flash(str(exc), "error")
+    else:
+        flash("已撤销该授权，相关版本立即不可下载。", "warning")
     return redirect(url_for("sharing.index"))
 
 
 @bp.route("/sharing/<int:request_id>/reject", methods=("POST",))
 @login_required
 def reject(request_id):
-    if not has_role("ADMIN"):
-        flash("仅研究所管理员可以审批共享申请。", "error")
+    if not _require_admin("仅研究所管理员可以审批共享申请。"):
         return redirect(url_for("sharing.index"))
     comment = (request.form.get("comment") or "").strip()
     if len(comment) < 4:
         flash("请至少填写 4 个字的驳回理由。", "error")
         return redirect(url_for("sharing.index"))
-    row = _pending_request(request_id)
-    if row is None or row["institute_id"] != g.user["institute_id"]:
-        flash("申请不存在或已处理。", "error")
+    if len(comment) > 500:
+        flash("驳回理由不能超过 500 个字。", "error")
         return redirect(url_for("sharing.index"))
-    execute(
-        """UPDATE access_request SET status='REJECTED', reviewer_person_id=%s,
-                                     reviewed_at=NOW(), comment=%s
-           WHERE request_id=%s""",
-        (g.user["person_id"], comment, request_id),
-    )
-    flash("已驳回该申请。", "info")
+    try:
+        _reject(request_id, comment)
+    except BusinessError as exc:
+        flash(str(exc), "error")
+    else:
+        flash("已驳回该申请。", "info")
     return redirect(url_for("sharing.index"))
 
 
