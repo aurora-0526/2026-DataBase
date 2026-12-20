@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """页面用到的常量与查询封装。"""
 
-from .db import execute, query
+from .db import query
 
 STATUS_META = {
     "DRAFT": ("草稿", "gray"),
@@ -46,22 +46,20 @@ def institute_id():
     return g.user["institute_id"] if g.user else None
 
 
-def list_papers(owner_id=None, author_id=None, batch_status=None, keyword=None):
-    """论文列表：按负责人、作者、最新汇交状态与关键字筛选，可见性在路由层统一过滤。"""
+def list_papers(institute_id, owner_id=None, author_id=None, batch_status=None, keyword=None):
+    """论文列表：支持按负责人、作者、汇交状态与关键字筛选。"""
     sql = """
-        SELECT p.*, o.name AS owner_name, i.name AS institute_name,
+        SELECT p.*, o.name AS owner_name,
                b.batch_id, b.round_no, b.status AS batch_status, b.initiated_at, b.ended_at,
                (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
                (SELECT COUNT(*) FROM confirmation c
                  WHERE c.batch_id = b.batch_id AND c.status = 'CONFIRMED') AS confirmed_cnt
         FROM paper p
         JOIN person o ON o.person_id = p.owner_person_id
-        JOIN institute i ON i.institute_id = p.institute_id
-        LEFT JOIN batch b ON b.paper_id = p.paper_id
-            AND b.round_no = (SELECT MAX(b2.round_no) FROM batch b2 WHERE b2.paper_id = p.paper_id)
-        WHERE 1 = 1
+        LEFT JOIN batch b ON b.open_key = p.paper_id
+        WHERE p.institute_id = %s
     """
-    args = []
+    args = [institute_id]
     if owner_id:
         sql += " AND p.owner_person_id = %s"
         args.append(owner_id)
@@ -115,11 +113,9 @@ def list_batches(person_id, institute_id, is_admin, paper_id=None):
     return query(sql, tuple(args))
 
 
-def paper_filter_options(institute_id=None):
-    """论文列表筛选下拉项；不指定研究所时返回全部人员，供跨所公开论文筛选。"""
-    if institute_id is None:
-        return query("SELECT person_id, name FROM person ORDER BY person_id")
-    return query(
+def paper_filter_options(institute_id):
+    """论文列表筛选下拉项：本所人员与被负责人。"""
+    people = query(
         """
         SELECT DISTINCT pp.person_id, pp.name
         FROM person pp
@@ -132,6 +128,7 @@ def paper_filter_options(institute_id=None):
         """,
         (institute_id, institute_id),
     )
+    return people
 
 
 def board_rows(institute_id, status=None):
@@ -204,10 +201,13 @@ def get_batch(batch_id):
         """
         SELECT b.*, COALESCE(b.snap_title,p.title) AS title, p.owner_person_id,
                r.submitted_at, r.accepted_at, r.decision, r.comment AS review_comment,
-               r.reviewer_person_id, r.decided_at
+               r.reviewer_person_id, r.decider_person_id, r.decided_at,
+               rv.name AS reviewer_name, dc.name AS decider_name
         FROM batch b
         JOIN paper p ON p.paper_id = b.paper_id
         LEFT JOIN review r ON r.batch_id = b.batch_id
+        LEFT JOIN person rv ON rv.person_id = r.reviewer_person_id
+        LEFT JOIN person dc ON dc.person_id = r.decider_person_id
         WHERE b.batch_id = %s
         """,
         (batch_id,),
@@ -322,21 +322,6 @@ def batch_history(paper_id):
         ORDER BY b.round_no DESC
         """,
         (paper_id,),
-    )
-
-
-def revoke_author_only_accounts():
-    """将已完成全部未结束批次确认的作者专用账号彻底停用。"""
-    execute(
-        """UPDATE account a
-           SET a.status = 'DISABLED'
-           WHERE a.status = 'AUTHOR_ONLY'
-             AND NOT EXISTS (
-               SELECT 1
-               FROM batch_author ba
-               JOIN batch b ON b.batch_id = ba.batch_id
-               WHERE ba.person_id = a.person_id AND b.ended_at IS NULL
-             )"""
     )
 
 
