@@ -74,20 +74,29 @@ def mysql_bin():
 
 
 def run_mysql(args, sql_text=None, script=None, database=None):
-    cmd = [mysql_bin(), "-u", ENV["user"], "--default-character-set=utf8mb4"]
+    """执行 SQL 或脚本文件；SQL 从标准输入传入，连接参数取自 .env。"""
+    cmd = [
+        mysql_bin(), "--protocol=TCP",
+        "-h", ENV["host"], "-P", str(ENV["port"]),
+        "-u", ENV["user"], "--default-character-set=utf8mb4",
+    ]
     if database:
         cmd.append("--database=%s" % database)
-    if sql_text is not None:
-        cmd += ["-e", sql_text]
+
     if script is not None:
-        cmd += ["-e", "source %s" % script.replace("\\", "/")]
+        with open(script, encoding="utf-8") as fh:
+            sql = fh.read()
+    else:
+        sql = sql_text or ""
     child_env = dict(os.environ, MYSQL_PWD=ENV["password"])
-    result = subprocess.run(cmd, capture_output=True, text=True,
-                            encoding="utf-8", errors="replace", env=child_env)
+    result = subprocess.run(cmd, input=sql.encode("utf-8"), capture_output=True,
+                            env=child_env, timeout=180)
     if result.returncode != 0:
         raise RuntimeError("mysql 执行失败：%s\n%s\n%s"
-                           % (" ".join(cmd), result.stdout, result.stderr))
-    return result.stdout
+                           % (" ".join(cmd),
+                              result.stdout.decode("utf-8", "replace"),
+                              result.stderr.decode("utf-8", "replace")))
+    return result.stdout.decode("utf-8", "replace")
 
 
 SCRIPTS = [
