@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""第五部分补充自动化测试：实验追溯与共享授权的缺陷回归、已登记缺口。"""
+"""第五部分补充自动化测试：实验追溯、共享授权与视图查询的缺陷回归和已登记缺口。"""
 import os
 import re
 
@@ -172,4 +172,18 @@ def run():
         c.ok("%s的运行中状态使用蓝色徽章，不再与失败同为红色" % name,
              'badge blue">RUNNING' in page and 'badge red">RUNNING' not in page)
 
+    # ---------------------------------------------------------------- 汇交总览视图
+    def last_activity(paper_id):
+        # 视图里的 GREATEST 表达式以字符串返回，统一截成“年-月-日 时:分:秒”再比较。
+        return str(one("SELECT last_activity_at FROM v_handover_overview WHERE paper_id=%s",
+                       (paper_id,))["last_activity_at"])[:19]
+
+    c.eq("视图的最近更新时间取最近一次确认操作，而不是数据导入时刻",
+         last_activity(1), "2026-11-21 09:08:00")
+    c.eq("外所论文的最近更新时间同样是确认操作时间",
+         last_activity(2), "2026-11-26 10:20:00")
+    started = str(one("SELECT NOW() AS now")["now"])[:19]
+    login("zhaoyiming").post("/batches/2/confirm")
+    c.ok("作者确认后视图的最近更新时间随之更新", last_activity(1) >= started,
+         actual=last_activity(1))
     return c.rows

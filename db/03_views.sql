@@ -6,6 +6,7 @@
 USE paper_hj;
 
 -- 汇交总览：每篇论文一行，取最近一轮批次
+-- last_activity_at 取发起、结束、审核结论与最近一次确认类操作（确认/撤回/异议，见只增的 confirmation_log）中最晚者
 CREATE OR REPLACE VIEW v_handover_overview AS
 SELECT
     p.paper_id,
@@ -29,7 +30,8 @@ SELECT
         COALESCE(b.initiated_at, '1970-01-01'),
         COALESCE(b.ended_at, '1970-01-01'),
         COALESCE(r.decided_at, '1970-01-01'),
-        COALESCE((SELECT MAX(c.updated_at) FROM confirmation c WHERE c.batch_id = b.batch_id), '1970-01-01')
+        COALESCE((SELECT MAX(cl.operated_at) FROM confirmation_log cl
+                  WHERE cl.batch_id = b.batch_id), '1970-01-01')
     )                                        AS last_activity_at
 FROM paper p
 JOIN institute i ON i.institute_id = p.institute_id

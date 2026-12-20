@@ -48,8 +48,8 @@
 │  ├─ test_versions.py           # 版本快照、稿件引用和下载权限
 │  ├─ test_concurrency.py        # 送审 vs 撤回、重复提交、重复确认
 │  ├─ run_all.py                 # 主套件入口：python tests/run_all.py
-│  ├─ part2/                     # 第二部分补充自动化测试（独立运行，不并入主 175 项）
-│  └─ part5/                     # 第五部分补充自动化测试（隔离模式运行，不并入主 175 项）
+│  ├─ part2/                     # 第二部分补充自动化测试（独立运行，不并入主 197 项）
+│  └─ part5/                     # 第五部分补充自动化测试（隔离模式运行，不并入主 197 项）
 ├─ scripts/
 │  ├─ make_demo_files.py         # 生成演示材料占位文件（下载可演示）
 │  ├─ upgrade_password_hashes.py # 旧库：把 SHA-256 口令散列升级为 werkzeug 加盐哈希
@@ -189,7 +189,7 @@ python scripts/verify_part4_upgrade.py     # 只使用本次创建的 upgrade_* 
 - 当前规模：[197 项回归检查通过](docs/测试结果.md)（录入创建 24 / 主流程 63 / 异常 49 / 版本管理 52 / 并发 9）；两个 `verify_part4_*.py` 脚本是常规套件外的数据库层/升级路径专项验收。
 - 全路由权限矩阵：2026-12-20 在隔离临时库完成（41 条路由/51 个方法组合 × 未登录、普通用户、外所管理员三种身份），发现并修复 1 处跨所人员账号/角色越权；结果见 `docs/测试报告.md` 第十章。
 - 第二部分补充自动化测试位于 `tests/part2/`，先启动服务后运行 `python tests/part2/run_part2.py`；当前 93 项，独立于主套件，测试前同样会重建 `paper_hj`。
-- 第五部分补充自动化测试位于 `tests/part5/`，运行 `python tests/part5/run_part5.py`；复用主套件的隔离模式，不改动 `paper_hj` 与 `uploads/`；当前 52 项，独立于主套件。
+- 第五部分补充自动化测试位于 `tests/part5/`，运行 `python tests/part5/run_part5.py`；复用主套件的隔离模式，不改动 `paper_hj` 与 `uploads/`；当前 55 项，独立于主套件。
 - 第二部分已完成内容和剩余待办见 [第二部分完成情况与待办](docs/第二部分-完成情况与待办.md)。
 - 第二部分接口与共享文件交接见 [第二部分跨部分交接](docs/第二部分-跨部分交接.md)；验收勾选见 [第二部分完工清单](docs/第二部分-完工清单.md)。
 
