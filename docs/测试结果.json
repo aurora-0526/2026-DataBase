@@ -1,8 +1,8 @@
 {
   "meta": {
-    "base_url": "http://127.0.0.1:5000",
-    "elapsed_seconds": 114.1,
-    "generated_at": "2026-12-19 21:12:26"
+    "base_url": "http://127.0.0.1:56438",
+    "elapsed_seconds": 264.4,
+    "generated_at": "2026-12-20 14:26:39"
   },
   "results": [
     {
@@ -308,6 +308,13 @@
     },
     {
       "suite": "主流程",
+      "name": "步骤3 批次详情显示受理人姓名",
+      "expected": "受理人显示王建国",
+      "actual": "受理人显示王建国",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
       "name": "步骤4 管理员退回并填写意见",
       "expected": "包含「已退回修改」",
       "actual": "包含",
@@ -325,6 +332,13 @@
       "name": "步骤4 批次已记录结束时间",
       "expected": "成立",
       "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "主流程",
+      "name": "步骤4 批次详情显示结论人姓名",
+      "expected": "结论人显示王建国",
+      "actual": "结论人显示王建国",
       "passed": true
     },
     {
@@ -804,6 +818,146 @@
       "passed": true
     },
     {
+      "suite": "异常场景",
+      "name": "补充异议 前置：批次 3 为待确认且吴迪尚未确认",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 非本批次作者不能提出异议",
+      "expected": "包含「你不是本批次作者，不能提出异议」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 理由不足 4 个字被拒",
+      "expected": "包含「请至少填写 4 个字的异议理由」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 提交成功并结束本轮",
+      "expected": "包含「异议已提交，本轮汇交结束」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 批次状态为存在异议",
+      "expected": "DISPUTED",
+      "actual": "DISPUTED",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 记录结束时间、结束人与原因",
+      "expected": "ended_at 非空、ended_by=9、原因一致",
+      "actual": "ended_at 非空、ended_by=9、原因一致",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 旧批次 open_key 释放",
+      "expected": "None",
+      "actual": "None",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 吴迪确认状态、理由与确认时间",
+      "expected": "{'status': 'DISPUTED', 'comment': '关键数据版本与论文结果不一致，请核对', 'confirmed_at': None}",
+      "actual": "{'status': 'DISPUTED', 'comment': '关键数据版本与论文结果不一致，请核对', 'confirmed_at': None}",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 确认日志保留异议操作",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充异议 确认插入触发操作日志",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 非负责人不能整体撤回",
+      "expected": "包含「仅论文负责人可以整体撤回」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 理由不足 4 个字被拒",
+      "expected": "包含「请至少填写 4 个字的撤回原因」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 待确认状态整体撤回成功",
+      "expected": "包含「已整体撤回，本轮结束」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 批次状态为已撤回",
+      "expected": "WITHDRAWN",
+      "actual": "WITHDRAWN",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 记录结束时间、操作人与原因",
+      "expected": "ended_at 非空、ended_by=8、原因一致",
+      "actual": "ended_at 非空、ended_by=8、原因一致",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 结束后释放 open_key",
+      "expected": "None",
+      "actual": "None",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 待管理员审核状态可整体撤回",
+      "expected": "包含「已整体撤回，本轮结束」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 待审核批次撤回后状态为已撤回",
+      "expected": "WITHDRAWN",
+      "actual": "WITHDRAWN",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 审核中不可整体撤回",
+      "expected": "包含「当前状态不可整体撤回」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "异常场景",
+      "name": "补充撤回 被拒后批次仍为审核中且未结束",
+      "expected": "IN_REVIEW 且 ended_at 为空",
+      "actual": "IN_REVIEW 且 ended_at 为空",
+      "passed": true
+    },
+    {
       "suite": "版本管理",
       "name": "并发重名上传均成功",
       "expected": "[200, 200]",
@@ -1177,22 +1331,22 @@
     {
       "suite": "并发",
       "name": "并发A-2 送审与撤回确认互斥且响应与最终状态一致",
-      "expected": "批次待管理员审核，张敏确认仍为 CONFIRMED，review=1，撤回被拒",
-      "actual": "status=PENDING_REVIEW, 张敏=CONFIRMED, review=1, submit=http=200[等待管理员受理], withdraw=http=200[不可撤回确认]",
+      "expected": "批次回到待确认，张敏已撤回，review=0，送审被拒",
+      "actual": "status=PENDING_AUTHORS, 张敏=WITHDRAWN, review=0, submit=http=200[当前状态不可提交], withdraw=http=200[已撤回确认]",
       "passed": true
     },
     {
       "suite": "并发",
       "name": "并发A-3 送审与撤回确认互斥且响应与最终状态一致",
-      "expected": "批次待管理员审核，张敏确认仍为 CONFIRMED，review=1，撤回被拒",
-      "actual": "status=PENDING_REVIEW, 张敏=CONFIRMED, review=1, submit=http=200[等待管理员受理], withdraw=http=200[不可撤回确认]",
+      "expected": "批次回到待确认，张敏已撤回，review=0，送审被拒",
+      "actual": "status=PENDING_AUTHORS, 张敏=WITHDRAWN, review=0, submit=http=200[当前状态不可提交], withdraw=http=200[已撤回确认]",
       "passed": true
     },
     {
       "suite": "并发",
       "name": "并发A 两种合法顺序确定性覆盖，3 轮竞态响应均无 500/操作失败",
       "expected": "送审先成功、撤回先完成均被稳定验证；并发轮次只出现两种合法结果，两个响应均与最终状态一致",
-      "actual": "确定性[送审先成功]=True status=PENDING_REVIEW, 张敏=CONFIRMED, review=1, submit=http=200[等待管理员受理], withdraw=http=200[不可撤回确认]；[撤回先完成]=True status=PENDING_AUTHORS, 张敏=WITHDRAWN, review=0, submit=http=200[当前状态不可提交], withdraw=http=200[已撤回确认]；并发={'送审先成功': 2, '撤回先完成': 1, '非法': 0}",
+      "actual": "确定性[送审先成功]=True status=PENDING_REVIEW, 张敏=CONFIRMED, review=1, submit=http=200[等待管理员受理], withdraw=http=200[不可撤回确认]；[撤回先完成]=True status=PENDING_AUTHORS, 张敏=WITHDRAWN, review=0, submit=http=200[当前状态不可提交], withdraw=http=200[已撤回确认]；并发={'送审先成功': 0, '撤回先完成': 3, '非法': 0}",
       "passed": true
     },
     {
@@ -1213,7 +1367,7 @@
       "suite": "并发",
       "name": "并发B-3 重复提交只成功一次且只产生一条审核记录",
       "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW，两个响应均正常",
-      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[当前状态不可提交]",
+      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[当前状态不可提交] / http=200[等待管理员受理]",
       "passed": true
     },
     {
@@ -1231,6 +1385,6 @@
       "passed": true
     }
   ],
-  "total": 175,
-  "passed": 175
+  "total": 197,
+  "passed": 197
 }
