@@ -119,8 +119,16 @@ def run():
     c.eq("作者名单写入 2 人", one("SELECT COUNT(*) AS n FROM paper_author WHERE paper_id=%s",
                                  (paper_id,))["n"], 2)
     body = owner.get("/papers/1?tab=authors")[1]
-    c.ok("维护成员入口显示空状态和角色分配指引",
-         "本论文维护成员" in body and "本所当前没有具备" in body)
+    c.ok("维护成员入口直接显示可授权候选人",
+         "本论文维护成员" in body and "无需管理员预先分配全局角色" in body and "张敏" in body)
+    owner.post("/papers/1/maintainers", {"person_id": "6", "action": "grant"})
+    c.ok("负责人可直接授权外部维护成员",
+         one("SELECT 1 AS ok FROM paper_maintainer WHERE paper_id=1 AND person_id=6") is not None)
+    direct_maintainer = login("liuyang")
+    c.status("直接授权的维护成员可打开论文工作台", direct_maintainer.get("/papers/1")[0])
+    owner.post("/papers/1/maintainers", {"person_id": "6", "action": "remove"})
+    c.ok("负责人可撤销维护成员授权",
+         one("SELECT 1 AS ok FROM paper_maintainer WHERE paper_id=1 AND person_id=6") is None)
 
     person2 = one("SELECT * FROM person WHERE person_id=2")
     body = admin.post("/people/2/edit", {

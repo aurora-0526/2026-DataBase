@@ -125,7 +125,13 @@ def deny(message="当前身份无权执行该操作。"):
 
 
 def is_maintainer(paper_id):
-    return has_role("MAINTAINER") and bool(query(
-        """SELECT 1 FROM paper_maintainer pm JOIN paper p USING(paper_id)
-           WHERE pm.paper_id=%s AND pm.person_id=%s AND p.institute_id=%s""",
+    """论文级维护授权由负责人直接指定，不再要求全局 MAINTAINER 角色。"""
+    if g.user is None:
+        return False
+    return bool(query(
+        """SELECT 1 FROM paper_maintainer pm
+           JOIN paper p USING(paper_id)
+           JOIN person per ON per.person_id = pm.person_id
+           WHERE pm.paper_id=%s AND pm.person_id=%s AND p.institute_id=%s
+             AND per.status='ACTIVE'""",
         (paper_id, g.user["person_id"], g.user["institute_id"]), one=True))

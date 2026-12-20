@@ -256,13 +256,15 @@ def paper_detail(paper_id):
         ),
         material_stats={row["version_id"]: row for row in download_stats(paper_id)},
         material_types=MATERIAL_TYPES,
-        maintainers=query("""SELECT DISTINCT p.person_id,p.name,pm.person_id AS assigned
+        maintainers=query("""SELECT DISTINCT p.person_id, p.name, p.person_type,
+                   pm.person_id AS assigned
             FROM person p JOIN account a USING(person_id)
-            JOIN account_role ar ON ar.account_id=a.account_id AND ar.revoked_at IS NULL
-            JOIN role r ON r.role_id=ar.role_id AND r.role_code='MAINTAINER'
             LEFT JOIN paper_maintainer pm ON pm.person_id=p.person_id AND pm.paper_id=%s
-            WHERE p.institute_id=%s AND p.status='ACTIVE' AND a.status='ENABLED'""",
-            (paper_id, paper["institute_id"])) if paper["owner_person_id"] == g.user["person_id"] else [],
+            WHERE p.institute_id=%s AND p.status='ACTIVE' AND a.status='ENABLED'
+              AND p.person_id <> %s
+            ORDER BY p.person_id""",
+            (paper_id, paper["institute_id"], paper["owner_person_id"]))
+            if paper["owner_person_id"] == g.user["person_id"] else [],
         can_edit=_can_edit_material(paper),
         can_change_authors=_is_owner(paper_id) or (_is_admin() and _same_institute(paper)),
         experiments=experiments,
@@ -804,10 +806,9 @@ def set_maintainer(paper_id):
     if request.form.get("action") == "grant":
         execute("""INSERT IGNORE INTO paper_maintainer (paper_id,person_id)
                    SELECT %s,p.person_id FROM person p JOIN account a USING(person_id)
-                   JOIN account_role ar ON ar.account_id=a.account_id AND ar.revoked_at IS NULL
-                   JOIN role r ON r.role_id=ar.role_id AND r.role_code='MAINTAINER'
-                   WHERE p.person_id=%s AND p.institute_id=%s AND p.status='ACTIVE' AND a.status='ENABLED'""",
-                (paper_id, pid, g.user["institute_id"]))
+                   WHERE p.person_id=%s AND p.institute_id=%s AND p.status='ACTIVE'
+                     AND a.status='ENABLED' AND p.person_id <> %s""",
+                (paper_id, pid, g.user["institute_id"], g.user["person_id"]))
     else:
         execute("DELETE FROM paper_maintainer WHERE paper_id=%s AND person_id=%s", (paper_id,pid))
     return _back_paper(paper_id, "authors")
