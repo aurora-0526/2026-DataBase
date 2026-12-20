@@ -72,23 +72,27 @@ def new_person():
             flash(message, "error")
         return render_template("people_new.html", roles=roles, form=form)
 
-    person_id = execute(
-        """INSERT INTO person (institute_id, name, employee_no, contact, person_type,
-                               title_grade, join_date, status)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, 'ACTIVE')""",
-        (g.user["institute_id"], form["name"], form["employee_no"], form["contact"] or None,
-         form["person_type"], form["title_grade"] or None, form["join_date"] or None),
-    )
-    account_id = execute(
-        "INSERT INTO account (person_id, login_name, password_hash, status) VALUES (%s, %s, %s, 'ENABLED')",
-        (person_id, form["login_name"], generate_password_hash(form["password"])),
-    )
+    password_hash = generate_password_hash(form["password"])
     role_ids = [int(r) for r in request.form.getlist("role_ids") if str(r).isdigit()]
-    for role_id in role_ids:
-        execute(
-            "INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)",
-            (account_id, role_id, g.user["person_id"]),
+    with tx() as db, db.cursor() as cur:
+        cur.execute(
+            """INSERT INTO person (institute_id, name, employee_no, contact, person_type,
+                                   title_grade, join_date, status)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, 'ACTIVE')""",
+            (g.user["institute_id"], form["name"], form["employee_no"], form["contact"] or None,
+             form["person_type"], form["title_grade"] or None, form["join_date"] or None),
         )
+        person_id = cur.lastrowid
+        cur.execute(
+            "INSERT INTO account (person_id, login_name, password_hash, status) VALUES (%s, %s, %s, 'ENABLED')",
+            (person_id, form["login_name"], password_hash),
+        )
+        account_id = cur.lastrowid
+        for role_id in role_ids:
+            cur.execute(
+                "INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)",
+                (account_id, role_id, g.user["person_id"]),
+            )
     flash("已录入人员「%s」并开通账号 %s。" % (form["name"], form["login_name"]), "success")
     return redirect(url_for("people.index"))
 
