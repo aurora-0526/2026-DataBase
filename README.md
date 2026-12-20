@@ -38,7 +38,7 @@
 │  ├─ 07_explain.sql             # 四类代表查询的执行计划
 │  ├─ 08_upgrade_versions.sql    # 仅从 aeae3ba 升级一次
 │  ├─ 09_normalize_batch_run.sql # 旧库核对并精简实验快照，新库跳过
-│  └─ 10_account_author_only.sql # 旧库扩展账号状态：仅作者确认
+│  └─ 11_account_author_only.sql # 旧库扩展账号状态：仅作者确认
 ├─ tests/                        # 自动化测试（可重复执行）
 │  ├─ common.py                  # 数据库重置、HTTP 会话、断言记录
 │  ├─ test_setup_flow.py         # 录入与创建流程
