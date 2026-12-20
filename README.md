@@ -49,6 +49,7 @@
 │  └─ run_all.py                 # 入口：python tests/run_all.py
 ├─ scripts/
 │  ├─ make_demo_files.py         # 生成演示材料占位文件（下载可演示）
+│  ├─ upgrade_password_hashes.py # 旧库：把 SHA-256 口令散列升级为 werkzeug 加盐哈希
 │  ├─ verify_part4_db.py         # 第四部分专项验收（独立 Flask 和临时数据库）
 │  ├─ verify_part4_upgrade.py    # 旧库升级路径验收（只使用 upgrade_* 临时库）
 │  ├─ md_to_docx.py              # Markdown 转 Word（测试报告）
@@ -113,6 +114,8 @@ python run.py                   # 或双击 start.bat
 | `liuyang` | 刘洋 | 数据使用者（外部） | 智能计算研究所 | 共享申请与受控下载 |
 | `sunli` | 孙立 | 研究所管理员 | 数据科学研究所 | 对照所管理员，验证跨所隔离 |
 | `zhoumin` / `wudi` | 周敏 / 吴迪 | 负责人 / 共同作者 | 数据科学研究所 | 对照论文（越权测试目标） |
+
+账号口令以 werkzeug 加盐哈希（scrypt）存储，`db/02_init_data.sql` 与 `/people/new` 保持一致；旧库中遗留的 SHA-256 散列可用 `scripts/upgrade_password_hashes.py` 升级，新装无需此步。
 
 ## 三、功能与实现对应
 
@@ -194,8 +197,6 @@ python scripts/verify_part4_upgrade.py     # 只使用本次创建的 upgrade_* 
 
 - `uploads/` 中的演示文件是脚本生成的**合成占位文件**，体积与库中记录的原始 `file_size` 不一致；
   材料版本按“只增不改”原则不可回写，故保留汇交时的原始元数据。
-- 口令在初始化脚本中以 `SHA2('123456',256)` 存放，便于一行 SQL 造数据；应用层同时兼容 werkzeug
-  加盐哈希（`/people/new` 生成），生产环境应统一改用后者。
 - 并发控制依赖 InnoDB 行锁；存储过程及批次确认、撤回确认、异议、整体撤回与 `save_selection()` 已对 MySQL 1213/1205 做有限次重试，`verify_part4_db.py` 含 20 会话专项验证；数百连接容量/长时间压测和其他事务路径的统一重试未实现。
 - 提高要求中未实现：邮件提醒与催办、大文件断点续传、对象存储；已实现多研究所隔离、
   授权有效期与撤销与下载统计、可视化追溯。
