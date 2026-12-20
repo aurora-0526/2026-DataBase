@@ -6,7 +6,7 @@ import pymysql
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
-from .db import BusinessError, execute, query, tx
+from .db import BusinessError, execute, query, retry_on_deadlock, tx
 from .security import has_role, login_required
 
 bp = Blueprint("people", __name__, url_prefix="/people")
@@ -27,6 +27,111 @@ def _parse_date(value, label):
         return date.fromisoformat(value)
     except ValueError:
         raise BusinessError(label + "格式不正确，应为 YYYY-MM-DD。")
+
+
+@retry_on_deadlock
+def _create_person_with_account(institute_id, form, role_ids, operator_id, password_hash):
+    """人员、账号、角色写入同一事务；死锁/锁等待超时由装饰器重放。"""
+    with tx() as db, db.cursor() as cur:
+        cur.execute(
+            """INSERT INTO person (institute_id, name, employee_no, contact, person_type,
+                                   title_grade, join_date, status)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, 'ACTIVE')""",
+            (institute_id, form["name"], form["employee_no"], form["contact"] or None,
+             form["person_type"], form["title_grade"] or None, form["join_date"] or None),
+        )
+        person_id = cur.lastrowid
+        cur.execute(
+            "INSERT INTO account (person_id, login_name, password_hash, status) VALUES (%s, %s, %s, 'ENABLED')",
+            (person_id, form["login_name"], password_hash),
+        )
+        account_id = cur.lastrowid
+        for role_id in role_ids:
+            cur.execute(
+                "INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)",
+                (account_id, role_id, operator_id),
+            )
+
+
+@retry_on_deadlock
+def _apply_role_changes(account_id, wanted, operator_id):
+    """按差额更新角色；锁定账号与有效角色行，失败或死锁时整体回滚重放。"""
+    with tx() as db, db.cursor() as cur:
+        cur.execute(
+            "SELECT account_id FROM account WHERE account_id = %s FOR UPDATE",
+            (account_id,),
+        )
+        cur.execute(
+            """
+            SELECT ar.account_role_id, ar.role_id
+            FROM account_role ar
+            WHERE ar.account_id = %s AND ar.revoked_at IS NULL
+            FOR UPDATE
+            """,
+            (account_id,),
+        )
+        current = cur.fetchall()
+        current_ids = {r["role_id"] for r in current}
+
+        for row in current:
+            if row["role_id"] not in wanted:
+                cur.execute(
+                    """UPDATE account_role SET revoked_at=NOW(), revoked_by=%s
+                       WHERE account_role_id=%s""",
+                    (operator_id, row["account_role_id"]),
+                )
+        for role_id in wanted - current_ids:
+            cur.execute(
+                "INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)",
+                (account_id, role_id, operator_id),
+            )
+
+
+@retry_on_deadlock
+def _save_institute(institute_id, name, intro, leader_person_id, operator_id):
+    """保存研究所信息并记录操作日志；死锁/锁等待超时由装饰器重放。"""
+    with tx() as db, db.cursor() as cur:
+        cur.execute(
+            """UPDATE institute
+               SET name = %s, intro = %s, leader_person_id = %s
+               WHERE institute_id = %s""",
+            (name, intro or None, leader_person_id, institute_id),
+        )
+        cur.execute(
+            """INSERT INTO operation_log
+                   (operator_person_id, object_type, object_id, action, detail)
+               VALUES (%s, 'INSTITUTE', %s, 'UPDATE', %s)""",
+            (operator_id, institute_id, "更新研究所名称、简介或负责人"),
+        )
+
+
+@retry_on_deadlock
+def _save_person(person_id, institute_id, form, join_date, leave_date, operator_id, leaving):
+    """保存人员档案、离所时停用账号并记录操作日志；死锁/锁等待超时由装饰器重放。"""
+    with tx() as db, db.cursor() as cur:
+        cur.execute(
+            """UPDATE person
+               SET name = %s, employee_no = %s, contact = %s, person_type = %s,
+                   title_grade = %s, join_date = %s, leave_date = %s, status = %s
+               WHERE person_id = %s AND institute_id = %s""",
+            (form["name"], form["employee_no"], form["contact"] or None,
+             form["person_type"], form["title_grade"] or None,
+             join_date, leave_date, form["status"], person_id, institute_id),
+        )
+        if leaving:
+            cur.execute(
+                """UPDATE account SET status = 'DISABLED'
+                   WHERE person_id = %s AND status = 'ENABLED'""",
+                (person_id,),
+            )
+        cur.execute(
+            """INSERT INTO operation_log
+                   (operator_person_id, object_type, object_id, action, detail)
+               VALUES (%s, 'PERSON', %s, %s, %s)""",
+            (operator_id, person_id,
+             "LEAVE" if leaving else "UPDATE",
+             "办理离所并停用登录账号" if leaving else "更新人员档案信息"),
+        )
 
 
 @bp.route("/new", methods=("GET", "POST"))
@@ -74,25 +179,9 @@ def new_person():
 
     password_hash = generate_password_hash(form["password"])
     role_ids = [int(r) for r in request.form.getlist("role_ids") if str(r).isdigit()]
-    with tx() as db, db.cursor() as cur:
-        cur.execute(
-            """INSERT INTO person (institute_id, name, employee_no, contact, person_type,
-                                   title_grade, join_date, status)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, 'ACTIVE')""",
-            (g.user["institute_id"], form["name"], form["employee_no"], form["contact"] or None,
-             form["person_type"], form["title_grade"] or None, form["join_date"] or None),
-        )
-        person_id = cur.lastrowid
-        cur.execute(
-            "INSERT INTO account (person_id, login_name, password_hash, status) VALUES (%s, %s, %s, 'ENABLED')",
-            (person_id, form["login_name"], password_hash),
-        )
-        account_id = cur.lastrowid
-        for role_id in role_ids:
-            cur.execute(
-                "INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)",
-                (account_id, role_id, g.user["person_id"]),
-            )
+    _create_person_with_account(
+        g.user["institute_id"], form, role_ids, g.user["person_id"], password_hash
+    )
     flash("已录入人员「%s」并开通账号 %s。" % (form["name"], form["login_name"]), "success")
     return redirect(url_for("people.index"))
 
@@ -173,20 +262,10 @@ def institute_edit():
                                persons=persons, form=form)
 
     try:
-        with tx() as db, db.cursor() as cur:
-            cur.execute(
-                """UPDATE institute
-                   SET name = %s, intro = %s, leader_person_id = %s
-                   WHERE institute_id = %s""",
-                (form["name"], form["intro"] or None, form["leader_person_id"],
-                 g.user["institute_id"]),
-            )
-            cur.execute(
-                """INSERT INTO operation_log
-                       (operator_person_id, object_type, object_id, action, detail)
-                   VALUES (%s, 'INSTITUTE', %s, 'UPDATE', %s)""",
-                (g.user["person_id"], g.user["institute_id"], "更新研究所名称、简介或负责人"),
-            )
+        _save_institute(
+            g.user["institute_id"], form["name"], form["intro"],
+            form["leader_person_id"], g.user["person_id"],
+        )
     except pymysql.MySQLError:
         flash("保存失败，请检查名称是否重复后重试。", "error")
         return render_template("institute_edit.html", institute=institute,
@@ -276,30 +355,10 @@ def edit_person(person_id):
 
     leaving = form["status"] == "LEFT"
     try:
-        with tx() as db, db.cursor() as cur:
-            cur.execute(
-                """UPDATE person
-                   SET name = %s, employee_no = %s, contact = %s, person_type = %s,
-                       title_grade = %s, join_date = %s, leave_date = %s, status = %s
-                   WHERE person_id = %s AND institute_id = %s""",
-                (form["name"], form["employee_no"], form["contact"] or None,
-                 form["person_type"], form["title_grade"] or None,
-                 join_date, leave_date, form["status"], person_id, g.user["institute_id"]),
-            )
-            if leaving:
-                cur.execute(
-                    """UPDATE account SET status = 'DISABLED'
-                       WHERE person_id = %s AND status = 'ENABLED'""",
-                    (person_id,),
-                )
-            cur.execute(
-                """INSERT INTO operation_log
-                       (operator_person_id, object_type, object_id, action, detail)
-                   VALUES (%s, 'PERSON', %s, %s, %s)""",
-                (g.user["person_id"], person_id,
-                 "LEAVE" if leaving else "UPDATE",
-                 "办理离所并停用登录账号" if leaving else "更新人员档案信息"),
-            )
+        _save_person(
+            person_id, g.user["institute_id"], form, join_date, leave_date,
+            g.user["person_id"], leaving,
+        )
     except pymysql.MySQLError:
         flash("保存失败，请检查输入后重试。", "error")
         return render_template("person_edit.html", person=person, form=form)
@@ -348,35 +407,6 @@ def update_roles(person_id):
         for code in request.form.getlist("role_ids")
         if str(code).isdigit()
     }
-    with tx() as db, db.cursor() as cur:
-        # 锁定账号行，串行化同一账号的并发角色调整，避免按过期差额写入
-        cur.execute(
-            "SELECT account_id FROM account WHERE account_id = %s FOR UPDATE",
-            (account["account_id"],),
-        )
-        cur.execute(
-            """
-            SELECT ar.account_role_id, ar.role_id
-            FROM account_role ar
-            WHERE ar.account_id = %s AND ar.revoked_at IS NULL
-            FOR UPDATE
-            """,
-            (account["account_id"],),
-        )
-        current = cur.fetchall()
-        current_ids = {r["role_id"] for r in current}
-
-        for row in current:
-            if row["role_id"] not in wanted:
-                cur.execute(
-                    """UPDATE account_role SET revoked_at=NOW(), revoked_by=%s
-                       WHERE account_role_id=%s""",
-                    (g.user["person_id"], row["account_role_id"]),
-                )
-        for role_id in wanted - current_ids:
-            cur.execute(
-                """INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)""",
-                (account["account_id"], role_id, g.user["person_id"]),
-            )
+    _apply_role_changes(account["account_id"], wanted, g.user["person_id"])
     flash("角色已更新，变更记录已保留。", "success")
     return redirect(url_for("people.index"))
