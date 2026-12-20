@@ -143,6 +143,20 @@
     <a class="btn btn-sm btn-ghost" href="{{ url_for('papers.paper_authors_page', paper_id=paper.paper_id) }}">维护作者名单</a>
     {% endif %}
   </div>
+  {% if batch %}
+  <div class="card-body" style="padding-top:0">
+    {% if author_pending %}
+    <div class="banner blue"><span class="badge orange">暂存修改</span>
+      当前作者名单已与本批次 #{{ batch.batch_id }} 冻结快照不同；这些修改暂存，将在下一轮汇交时生效，不影响当前批次。
+      <a href="{{ url_for('batches.batch_detail', batch_id=batch.batch_id) }}">查看冻结快照</a>
+    </div>
+    {% else %}
+    <div class="small muted">当前作者名单与本批次 #{{ batch.batch_id }} 冻结快照一致。
+      <a href="{{ url_for('batches.batch_detail', batch_id=batch.batch_id) }}">查看冻结快照</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
   <div class="table-wrap">
     <table class="table">
       <thead><tr><th>顺序</th><th>姓名</th><th>工号/学号</th><th>类型</th><th>通讯</th><th>署名单位</th></tr></thead>
@@ -232,7 +246,7 @@
   <div class="card-head">
     <div>
       <div class="card-title">🗂️ 材料版本</div>
-      <div class="card-sub">同一材料可有多版本；历史版本只读、不可覆盖</div>
+      <div class="card-sub">同一材料可有多版本；历史版本只读、不可覆盖。{% if batch %}带“本批次冻结”标签的版本属于当前批次快照；其他版本为暂存内容，将在后续汇交时按需纳入。{% endif %}</div>
     </div>
   </div>
   <div class="table-wrap">
@@ -242,7 +256,10 @@
         {% for m in material_rows %}
         <tr>
           <td>{{ m.material_type }}</td>
-          <td>{% if m.version_id %}<span class="badge blue">V{{ m.version_no }}</span>{% else %}<span class="subtle">—</span>{% endif %}</td>
+          <td>{% if m.version_id %}<span class="badge blue">V{{ m.version_no }}</span>
+            {% if m.version_id in frozen_material_ids %}<span class="badge green">本批次冻结</span>
+            {% elif batch %}<span class="badge gray">未纳入本批次</span>{% endif %}
+            {% else %}<span class="subtle">—</span>{% endif %}</td>
           <td class="small">{{ m.file_name or '（暂无版本）' }}<div class="muted">{{ m.file_size }} B · {{ m.change_note or '' }}</div></td>
           <td>{% if m.sha256 %}<code class="hash" title="{{ m.sha256 }}">{{ m.sha256[:12] }}…</code>{% else %}—{% endif %}</td>
           <td class="small">{{ m.uploader_name or '—' }}</td>
@@ -339,7 +356,7 @@
   <div class="card-head">
     <div>
       <div class="card-title">📝 稿件引用</div>
-      <div class="card-sub">按稿件版本维护引用的实验结果、图号与结论；保存后不会发起汇交，也不会修改已有批次快照</div>
+      <div class="card-sub">当前显示论文当前保存的稿件引用；保存后不会发起汇交，也不会修改已有批次快照</div>
     </div>
   </div>
   <div class="card-body">
@@ -357,6 +374,16 @@
         <button class="btn btn-ghost btn-sm" type="submit">切换稿件</button>
       </form>
       <p class="hint">{% if co.has_refs %}已载入该稿件保存的引用。{% else %}该稿件还没有保存引用，已预选成功运行的结果，请核对后保存。{% endif %}</p>
+      {% if citation_pending == 'changed' %}
+      <div class="banner blue"><span class="badge orange">暂存修改</span>
+        当前稿件引用已与当前批次 #{{ batch.batch_id }} 冻结快照不同；这些修改不会影响当前批次，将在下一轮汇交时生效。
+        <a href="{{ url_for('batches.batch_detail', batch_id=batch.batch_id) }}">查看冻结快照</a>
+      </div>
+      {% elif citation_pending == 'not_in_batch' %}
+      <div class="banner blue"><span class="badge gray">未纳入当前批次</span>
+        该稿件版本不在当前批次 #{{ batch.batch_id }} 的冻结快照中；当前保存的引用为暂存内容，下一次汇交时才会纳入。
+      </div>
+      {% endif %}
 
       {% if g.user.person_id != paper.owner_person_id %}
         <div class="hint">仅论文负责人可以编辑稿件引用。</div>

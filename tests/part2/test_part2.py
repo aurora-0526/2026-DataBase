@@ -2,7 +2,7 @@
 """第二部分补充自动化测试：论文、作者、材料版本与批次冻结相关改动。"""
 from urllib.parse import quote
 
-from common import Checker, execute_sql, login, one
+from common import Checker, all_rows, execute_sql, login, one
 
 
 def run():
@@ -203,6 +203,43 @@ def run():
     c.eq("稿件引用写入当前稿件",
          one("""SELECT figure_no FROM paper_version_result
                 WHERE paper_version_id=2 AND result_id=1""")["figure_no"], "补充测试图")
+    c.eq("当前稿件引用修改不改变冻结批次快照",
+         one("""SELECT figure_no FROM batch_result
+                WHERE batch_id=2 AND paper_version_id=2 AND result_id=1""")["figure_no"],
+         "论文图 3")
+    body = owner.get("/papers/1?tab=citations&paper_version_id=2")[1]
+    c.contains("稿件引用显示暂存修改标签", body, "暂存修改")
+    body = owner.get("/papers/1?tab=materials")[1]
+    c.ok("材料版本区分冻结与暂存版本",
+         "本批次冻结" in body and "未纳入本批次" in body)
+
+    author_rows = all_rows(
+        """SELECT person_id, author_order, is_corresponding, affiliation
+           FROM paper_author WHERE paper_id=1 ORDER BY author_order"""
+    )
+    changed_data = {
+        "person_id": [str(r["person_id"]) for r in author_rows],
+        "author_order": [str(r["author_order"]) for r in author_rows],
+        "corresponding": [str(r["person_id"]) for r in author_rows if r["is_corresponding"]],
+        "affiliation": ["暂存单位测试" if r["person_id"] == 1 else (r["affiliation"] or "")
+                        for r in author_rows],
+    }
+    owner.post("/papers/1/authors", changed_data)
+    body = owner.get("/papers/1?tab=authors")[1]
+    c.contains("作者名单显示暂存修改标签", body, "暂存修改")
+    c.eq("当前作者名单修改不改变冻结批次快照",
+         one("""SELECT affiliation FROM batch_author
+                WHERE batch_id=2 AND person_id=1""")["affiliation"],
+         "智能计算研究所")
+    restore_data = {
+        "person_id": [str(r["person_id"]) for r in author_rows],
+        "author_order": [str(r["author_order"]) for r in author_rows],
+        "corresponding": [str(r["person_id"]) for r in author_rows if r["is_corresponding"]],
+        "affiliation": [r["affiliation"] or "" for r in author_rows],
+    }
+    owner.post("/papers/1/authors", restore_data)
+    body = owner.get("/papers/1?tab=authors")[1]
+    c.ok("作者名单恢复后暂存标签消失", "暂存修改" not in body)
 
     c.status("新发起入口页面可打开", owner.get("/batches/new")[0])
     c.status("新发起入口选择论文可打开", owner.get("/batches/new?paper_id=3")[0])
@@ -232,6 +269,21 @@ def run():
     })[1]
     c.contains("离所批次作者保留登录权限", body, "保留作者确认登录权限")
     c.eq("离所批次作者账号保持启用",
+         one("SELECT status FROM account WHERE person_id=4")["status"], "ENABLED")
+    admin.post("/people/4/account-status", {})
+    c.eq("管理员可手工停用作者账号",
+         one("SELECT status FROM account WHERE person_id=4")["status"], "DISABLED")
+    before_disabled_count = one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"]
+    body = owner.post("/papers/1/new-batch", {
+        "paper_version_id": "2", "result_id": ["1"],
+        "figure_1": "图 5", "conclusion_1": "补充测试结论",
+        "env_1": "Ubuntu / CUDA 12.1 / RTX 4090",
+    })[1]
+    c.contains("作者账号停用时不能冻结新批次", body, "没有启用的登录账号")
+    c.eq("账号停用导致冻结失败不新增批次",
+         one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"], before_disabled_count)
+    admin.post("/people/4/account-status", {})
+    c.eq("管理员可重新启用作者账号",
          one("SELECT status FROM account WHERE person_id=4")["status"], "ENABLED")
     body = owner.post("/papers/1/new-batch", {
         "paper_version_id": "2", "result_id": ["1"],

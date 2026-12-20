@@ -90,6 +90,22 @@ def save_selection(paper_id, person_id, form):
                            WHERE a.paper_id=%s ORDER BY a.author_order FOR SHARE""", (paper_id,))
         if not authors:
             raise BusinessError("作者名单不能为空。")
+        cur.execute(
+            """SELECT p.name, a.author_order
+               FROM paper_author a
+               JOIN person p ON p.person_id = a.person_id
+               LEFT JOIN account acc ON acc.person_id = a.person_id
+               WHERE a.paper_id = %s
+                 AND (acc.account_id IS NULL OR acc.status <> 'ENABLED')
+               ORDER BY a.author_order""",
+            (paper_id,),
+        )
+        disabled_authors = cur.fetchall()
+        if disabled_authors:
+            names = "、".join(row["name"] for row in disabled_authors)
+            raise BusinessError(
+                "当前作者名单中以下人员没有启用的登录账号：%s。请先由管理员启用账号或调整作者名单，再发起汇交。" % names
+            )
         cur.execute("SELECT round_no FROM batch WHERE paper_id=%s ORDER BY round_no DESC LIMIT 1 FOR UPDATE",
                     (paper_id,))
         number = (cur.fetchone() or {}).get("round_no", 0) + 1

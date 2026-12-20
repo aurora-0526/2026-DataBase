@@ -157,6 +157,50 @@ def paper_detail(paper_id):
         paper_batches = list_batches(
             g.user["person_id"], g.user["institute_id"], _is_admin(), paper_id
         )
+    frozen_material_ids = set()
+    author_pending = False
+    citation_pending = None
+    if batch:
+        frozen_material_ids = {
+            row["version_id"] for row in query(
+                "SELECT version_id FROM batch_material WHERE batch_id=%s", (batch["batch_id"],)
+            )
+        }
+        frozen_author_sig = [
+            (row["person_id"], row["author_order"], bool(row["is_corresponding"]), row["affiliation"] or "")
+            for row in query(
+                """SELECT person_id, author_order, is_corresponding, affiliation
+                   FROM batch_author WHERE batch_id=%s ORDER BY author_order""",
+                (batch["batch_id"],),
+            )
+        ]
+        current_author_sig = [
+            (a["person_id"], a["author_order"], bool(a["is_corresponding"]), a["affiliation"] or "")
+            for a in current_authors
+        ]
+        author_pending = frozen_author_sig != current_author_sig
+    if tab == "citations" and batch and citation_options and citation_options.get("manuscript"):
+        manuscript_id = citation_options["manuscript"]
+        current_refs = [
+            (row["result_id"], row["figure_no"] or "", row["conclusion"] or "")
+            for row in query(
+                """SELECT result_id, figure_no, conclusion FROM paper_version_result
+                   WHERE paper_version_id=%s ORDER BY result_id""",
+                (manuscript_id,),
+            )
+        ]
+        frozen_refs = [
+            (row["result_id"], row["figure_no"] or "", row["conclusion"] or "")
+            for row in query(
+                """SELECT result_id, figure_no, conclusion FROM batch_result
+                   WHERE batch_id=%s AND paper_version_id=%s ORDER BY result_id""",
+                (batch["batch_id"], manuscript_id),
+            )
+        ]
+        if not frozen_refs:
+            citation_pending = "not_in_batch"
+        elif current_refs != frozen_refs:
+            citation_pending = "changed"
     material_type_set = {row["material_type"] for row in material_rows if row["version_id"]}
     citation_rows = query(
         """SELECT pvr.paper_version_id, er.result_version_id
@@ -227,6 +271,9 @@ def paper_detail(paper_id):
         setup=setup,
         is_admin_here=admin_here,
         owner_candidates=owner_candidates,
+        frozen_material_ids=frozen_material_ids,
+        author_pending=author_pending,
+        citation_pending=citation_pending,
     )
 
 
@@ -606,6 +653,7 @@ def paper_authors_page(paper_id):
     return render_template(
         "paper_authors.html", paper=paper, persons=persons, current=current,
         can_edit=editable, default_affiliation=default_affiliation,
+        open_batch=current_batch(paper_id),
     )
 
 
@@ -636,6 +684,8 @@ def upload_material(paper_id):
         flash("未能保存版本，请重试。历史版本未变更。", "error")
     else:
         flash(("已上传新版本" if material_id else "已新建材料「%s」" % name) + " V%d。" % number, "success")
+        if current_batch(paper_id):
+            flash("当前有未结束批次；该版本不会修改当前批次冻结快照，将在后续汇交时按需纳入。", "info")
     return _back_paper(paper_id)
 
 

@@ -21,6 +21,11 @@
     </div>
     <span class="badge gray">{{ persons | length }} 人</span>
   </div>
+  {% if open_batch %}
+  <div class="card-body" style="padding-top:0">
+    <div class="banner blue">当前有未结束批次 #{{ open_batch.batch_id }}；这里的修改只作为下一轮的暂存变更，不会修改本批次冻结快照。</div>
+  </div>
+  {% endif %}
   {% if can_edit %}
   <form method="post" action="{{ url_for('papers.paper_authors_page', paper_id=paper.paper_id) }}">
   {% endif %}
