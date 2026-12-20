@@ -8,7 +8,7 @@
     <h1 class="page-title">论文与材料</h1>
     <p class="page-desc">当前账号可查看的论文项目及其最近汇交状态（含已结束的批次）。</p>
   </div>
-  {% if 'AUTHOR_OWNER' in g.roles or 'ADMIN' in g.roles %}
+  {% if 'AUTHOR_OWNER' in g.roles %}
   <div class="card-actions">
     <a class="btn btn-primary btn-sm" href="{{ url_for('papers.new_paper') }}">＋ 新建论文</a>
   </div>

@@ -12,6 +12,10 @@ def run():
     zhoumin = login("zhoumin")
     liuyang = login("liuyang")
     author = login("zhaoyiming")
+    execute_sql(
+        """INSERT INTO account_role (account_id, role_id, granted_by, granted_at)
+           SELECT 2, role_id, 5, NOW() FROM role WHERE role_code = 'AUTHOR_OWNER'"""
+    )
 
     # ------------------------------------------------------------------ 论文列表口径与筛选
     body = owner.get("/papers")[1]
@@ -55,6 +59,13 @@ def run():
     c.ok("新建论文负责人固定为当前账号",
          "当前登录账号" in body and "李思远" in body
          and 'name="owner_person_id"' not in body)
+    body = admin.get("/papers")[1]
+    c.ok("无论文负责人角色的管理员看不到新建论文入口", "新建论文" not in body)
+    body = admin.post("/papers/new", {
+        "title": "管理员无权直接创建论文", "public_level": "INSTITUTE",
+        "submission_status": "DRAFT",
+    })[1]
+    c.contains("无论文负责人角色的管理员不能创建论文", body, "论文负责人角色")
 
     before_count = one("SELECT COUNT(*) AS n FROM paper")["n"]
     body = owner.post("/papers/new", {
@@ -136,6 +147,8 @@ def run():
     body = admin.get("/papers/%d" % transfer_paper)[1]
     c.contains("管理员论文概览显示变更负责人入口", body, "变更负责人")
 
+    body = admin.post("/papers/%d/owner" % transfer_paper, {"owner_person_id": "3"})[1]
+    c.contains("管理员不能把负责人转给无负责人角色人员", body, "论文负责人角色")
     body = admin.post("/papers/%d/owner" % transfer_paper, {"owner_person_id": "6"})[1]
     c.contains("管理员不能把负责人转给外部人员", body, "内部人员")
     c.eq("拒绝外部负责人后负责人不变",

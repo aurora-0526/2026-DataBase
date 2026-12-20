@@ -173,10 +173,14 @@ def paper_detail(paper_id):
     )
     admin_here = _is_admin() and _same_institute(paper)
     owner_candidates = query(
-        """SELECT person_id, name, title_grade, person_type
-           FROM person
-           WHERE institute_id = %s AND status = 'ACTIVE' AND person_type = 'INTERNAL'
-           ORDER BY person_id""",
+        """SELECT DISTINCT p.person_id, p.name, p.title_grade, p.person_type
+           FROM person p
+           JOIN account a USING(person_id)
+           JOIN account_role ar ON ar.account_id = a.account_id AND ar.revoked_at IS NULL
+           JOIN role r ON r.role_id = ar.role_id AND r.role_code = 'AUTHOR_OWNER'
+           WHERE p.institute_id = %s AND p.status = 'ACTIVE'
+             AND p.person_type = 'INTERNAL' AND a.status = 'ENABLED'
+           ORDER BY p.person_id""",
         (paper["institute_id"],),
     ) if admin_here else []
     setup = {
@@ -249,15 +253,20 @@ def reassign_owner(paper_id):
             if not row:
                 raise BusinessError("论文不存在。")
             cur.execute(
-                """SELECT person_id, name FROM person
-                   WHERE person_id = %s AND institute_id = %s
-                     AND status = 'ACTIVE' AND person_type = 'INTERNAL'
+                """SELECT p.person_id, p.name
+                   FROM person p
+                   JOIN account a USING(person_id)
+                   JOIN account_role ar ON ar.account_id = a.account_id AND ar.revoked_at IS NULL
+                   JOIN role r ON r.role_id = ar.role_id AND r.role_code = 'AUTHOR_OWNER'
+                   WHERE p.person_id = %s AND p.institute_id = %s
+                     AND p.status = 'ACTIVE' AND p.person_type = 'INTERNAL'
+                     AND a.status = 'ENABLED'
                    FOR SHARE""",
                 (new_owner_id, paper["institute_id"]),
             )
             new_owner = cur.fetchone()
             if not new_owner:
-                raise BusinessError("新负责人必须是本所在职内部人员。")
+                raise BusinessError("新负责人必须是本所在职内部人员，且具有启用的论文负责人角色。")
             if row["owner_person_id"] == new_owner_id:
                 flash("负责人未变化。", "info")
                 return redirect(url_for("papers.paper_detail", paper_id=paper_id))
@@ -286,8 +295,8 @@ def reassign_owner(paper_id):
 @login_required
 def new_paper():
     """创建论文项目：当前登录账号自动作为负责人，作者名单在创建后维护。"""
-    if not (has_role("AUTHOR_OWNER") or _is_admin()):
-        return render_template("error.html", message="仅论文负责人或管理员可以创建论文项目。"), 403
+    if not has_role("AUTHOR_OWNER"):
+        return render_template("error.html", message="仅具有论文负责人角色的本所在职内部人员可以创建论文项目。"), 403
     if g.user["person_type"] != "INTERNAL" or g.user["person_status"] != "ACTIVE":
         return render_template("error.html", message="仅本所在职内部人员可以创建论文项目。"), 403
     if request.method == "GET":
@@ -359,10 +368,24 @@ def edit_paper(paper_id):
     if paper["owner_person_id"] != g.user["person_id"]:
         return render_template("error.html", message="仅论文负责人可以维护论文信息。"), 403
     persons = query(
-        """SELECT person_id, name, title_grade, person_type, status
-           FROM person WHERE institute_id = %s AND person_type = 'INTERNAL'
-           ORDER BY status = 'ACTIVE' DESC, person_id""",
-        (paper["institute_id"],),
+        """SELECT p.person_id, p.name, p.title_grade, p.person_type, p.status,
+                  EXISTS(
+                    SELECT 1
+                    FROM account a
+                    JOIN account_role ar ON ar.account_id = a.account_id AND ar.revoked_at IS NULL
+                    JOIN role r ON r.role_id = ar.role_id AND r.role_code = 'AUTHOR_OWNER'
+                    WHERE a.person_id = p.person_id AND a.status = 'ENABLED'
+                  ) AS owner_role
+           FROM person p
+           WHERE p.institute_id = %s AND p.person_type = 'INTERNAL'
+             AND (p.person_id = %s OR (p.status = 'ACTIVE' AND EXISTS(
+                    SELECT 1
+                    FROM account a
+                    JOIN account_role ar ON ar.account_id = a.account_id AND ar.revoked_at IS NULL
+                    JOIN role r ON r.role_id = ar.role_id AND r.role_code = 'AUTHOR_OWNER'
+                    WHERE a.person_id = p.person_id AND a.status = 'ENABLED')))
+           ORDER BY p.status = 'ACTIVE' DESC, p.person_id""",
+        (paper["institute_id"], paper["owner_person_id"]),
     )
     if request.method == "GET":
         return render_template("paper_edit.html", paper=paper, persons=persons, form=paper)
@@ -397,9 +420,15 @@ def edit_paper(paper_id):
         errors.append("投稿状态不合法。")
     if form["public_level"] not in ("PUBLIC", "INSTITUTE", "PROJECT", "CUSTOM"):
         errors.append("公开级别不合法。")
-    active_ids = {p["person_id"] for p in persons if p["status"] == "ACTIVE"}
-    if not form["owner_person_id"] or form["owner_person_id"] not in active_ids:
-        errors.append("负责人必须是本所在职内部人员。")
+    qualified_ids = {
+        p["person_id"] for p in persons
+        if p["status"] == "ACTIVE" and p["owner_role"]
+    }
+    if not form["owner_person_id"]:
+        errors.append("请选择论文负责人。")
+    elif (form["owner_person_id"] != paper["owner_person_id"]
+          and form["owner_person_id"] not in qualified_ids):
+        errors.append("新负责人必须是本所在职内部人员，且具有启用的论文负责人角色。")
     if errors:
         for message in errors:
             flash(message, "error")
