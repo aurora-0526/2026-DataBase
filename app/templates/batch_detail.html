@@ -99,7 +99,9 @@
     <dl class="kv">
       <dt>提交时间</dt><dd>{{ batch.submitted_at or '尚未提交' }}</dd>
       <dt>受理时间</dt><dd>{{ batch.accepted_at or '尚未受理' }}</dd>
+      <dt>受理人</dt><dd>{% if batch.reviewer_person_id %}{{ batch.reviewer_name or ('#' ~ batch.reviewer_person_id) }}{% else %}尚未受理{% endif %}</dd>
       <dt>审核结论</dt><dd>{% if batch.decision %}{{ batch.decision }} · {{ batch.decided_at or '' }}{% else %}尚未作出{% endif %}</dd>
+      <dt>结论人</dt><dd>{% if batch.decider_person_id %}{{ batch.decider_name or ('#' ~ batch.decider_person_id) }}{% else %}尚未作出{% endif %}</dd>
       <dt>审核意见</dt><dd>{{ batch.review_comment or '—' }}</dd>
     </dl>
   </div>
@@ -141,10 +143,23 @@
   <div class="card-head">
     <div>
       <div class="card-title">📨 负责人操作</div>
-      <div class="card-sub">提交审核或整体撤回本批次</div>
+      <div class="card-sub">
+        {% if batch.ended_at %}本轮已结束
+        {% elif batch.status == 'PENDING_REVIEW' %}已提交审核，等待管理员受理；受理前可整体撤回
+        {% elif batch.status == 'IN_REVIEW' %}审核中，负责人不能提交或撤回
+        {% else %}提交审核或整体撤回本批次{% endif %}
+      </div>
     </div>
     {% if not batch.ended_at %}
-    <span class="badge {{ 'green' if all_confirmed else 'orange' }}">{{ '可提交' if all_confirmed else '待满足条件' }}</span>
+      {% if batch.status == 'READY_TO_SUBMIT' and all_confirmed %}
+      <span class="badge green">可提交</span>
+      {% elif batch.status == 'PENDING_REVIEW' %}
+      <span class="badge purple">待管理员受理</span>
+      {% elif batch.status == 'IN_REVIEW' %}
+      <span class="badge cyan">审核中</span>
+      {% else %}
+      <span class="badge orange">待满足条件</span>
+      {% endif %}
     {% endif %}
   </div>
   <div class="card-body">
@@ -157,12 +172,16 @@
         <a class="btn btn-primary" href="{{ url_for('papers.batch_new', paper_id=batch.paper_id) }}">发起新一轮汇交</a>
         {% endif %}
       </div>
+    {% elif batch.status == 'IN_REVIEW' %}
+      <div class="hint">批次已受理并处于「审核中」，负责人不能提交或整体撤回；如需修改内容，请等待管理员退回。</div>
     {% else %}
       <div class="row">
+        {% if batch.status != 'PENDING_REVIEW' %}
         <form method="post" action="{{ url_for('batches.do_submit', batch_id=batch.batch_id) }}">
           <button class="btn btn-primary" type="submit"
             {% if not all_confirmed or batch.status != 'READY_TO_SUBMIT' %}disabled{% endif %}>提交审核</button>
         </form>
+        {% endif %}
         {% if batch.status in ('PENDING_AUTHORS', 'READY_TO_SUBMIT', 'PENDING_REVIEW') %}
         <form method="post" action="{{ url_for('batches.do_withdraw_batch', batch_id=batch.batch_id) }}" class="row" style="flex:1">
           <input class="input" name="reason" placeholder="整体撤回的原因（至少 4 个字）" style="flex:1; min-width:220px">
@@ -170,7 +189,9 @@
         </form>
         {% endif %}
       </div>
-      {% if not all_confirmed %}
+      {% if batch.status == 'PENDING_REVIEW' %}
+      <p class="hint" style="margin-top:8px">已提交审核，等待管理员受理；受理前仍可整体撤回本批次。</p>
+      {% elif not all_confirmed %}
       <p class="hint" style="margin-top:8px">尚未满足提交条件：当前 {{ confirmed_cnt }}/{{ author_total }}，需全部作者确认。</p>
       {% elif batch.status != 'READY_TO_SUBMIT' %}
       <p class="hint" style="margin-top:8px">当前状态为「{{ batch.status | status_label }}」，不可提交。</p>
