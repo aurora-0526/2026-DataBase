@@ -122,14 +122,16 @@
   </div>
 </div>
 {% elif tab == 'authors' %}
-{% if maintainers %}
+{% if paper.owner_person_id == g.user.person_id %}
 <div class="card"><div class="card-body"><b>本论文维护成员</b>
-  <p class="hint">仅允许维护材料和登记实验。候选人需先由管理员分配维护角色。</p>
+  <p class="hint">仅允许维护材料和登记实验。候选人需先由本所管理员在“人员与账号”中分配“授权维护成员”角色。</p>
   {% for m in maintainers %}
   <form class="row" action="{{ url_for('papers.set_maintainer',paper_id=paper.paper_id) }}" method="post">
     {{ m.name }}<input type="hidden" name="person_id" value="{{ m.person_id }}">
     <button class="btn btn-sm btn-ghost" name="action" value="{{ 'remove' if m.assigned else 'grant' }}">{{ '撤销维护权' if m.assigned else '授予维护权' }}</button>
   </form>
+  {% else %}
+  <p class="hint">本所当前没有具备“授权维护成员”角色且账号启用的在职人员。请先由本所管理员在“人员与账号”的角色分配中分配该角色，再回到本页授权。</p>
   {% endfor %}
 </div></div>
 {% endif %}

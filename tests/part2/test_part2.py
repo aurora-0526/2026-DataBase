@@ -118,6 +118,9 @@ def run():
     c.contains("作者名单保存成功", body, "作者名单已保存")
     c.eq("作者名单写入 2 人", one("SELECT COUNT(*) AS n FROM paper_author WHERE paper_id=%s",
                                  (paper_id,))["n"], 2)
+    body = owner.get("/papers/1?tab=authors")[1]
+    c.ok("维护成员入口显示空状态和角色分配指引",
+         "本论文维护成员" in body and "本所当前没有具备" in body)
 
     person2 = one("SELECT * FROM person WHERE person_id=2")
     body = admin.post("/people/2/edit", {
