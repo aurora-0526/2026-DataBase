@@ -171,13 +171,15 @@ python run.py                   # 或双击 start.bat
 ## 六、测试
 
 ```bash
-python tests/run_all.py                    # 全部五个套件（会重建数据库）
+python tests/run_all.py                    # 全部五个套件（默认模式，会重建 paper_hj）
 python tests/run_all.py main               # 只跑主流程
+python tests/run_all.py --isolated         # 隔离模式：临时库 + 临时上传目录 + 自动启动 Flask
 python scripts/verify_part4_db.py          # 启动独立 Flask，只使用本次创建的 part4_* 库
 python scripts/verify_part4_upgrade.py     # 只使用本次创建的 upgrade_* 库
 ```
 
-- 每个套件开始前重建 `paper_hj` 并重新生成演示文件，测试互不影响、可重复执行。
+- 默认模式每个套件开始前重建 `paper_hj` 并重新生成 `uploads/` 下的演示文件，测试互不影响、可重复执行。
+- `--isolated` 模式不需要预先启动服务：自动创建 `paper_hj_test_*` 临时库与临时上传目录，在随机端口启动 Flask，结束后删除，不会改动 `paper_hj` 与 `uploads/`。
 - 结果写入 `docs/测试结果.json` 与 `docs/测试结果.md`；详细报告见 `docs/测试报告.md`。
 - 当前规模：[175 项回归检查通过](docs/测试结果.md)（录入创建 24 / 主流程 61 / 异常 29 / 版本管理 52 / 并发 9）；两个 `verify_part4_*.py` 脚本是常规套件外的数据库层/升级路径专项验收。
 

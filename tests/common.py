@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """测试公共设施：数据库重置、HTTP 会话、断言记录。
 
-设计目标：测试可重复执行——每个套件开始前把 paper_hj 重建为演示初始状态，
+设计目标：测试可重复执行——每个套件开始前把当前测试库（默认 paper_hj，
+`--isolated` 模式为 paper_hj_test_* 临时库）重建为演示初始状态，
 因此测试之间互不影响，也不依赖执行顺序。
 """
 import glob
@@ -109,19 +110,31 @@ SCRIPTS = [
 
 
 def reset_database(with_files=True):
-    """重建演示数据库；可选清理并重新生成演示材料文件。"""
+    """重建当前测试数据库；可选清理并重新生成演示材料文件。"""
     run_mysql(None, sql_text="DROP DATABASE IF EXISTS `%s`" % DB_NAME)
     for script, database in SCRIPTS:
-        run_mysql(None, script=os.path.join(ROOT, "db", script), database=database)
+        with open(os.path.join(ROOT, "db", script), encoding="utf-8") as fh:
+            sql = fh.read()
+        # 隔离模式使用 paper_hj_test_* 临时库，建库/切库语句中的库名同步替换
+        if DB_NAME != "paper_hj":
+            sql = sql.replace("paper_hj", DB_NAME)
+        run_mysql(None, sql_text=sql, database=(DB_NAME if database is not None else None))
     if with_files:
         upload_dir = ENV["upload_dir"]
         os.makedirs(upload_dir, exist_ok=True)
         for path in glob.glob(os.path.join(upload_dir, "*")):
             if os.path.isfile(path):
                 os.remove(path)
-        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "make_demo_files.py")],
-                       cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+        child_env = dict(
+            os.environ,
+            DB_HOST=ENV["host"], DB_PORT=str(ENV["port"]), DB_USER=ENV["user"],
+            DB_PASSWORD=ENV["password"], DB_NAME=DB_NAME, UPLOAD_DIR=upload_dir,
+        )
+        proc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "make_demo_files.py")],
+                              cwd=ROOT, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", env=child_env)
+        if proc.returncode != 0:
+            raise RuntimeError("生成演示文件失败：\n%s\n%s" % (proc.stdout, proc.stderr))
 
 
 def db_connect():

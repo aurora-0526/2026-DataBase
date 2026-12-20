@@ -8,6 +8,8 @@
 - 仅为本仓库演示数据生成“形状正确、内容为合成示例”的小文件，便于演示真实下载；
 - 不覆盖已存在的文件（除非加 --force），避免冲掉用户真实上传的材料；
 - 保留原始演示元数据，仅处理初始化的 11 个占位文件。
+- DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME/UPLOAD_DIR 环境变量可覆盖 .env，
+  供测试隔离模式把占位文件生成到临时库与临时上传目录。
 """
 import argparse
 import os
@@ -49,6 +51,14 @@ def load_config():
                 cfg["db"] = value
             elif key == "UPLOAD_DIR":
                 cfg["upload_dir"] = value if os.path.isabs(value) else os.path.join(ROOT, value)
+    for env_key, key in (("DB_HOST", "host"), ("DB_PORT", "port"), ("DB_USER", "user"),
+                         ("DB_PASSWORD", "password"), ("DB_NAME", "db"),
+                         ("UPLOAD_DIR", "upload_dir")):
+        value = os.environ.get(env_key)
+        if value:
+            cfg[key] = int(value) if key == "port" else value
+    if not os.path.isabs(cfg["upload_dir"]):
+        cfg["upload_dir"] = os.path.join(ROOT, cfg["upload_dir"])
     return cfg
 
 
