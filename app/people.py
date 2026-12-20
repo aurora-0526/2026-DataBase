@@ -371,6 +371,12 @@ def edit_person(person_id):
 def toggle_account(person_id):
     if not _require_admin():
         return redirect(url_for("people.index"))
+    person = query(
+        "SELECT person_id FROM person WHERE person_id = %s AND institute_id = %s",
+        (person_id, g.user["institute_id"]), one=True,
+    )
+    if person is None:
+        return render_template("error.html", message="人员不存在或不属于本所。"), 404
     if person_id == g.user["person_id"]:
         flash("不能停用当前登录账号。", "error")
         return redirect(url_for("people.index"))
@@ -394,6 +400,12 @@ def update_roles(person_id):
     """按提交结果计算差额：新增插入一条记录，移除则写撤销时间（不删除历史）。"""
     if not _require_admin():
         return redirect(url_for("people.index"))
+    person = query(
+        "SELECT person_id FROM person WHERE person_id = %s AND institute_id = %s",
+        (person_id, g.user["institute_id"]), one=True,
+    )
+    if person is None:
+        return render_template("error.html", message="人员不存在或不属于本所。"), 404
 
     account = query(
         "SELECT account_id FROM account WHERE person_id = %s", (person_id,), one=True
