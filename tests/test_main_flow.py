@@ -71,6 +71,10 @@ def run():
     c.contains("步骤3 管理员受理", body, "已受理")
     c.eq("步骤3 批次进入审核中",
          one("SELECT status FROM batch WHERE batch_id=%s", (BATCH,))["status"], "IN_REVIEW")
+    st, body = owner.get("/batches/%d" % BATCH)
+    c.ok("步骤3 批次详情显示受理人姓名",
+         st == 200 and "受理人" in body and "王建国" in body,
+         expected="受理人显示王建国", actual="受理人未显示姓名")
 
     # ---------------------------------------------------------------- 步骤 4
     old_snapshot = all_rows("SELECT version_id FROM batch_material WHERE batch_id = %s ORDER BY version_id",
@@ -81,6 +85,10 @@ def run():
     batch = one("SELECT * FROM batch WHERE batch_id = %s", (BATCH,))
     c.eq("步骤4 批次状态为退回修改", batch["status"], "RETURNED")
     c.ok("步骤4 批次已记录结束时间", batch["ended_at"] is not None)
+    st, body = owner.get("/batches/%d" % BATCH)
+    c.ok("步骤4 批次详情显示结论人姓名",
+         st == 200 and "结论人" in body and "王建国" in body,
+         expected="结论人显示王建国", actual="结论人未显示姓名")
 
     paper_status = one("SELECT submission_status FROM paper WHERE paper_id = %s", (PAPER,))["submission_status"]
     c.eq("步骤4 论文本身不因退回而改变投稿状态", paper_status, "UNDER_REVIEW")
