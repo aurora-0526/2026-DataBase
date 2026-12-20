@@ -348,27 +348,35 @@ def update_roles(person_id):
         for code in request.form.getlist("role_ids")
         if str(code).isdigit()
     }
-    current = query(
-        """
-        SELECT ar.account_role_id, ar.role_id
-        FROM account_role ar
-        WHERE ar.account_id = %s AND ar.revoked_at IS NULL
-        """,
-        (account["account_id"],),
-    )
-    current_ids = {r["role_id"] for r in current}
-
-    for row in current:
-        if row["role_id"] not in wanted:
-            execute(
-                """UPDATE account_role SET revoked_at=NOW(), revoked_by=%s
-                   WHERE account_role_id=%s""",
-                (g.user["person_id"], row["account_role_id"]),
-            )
-    for role_id in wanted - current_ids:
-        execute(
-            """INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)""",
-            (account["account_id"], role_id, g.user["person_id"]),
+    with tx() as db, db.cursor() as cur:
+        # 锁定账号行，串行化同一账号的并发角色调整，避免按过期差额写入
+        cur.execute(
+            "SELECT account_id FROM account WHERE account_id = %s FOR UPDATE",
+            (account["account_id"],),
         )
+        cur.execute(
+            """
+            SELECT ar.account_role_id, ar.role_id
+            FROM account_role ar
+            WHERE ar.account_id = %s AND ar.revoked_at IS NULL
+            FOR UPDATE
+            """,
+            (account["account_id"],),
+        )
+        current = cur.fetchall()
+        current_ids = {r["role_id"] for r in current}
+
+        for row in current:
+            if row["role_id"] not in wanted:
+                cur.execute(
+                    """UPDATE account_role SET revoked_at=NOW(), revoked_by=%s
+                       WHERE account_role_id=%s""",
+                    (g.user["person_id"], row["account_role_id"]),
+                )
+        for role_id in wanted - current_ids:
+            cur.execute(
+                """INSERT INTO account_role (account_id, role_id, granted_by) VALUES (%s, %s, %s)""",
+                (account["account_id"], role_id, g.user["person_id"]),
+            )
     flash("角色已更新，变更记录已保留。", "success")
     return redirect(url_for("people.index"))
