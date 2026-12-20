@@ -59,6 +59,7 @@ def load_config():
             cfg[key] = int(value) if key == "port" else value
     if not os.path.isabs(cfg["upload_dir"]):
         cfg["upload_dir"] = os.path.join(ROOT, cfg["upload_dir"])
+    cfg["upload_dir"] = os.path.abspath(cfg["upload_dir"])
     return cfg
 
 

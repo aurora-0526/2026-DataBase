@@ -10,6 +10,10 @@ uploads/*
 !uploads/.gitkeep
 _tmp/
 
+# 备份与巡检日志（由 scripts/backup_data.py、health_check.py 生成）
+/backups/
+/logs/
+
 # 编辑器
 .vscode/
 .idea/

@@ -50,6 +50,8 @@
 ├─ scripts/
 │  ├─ make_demo_files.py         # 生成演示材料占位文件（下载可演示）
 │  ├─ upgrade_password_hashes.py # 旧库：把 SHA-256 口令散列升级为 werkzeug 加盐哈希
+│  ├─ backup_data.py / .bat      # 一次性备份数据库与 uploads/（可挂任务计划，默认保留 7 份）
+│  ├─ health_check.py / .bat     # 巡检 /login、MySQL、上传目录与最近备份
 │  ├─ verify_part4_db.py         # 第四部分专项验收（独立 Flask 和临时数据库）
 │  ├─ verify_part4_upgrade.py    # 旧库升级路径验收（只使用 upgrade_* 临时库）
 │  ├─ md_to_docx.py              # Markdown 转 Word（测试报告）
@@ -203,3 +205,17 @@ python scripts/verify_part4_upgrade.py     # 只使用本次创建的 upgrade_* 
 - 并发控制依赖 InnoDB 行锁；存储过程、批次确认、撤回确认、异议、整体撤回与 `save_selection()`，以及第一部分的人员管理事务（`new_person()`、`update_roles()`、`institute_edit()`、`edit_person()`）已对 MySQL 1213/1205 做有限次重试，`verify_part4_db.py` 含 20 会话专项验证；数百连接容量/长时间压测和其他事务路径的统一重试未实现。
 - 提高要求中未实现：邮件提醒与催办、大文件断点续传、对象存储；已实现多研究所隔离、
   授权有效期与撤销与下载统计、可视化追溯。
+- 备份与巡检由 `scripts/backup_data.py`、`scripts/health_check.py` 配合 Windows 任务计划提供，
+  未接入常驻监控平台、即时告警与自动恢复演练。
+
+## 九、备份与巡检
+
+```bat
+:: 备份数据库与 uploads/（默认保留最近 7 份，可用 --keep / --out 调整）
+.venv\Scripts\python.exe scripts\backup_data.py
+
+:: 健康巡检（HTTP、MySQL、上传目录、最近备份）
+.venv\Scripts\python.exe scripts\health_check.py
+```
+
+生成的备份在 `backups\paper_hj_<时间戳>\`（包含 `paper_hj.sql`、`uploads\` 和 `manifest.json`），巡检日志在 `logs\health_check.log`；两个目录都不纳入 Git。`health_check.py` 全部通过返回 0，有失败或警告返回非 0。两个脚本可配合 Windows 任务计划定期执行，配置示例见《部署说明》8.4 节。
