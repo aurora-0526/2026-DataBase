@@ -27,7 +27,7 @@
       <div id="new-task">
       <div class="field">
         <label for="purpose">实验目的 *</label>
-        <input class="input" id="purpose" name="purpose" placeholder="例如：弱监督分割消融实验">
+        <input class="input" id="purpose" name="purpose" maxlength="500" placeholder="例如：弱监督分割消融实验">
       </div>
       <div class="grid two">
         <div class="field">
@@ -86,11 +86,11 @@
       <div class="grid two">
         <div class="field">
           <label for="hw_env">硬件环境</label>
-          <input class="input" id="hw_env" name="hw_env" placeholder="NVIDIA RTX 4090 (24 GB)">
+          <input class="input" id="hw_env" name="hw_env" maxlength="500" placeholder="NVIDIA RTX 4090 (24 GB)">
         </div>
         <div class="field">
           <label for="sw_env">软件环境</label>
-          <input class="input" id="sw_env" name="sw_env" placeholder="Ubuntu 22.04 / CUDA 12.1 / PyTorch 2.3.0">
+          <input class="input" id="sw_env" name="sw_env" maxlength="500" placeholder="Ubuntu 22.04 / CUDA 12.1 / PyTorch 2.3.0">
         </div>
         <div class="field">
           <label for="started_at">开始时间</label>
@@ -122,16 +122,16 @@
           </select>
         </div>
         <div class="field">
-          <label for="figure_no">默认图表编号（可按稿件调整）</label>
-          <input class="input" id="figure_no" name="figure_no" placeholder="论文图 3">
+          <label for="figure_no">图表编号（默认值，各稿件可在引用时调整）</label>
+          <input class="input" id="figure_no" name="figure_no" maxlength="50" placeholder="论文图 3">
         </div>
         <div class="field">
           <label for="metric_value">指标值</label>
-          <input class="input" id="metric_value" name="metric_value" placeholder="Dice 0.8712 / HD95 5.74">
+          <input class="input" id="metric_value" name="metric_value" maxlength="500" placeholder="Dice 0.8712 / HD95 5.74">
         </div>
         <div class="field">
           <label for="conclusion">结论说明</label>
-          <input class="input" id="conclusion" name="conclusion">
+          <input class="input" id="conclusion" name="conclusion" maxlength="500">
         </div>
       </div>
 

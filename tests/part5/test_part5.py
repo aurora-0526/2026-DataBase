@@ -1,10 +1,29 @@
 # -*- coding: utf-8 -*-
-"""第五部分补充自动化测试：共享授权的缺陷回归与已登记缺口。"""
+"""第五部分补充自动化测试：实验追溯与共享授权的缺陷回归、已登记缺口。"""
 import os
 import re
 
 import common
 from common import Checker, login, one
+
+
+def _text_width(text, cjk, other):
+    """估算 SVG 文本的显示宽度：全角字符明显宽于半角字符。"""
+    return sum(cjk if ord(ch) > 0x2E7F else other for ch in text)
+
+
+def _labels_on_nodes(body):
+    """返回追溯图里压在节点矩形上的参数/环境标签。"""
+    rects = [(float(x), float(y), float(w), float(h)) for x, y, w, h in re.findall(
+        r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"', body)]
+    hits = []
+    for x, y, text in re.findall(
+            r'<text x="([\d.]+)" y="([\d.]+)" font-size="10.5"[^>]*>(.*?)</text>', body):
+        x, y, right = float(x), float(y), float(x) + _text_width(text, 10.5, 5.6)
+        if any(rx < right and x < rx + rw and y - 9 < ry + rh and y + 2 > ry
+               for rx, ry, rw, rh in rects):
+            hits.append(text[:24])
+    return hits
 
 
 def run():
@@ -109,5 +128,48 @@ def run():
     c.status("文件本体缺失时下载返回 404 而不是 403", st, 404)
     c.contains("文件缺失的提示说明原因", body, "文件本体不在本地存储目录中")
     c.status("文件恢复后可以下载", owner.get("/download/4")[0], 200)
+
+    # ---------------------------------------------------------------- 实验登记与追溯
+    c.status("追溯页访问不存在的论文返回 404", owner.get("/trace?paper_id=999")[0], 404)
+    c.eq("演示数据的追溯图中标签不压住节点", _labels_on_nodes(owner.get("/trace?paper_id=1")[1]), [])
+
+    long_name = "面向多模态医学影像的弱监督分割方法研究消融实验结果指标汇总表_V2.csv"
+    st, body = owner.post_multipart(
+        "/papers/1/materials/upload",
+        {"material_id": "6", "change_note": "长文件名的结果版本"}, {"file": (long_name, b"a,b\n1,2\n")})
+    c.contains("上传长文件名的结果版本", body, "已上传新版本")
+    result_version = one("SELECT MAX(version_id) AS v FROM material_version")["v"]
+
+    st, body = owner.post("/papers/1/experiments/new", {
+        "task_id": "1", "code_version_id": "3", "data_version_id": "5", "config_version_id": "6",
+        "log_version_id": "7", "params_text": "seed=2026, " + "很长的参数说明" * 12,
+        "hw_env": "NVIDIA RTX 4090 / Intel Xeon 8358 / 128 GB 内存 / " * 6,
+        "result_version_id": str(result_version), "figure_no": "论文图 9", "run_status": "RUNNING"})
+    c.contains("追加一次运行中状态且只填硬件环境的运行", body, "实验与运行已登记")
+    trace = owner.get("/trace?paper_id=1")[1]
+    c.eq("长文件名、长参数与长环境下标签仍不压住节点", _labels_on_nodes(trace), [])
+    node_lines = re.findall(r'<text x="[\d.]+" y="[\d.]+" font-size="11"[^>]*>(.*?)</text>', trace)
+    name_lines = [t for t in node_lines if t.startswith("面向多模态")]
+    c.eq("结果节点里只保留一行长文件名", len(name_lines), 1)
+    c.ok("节点内的长文件名按显示宽度截断并带省略号",
+         name_lines[0].endswith("…") and _text_width(name_lines[0], 11, 6) <= 206,
+         actual=name_lines[0] if name_lines else None)
+    labels = [t for t in re.findall(r'<text x="[\d.]+" y="[\d.]+" font-size="10.5"[^>]*>(.*?)</text>', trace)]
+    env_label = [t for t in labels if t.startswith("环境：")][-1]
+    # 按最宽的半角字符估算，截断后的标签右端仍在画布（宽 960）以内。
+    c.ok("超长的参数与环境按显示宽度截断并带省略号",
+         env_label.endswith("…") and 330 + _text_width(env_label, 10.5, 6.8) <= 960,
+         actual=env_label[-24:])
+    demo_label = [t for t in labels if t == "参数：batch size=8, lr=1e-4, epochs=100, 随机种子=2026"]
+    c.eq("演示数据里的默认参数说明完整显示，不被截断", len(demo_label), 1)
+    # 环境一行在卡片里是“加粗标签 + 文本”，去掉标记后再比对；追溯页还要排除链路图里的标签。
+    env_text = "环境：NVIDIA RTX 4090 / Intel Xeon 8358"
+    paper_page = owner.get("/papers/1?tab=experiments")[1]
+    c.contains("论文页显示只填了硬件环境的环境行", re.sub(r"<[^>]+>", "", paper_page), env_text)
+    trace_cards = re.sub(r"<[^>]+>", "", re.sub(r"<svg.*?</svg>", "", trace, flags=re.S))
+    c.contains("追溯页卡片显示只填了硬件环境的环境行", trace_cards, env_text)
+    for name, page in (("追溯页", trace), ("论文页", paper_page)):
+        c.ok("%s的运行中状态使用蓝色徽章，不再与失败同为红色" % name,
+             'badge blue">RUNNING' in page and 'badge red">RUNNING' not in page)
 
     return c.rows

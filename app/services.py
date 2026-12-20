@@ -21,6 +21,12 @@ CONFIRM_META = {
     "DISPUTED": ("有异议", "red"),
 }
 
+# 实验运行状态的徽章颜色；失败等其他状态一律用红色。
+RUN_STATUS_CLASS = {
+    "SUCCESS": "green",
+    "RUNNING": "blue",
+}
+
 REQUEST_META = {
     "PENDING": ("待审批", "orange"),
     "APPROVED": ("已通过", "green"),
@@ -379,19 +385,42 @@ def experiments_of(paper_id):
             ("code_version_id", "代码"), ("data_version_id", "数据"),
             ("config_version_id", "配置"), ("log_version_id", "日志")) if run[field] in versions]
         run["results"] = [r for r in results if r["run_id"] == run["run_id"]]
+        # 运行状态徽章颜色与“硬件 / 软件”环境文本由追溯页、论文页共用，在这里算一次。
+        run["status_class"] = RUN_STATUS_CLASS.get(run["run_status"], "red")
+        run["env_text"] = " / ".join(part for part in (run["hw_env"], run["sw_env"]) if part)
     return [{"task": task, "runs": [r for r in runs if r["task_id"] == task["task_id"]]} for task in tasks]
+
+
+def _fit(text, units):
+    """按显示宽度截断：全角字符记 2 个单位、半角记 1 个单位，超出部分以省略号结尾。"""
+    shown, width = [], 0
+    for ch in str(text or ""):
+        size = 2 if ord(ch) > 0x2E7F else 1
+        if width + size > units:
+            return "".join(shown) + "…"
+        shown.append(ch)
+        width += size
+    return "".join(shown)
 
 
 def trace_graph(experiment):
     """把追溯链路整理成 SVG 可渲染的节点与连线：结果版本 → 实验运行 → 实际使用版本。
 
     仅做几何布局，数据仍来自 experiments_of()，保证图中版本与表格一致。
+    参数、环境两行标签排在节点区下方，长文本按显示宽度截断，不压住任何节点。
     """
+
+    def body_height(run):
+        """节点区高度：结果列（每项 76）、版本列（每项 54）与运行节点底边三者取最高。"""
+        n_results = len(run["results"] or [None])
+        return max(n_results * 76, len(run.get("versions") or []) * 54, n_results * 38 + 46)
+
     runs = (experiment or {}).get("runs") or []
     if not runs:
         return {"width": 0, "height": 0, "nodes": [], "edges": [], "labels": []}
 
-    row_h = max(250, max(len(r["results"]) for r in runs) * 76 + 54)
+    # 每行在节点区下方留 62 给两行标签，行与行之间才不会叠在一起。
+    row_h = max(250, max(body_height(run) for run in runs) + 62)
     width = 960
     nodes, edges, labels = [], [], []
     for idx, run in enumerate(runs):
@@ -406,7 +435,8 @@ def trace_graph(experiment):
             sub = (r["file_name"] if r else "未登记结果")
             nodes.append({
                 "kind": "result", "x": 20, "y": y, "w": 230, "h": 62,
-                "title": title, "lines": [sub, (r["figure_no"] if r and r["figure_no"] and not r.get("refs") else "")],
+                "title": title, "lines": [_fit(sub, 32),
+                                          (r["figure_no"] if r and r["figure_no"] and not r.get("refs") else "")],
             })
             result_nodes.append((20, y, 230, 62))
 
@@ -429,17 +459,19 @@ def trace_graph(experiment):
             nodes.append({
                 "kind": "version", "x": 590, "y": vy, "w": 250, "h": 46,
                 "title": "%s V%s" % (v["kind"], v["version_no"]),
-                "lines": [v["file_name"]],
+                "lines": [_fit(v["file_name"], 36)],
             })
             edges.append((520, mid_y + 41, 590, vy + 23))
 
+        # 参数、环境：标签从横坐标 330 排到画布右边界 960，前缀占 6 个单位，正文限 86 个单位
+        base = top + body_height(run)
         labels.append({
-            "x": 330, "y": top + (len(results) * 76) + 16,
-            "text": "参数：%s" % (run["params_text"] or "—"),
+            "x": 330, "y": base + 16,
+            "text": "参数：" + _fit(run["params_text"] or "—", 86),
         })
         labels.append({
-            "x": 330, "y": top + (len(results) * 76) + 34,
-            "text": "环境：%s / %s" % (run["hw_env"] or "—", run["sw_env"] or "—"),
+            "x": 330, "y": base + 34,
+            "text": "环境：" + _fit(run["env_text"] or "—", 86),
         })
 
     height = 30 + len(runs) * row_h

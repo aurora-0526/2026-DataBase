@@ -116,6 +116,8 @@ def trace():
     if paper_id is None and papers:
         paper_id = papers[0]["paper_id"]
     paper = get_paper(paper_id) if paper_id else None
+    if paper_id and paper is None:
+        return render_template("error.html", message="论文不存在。"), 404
     if paper is not None and not can_view_paper(paper):
         return render_template("error.html", message="当前账号无权追溯该论文。"), 403
     result_id = request.args.get("result_id", type=int)

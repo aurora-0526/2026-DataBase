@@ -68,11 +68,11 @@
             stroke="{{ '#8fb3ff' if n.kind == 'result' else ('#7fd3a2' if n.kind == 'run' else '#f0c987') }}"/>
       <text x="{{ n.x + 12 }}" y="{{ n.y + 22 }}" font-size="13" font-weight="700" fill="#16324f">{{ n.title }}</text>
       {% for line in n.lines if line %}
-      <text x="{{ n.x + 12 }}" y="{{ n.y + 42 + loop.index0 * 15 }}" font-size="11" fill="#5b6b7c">{{ line[:44] }}</text>
+      <text x="{{ n.x + 12 }}" y="{{ n.y + 42 + loop.index0 * 15 }}" font-size="11" fill="#5b6b7c">{{ line }}</text>
       {% endfor %}
       {% endfor %}
       {% for l in graph.labels %}
-      <text x="{{ l.x }}" y="{{ l.y }}" font-size="10.5" fill="#6b7a8c">{{ l.text[:96] }}</text>
+      <text x="{{ l.x }}" y="{{ l.y }}" font-size="10.5" fill="#6b7a8c">{{ l.text }}</text>
       {% endfor %}
     </svg>
   </div>
@@ -96,7 +96,7 @@
       <div class="card-title">运行 #{{ run.run_id }} · R{{ run.run_no }}</div>
       <div class="card-sub">操作人 {{ run.operator_name }} · {{ run.started_at or '' }} → {{ run.ended_at or '' }}</div>
     </div>
-    <span class="badge {{ 'green' if run.run_status == 'SUCCESS' else 'red' }}">{{ run.run_status }}</span>
+    <span class="badge {{ run.status_class }}">{{ run.run_status }}</span>
   </div>
   <div class="card-body">
     <div class="grid three">
@@ -111,7 +111,7 @@
       {% endfor %}
     </div>
     {% if run.params_text %}<p class="small" style="margin-top:12px"><b>参数：</b>{{ run.params_text }}</p>{% endif %}
-    {% if run.sw_env %}<p class="small muted"><b>环境：</b>{{ run.hw_env or '' }} / {{ run.sw_env }}</p>{% endif %}
+    {% if run.env_text %}<p class="small muted"><b>环境：</b>{{ run.env_text }}</p>{% endif %}
   </div>
 
   {% if run.results %}

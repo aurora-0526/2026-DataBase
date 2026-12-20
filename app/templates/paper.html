@@ -317,7 +317,7 @@
     <div><div class="card-title">运行 #{{ run.run_id }} · R{{ run.run_no }}</div>
       <div class="card-sub">{{ run.started_at or '' }} → {{ run.ended_at or '' }} · 操作人 {{ run.operator_name }}</div>
     </div>
-    <span class="badge {{ 'green' if run.run_status == 'SUCCESS' else 'red' }}">{{ run.run_status }}</span>
+    <span class="badge {{ run.status_class }}">{{ run.run_status }}</span>
   </div>
   <div class="card-body">
     <div class="grid three">
@@ -326,7 +326,7 @@
       {% endfor %}
     </div>
     {% if run.params_text %}<p class="small muted" style="margin-top:12px">参数：{{ run.params_text }}</p>{% endif %}
-    {% if run.sw_env %}<p class="small muted">环境：{{ run.hw_env or '' }} / {{ run.sw_env }}</p>{% endif %}
+    {% if run.env_text %}<p class="small muted"><b>环境：</b>{{ run.env_text }}</p>{% endif %}
   </div>
   {% if run.results %}
   <div class="table-wrap">
