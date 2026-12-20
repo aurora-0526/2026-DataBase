@@ -106,7 +106,10 @@ def index():
         """
         SELECT p.*, a.account_id, a.login_name, a.status AS account_status,
                GROUP_CONCAT(r.role_name ORDER BY r.role_id SEPARATOR ' / ') AS role_names,
-               GROUP_CONCAT(r.role_code ORDER BY r.role_id SEPARATOR ',') AS role_codes
+               GROUP_CONCAT(r.role_code ORDER BY r.role_id SEPARATOR ',') AS role_codes,
+               EXISTS(SELECT 1 FROM paper_author pa WHERE pa.person_id = p.person_id) AS is_author,
+               EXISTS(SELECT 1 FROM batch_author ba JOIN batch b ON b.batch_id = ba.batch_id
+                      WHERE ba.person_id = p.person_id AND b.ended_at IS NULL) AS has_open_batch
         FROM person p
         LEFT JOIN account a ON a.person_id = p.person_id
         LEFT JOIN account_role ar ON ar.account_id = a.account_id AND ar.revoked_at IS NULL
@@ -293,18 +296,24 @@ def edit_person(person_id):
                  join_date, leave_date, form["status"], person_id, g.user["institute_id"]),
             )
             if leaving:
-                # 仍保留作者身份（当前作者或任意历史批次作者）时，保留最低限度的作者确认登录权限；
-                # 管理类角色由 security.load_logged_in_user() 对非 ACTIVE 人员统一清空。
+                # 仅当仍有人在未结束批次中等待本人确认时，才保留“仅作者确认”登录权限；
+                # 批次结束后由 revoke_author_only_accounts()/登录检查彻底停用。
                 cur.execute(
-                    """SELECT 1 FROM paper_author WHERE person_id = %s
-                       UNION SELECT 1 FROM batch_author WHERE person_id = %s LIMIT 1""",
-                    (person_id, person_id),
+                    """SELECT 1 FROM batch_author ba JOIN batch b ON b.batch_id = ba.batch_id
+                       WHERE ba.person_id = %s AND b.ended_at IS NULL LIMIT 1""",
+                    (person_id,),
                 )
                 keep_author_account = cur.fetchone() is not None
-                if not keep_author_account:
+                if keep_author_account:
+                    cur.execute(
+                        """UPDATE account SET status = 'AUTHOR_ONLY'
+                           WHERE person_id = %s AND status = 'ENABLED'""",
+                        (person_id,),
+                    )
+                else:
                     cur.execute(
                         """UPDATE account SET status = 'DISABLED'
-                           WHERE person_id = %s AND status = 'ENABLED'""",
+                           WHERE person_id = %s AND status IN ('ENABLED', 'AUTHOR_ONLY')""",
                         (person_id,),
                     )
             cur.execute(
@@ -313,7 +322,7 @@ def edit_person(person_id):
                    VALUES (%s, 'PERSON', %s, %s, %s)""",
                 (g.user["person_id"], person_id,
                  "LEAVE" if leaving else "UPDATE",
-                 ("办理离所；因仍为论文/批次作者，保留作者确认登录权限"
+                 ("办理离所；因仍有未结束批次待确认，保留仅作者确认登录权限"
                   if leaving and keep_author_account else
                   ("办理离所并停用登录账号" if leaving else "更新人员档案信息"))),
             )
@@ -322,7 +331,7 @@ def edit_person(person_id):
         return render_template("person_edit.html", person=person, form=form)
     if leaving:
         if keep_author_account:
-            flash("人员信息已更新；该人员仍为论文/批次作者，已保留作者确认登录权限，管理角色不再生效。", "success")
+            flash("人员信息已更新；该人员仍有未结束批次待确认，已保留仅作者确认登录权限，批次结束后彻底停用。", "success")
         else:
             flash("人员信息已更新，登录账号已停用。", "success")
     else:
@@ -346,9 +355,28 @@ def toggle_account(person_id):
         flash("该人员尚未开通账号。", "error")
         return redirect(url_for("people.index"))
 
-    target = "DISABLED" if row["status"] == "ENABLED" else "ENABLED"
+    person = query(
+        """SELECT p.name,
+                  EXISTS(SELECT 1 FROM paper_author pa WHERE pa.person_id = p.person_id) AS is_author,
+                  EXISTS(SELECT 1 FROM batch_author ba JOIN batch b ON b.batch_id = ba.batch_id
+                         WHERE ba.person_id = p.person_id AND b.ended_at IS NULL) AS has_open_batch
+           FROM person p WHERE p.person_id = %s""",
+        (person_id,), one=True,
+    )
+    current = row["status"]
+    if current == "ENABLED":
+        target = "AUTHOR_ONLY" if (person and person["has_open_batch"]) else "DISABLED"
+    else:
+        target = "ENABLED"
     execute("UPDATE account SET status=%s WHERE account_id=%s", (target, row["account_id"]))
-    flash("账号已%s。" % ("停用" if target == "DISABLED" else "启用"), "success")
+    if target == "AUTHOR_ONLY":
+        flash("账号已停用；该人员仍是共同作者，已保留仅作者确认登录权限，相关未结束批次全部结束后会自动彻底停用。", "warning")
+    elif target == "DISABLED" and current == "ENABLED" and person and person["is_author"]:
+        flash("账号已停用；该人员仍是共同作者，但当前没有其参与的未结束批次，后续如发起新批次需重新启用账号。", "warning")
+    elif target == "DISABLED":
+        flash("账号已停用。", "success")
+    else:
+        flash("账号已启用。", "success")
     return redirect(url_for("people.index"))
 
 

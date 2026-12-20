@@ -6,7 +6,7 @@ from functools import wraps
 from flask import abort, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from .db import query
+from .db import execute, query
 
 
 def verify_password(stored, password):
@@ -39,9 +39,23 @@ def load_logged_in_user():
         (account_id,),
         one=True,
     )
-    if not row or row["account_status"] != "ENABLED":
+    if not row or row["account_status"] == "DISABLED":
         session.clear()
         return
+    if row["account_status"] == "AUTHOR_ONLY":
+        # 仅作者确认权限只在仍有未结束批次需要本人确认时保留；批次全部结束后彻底收回。
+        still_needed = query(
+            """SELECT 1 FROM batch_author ba JOIN batch b USING(batch_id)
+               WHERE ba.person_id = %s AND b.ended_at IS NULL LIMIT 1""",
+            (row["person_id"],), one=True,
+        )
+        if not still_needed:
+            execute(
+                "UPDATE account SET status='DISABLED' WHERE account_id=%s AND status='AUTHOR_ONLY'",
+                (account_id,),
+            )
+            session.clear()
+            return
     g.user = row
     roles = query(
         """
@@ -51,8 +65,8 @@ def load_logged_in_user():
         """,
         (account_id,),
     )
-    if row["person_status"] != "ACTIVE":
-        # 离所人员即使仍保留作者确认登录权限，也不再拥有任何管理类角色。
+    if row["person_status"] != "ACTIVE" or row["account_status"] == "AUTHOR_ONLY":
+        # 离所或仅作者确认账号都不再拥有任何管理类角色。
         roles = []
     g.roles = [r["role_code"] for r in roles]
     g.user["roles"] = roles
@@ -62,11 +76,26 @@ def register(app):
     app.before_request(load_logged_in_user)
 
 
+AUTHOR_ONLY_ENDPOINTS = {
+    "main.todo", "papers.papers", "papers.paper_detail",
+    "batches.batch_list", "batches.batch_detail", "batches.confirm_page",
+    "batches.do_confirm", "batches.do_withdraw_confirm", "batches.do_dispute",
+    "auth.logout",
+}
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if g.user is None:
             return redirect(url_for("auth.login", next=request.path))
+        if (g.user["account_status"] == "AUTHOR_ONLY"
+                and request.endpoint not in AUTHOR_ONLY_ENDPOINTS):
+            from flask import render_template
+            return render_template(
+                "error.html",
+                message="当前账号仅保留作者确认登录权限，相关批次结束后会自动彻底停用。",
+            ), 403
         return view(*args, **kwargs)
 
     return wrapped

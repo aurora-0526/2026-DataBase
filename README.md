@@ -37,7 +37,8 @@
 │  ├─ 06_triggers.sql            # 确认审计、材料版本只增不改、上传审计、审核结论留痕
 │  ├─ 07_explain.sql             # 四类代表查询的执行计划
 │  ├─ 08_upgrade_versions.sql    # 仅从 aeae3ba 升级一次
-│  └─ 09_normalize_batch_run.sql # 旧库核对并精简实验快照，新库跳过
+│  ├─ 09_normalize_batch_run.sql # 旧库核对并精简实验快照，新库跳过
+│  └─ 10_account_author_only.sql # 旧库扩展账号状态：仅作者确认
 ├─ tests/                        # 自动化测试（可重复执行）
 │  ├─ common.py                  # 数据库重置、HTTP 会话、断言记录
 │  ├─ test_setup_flow.py         # 录入与创建流程
@@ -126,7 +127,7 @@ python run.py                   # 或双击 start.bat
 | 汇交看板 | `/board` | 确认进度、未确认人员、异议人员，按状态筛选，按所隔离 |
 | 实验追溯 | `/trace` | SVG 链路图：结果版本 → 运行 → 实际使用的代码/数据/配置/日志版本 |
 | 共享授权 | `/sharing`、`/download/<version_id>` | 按版本申请与审批、有效期 1–365 天、撤销、下载统计与日志 |
-| 组织与人员 | `/people/`、`/people/new`、`/people/institute`、`/people/<id>/edit` | 维护研究所信息、人员档案与离所（自动停用账号）、录入人员并开通账号、启停用、角色分配（撤销写 `revoked_at` 保留历史） |
+| 组织与人员 | `/people/`、`/people/new`、`/people/institute`、`/people/<id>/edit` | 维护研究所信息、人员档案与离所/账号启停用（仍有未结束批次待确认的共同作者转为“仅作者确认”，批次结束后自动彻底停用）、录入人员并开通账号、角色分配（撤销写 `revoked_at` 保留历史） |
 
 ### 版本管理操作
 
@@ -172,7 +173,7 @@ python tests/run_all.py main       # 只跑主流程
 - 每个套件开始前重建 `paper_hj` 并重新生成演示文件，测试互不影响、可重复执行。
 - 结果写入 `docs/测试结果.json` 与 `docs/测试结果.md`；详细报告见 `docs/测试报告.md`。
 - 当前规模：[175 项回归检查通过](docs/版本管理回归结果.md)（录入创建 24 / 主流程 61 / 异常 29 / 版本管理 52 / 并发 9）。
-- 第二部分补充自动化测试位于 `tests/part2/`，先启动服务后运行 `python tests/part2/run_part2.py`；当前 73 项，独立于主套件，测试前同样会重建 `paper_hj`。
+- 第二部分补充自动化测试位于 `tests/part2/`，先启动服务后运行 `python tests/part2/run_part2.py`；当前 89 项，独立于主套件，测试前同样会重建 `paper_hj`。
 - 第二部分已完成内容和剩余待办见 [第二部分完成情况与待办](docs/第二部分-完成情况与待办.md)。
 
 ## 七、第二阶段交付物

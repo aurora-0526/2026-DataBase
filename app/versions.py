@@ -96,7 +96,7 @@ def save_selection(paper_id, person_id, form):
                JOIN person p ON p.person_id = a.person_id
                LEFT JOIN account acc ON acc.person_id = a.person_id
                WHERE a.paper_id = %s
-                 AND (acc.account_id IS NULL OR acc.status <> 'ENABLED')
+                 AND (acc.account_id IS NULL OR acc.status NOT IN ('ENABLED', 'AUTHOR_ONLY'))
                ORDER BY a.author_order""",
             (paper_id,),
         )

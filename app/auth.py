@@ -28,7 +28,7 @@ def login():
         )
         if row is None:
             flash("账号不存在，请核对后重试。", "error")
-        elif row["status"] != "ENABLED":
+        elif row["status"] not in ("ENABLED", "AUTHOR_ONLY"):
             flash("该账号已停用，请联系研究所管理员启用。", "error")
         elif not verify_password(row["password_hash"], password):
             flash("口令不正确。演示环境口令统一为 123456。", "error")

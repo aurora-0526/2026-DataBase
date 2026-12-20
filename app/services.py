@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """页面用到的常量与查询封装。"""
 
-from .db import query
+from .db import execute, query
 
 STATUS_META = {
     "DRAFT": ("草稿", "gray"),
@@ -322,6 +322,21 @@ def batch_history(paper_id):
         ORDER BY b.round_no DESC
         """,
         (paper_id,),
+    )
+
+
+def revoke_author_only_accounts():
+    """将已完成全部未结束批次确认的作者专用账号彻底停用。"""
+    execute(
+        """UPDATE account a
+           SET a.status = 'DISABLED'
+           WHERE a.status = 'AUTHOR_ONLY'
+             AND NOT EXISTS (
+               SELECT 1
+               FROM batch_author ba
+               JOIN batch b ON b.batch_id = ba.batch_id
+               WHERE ba.person_id = a.person_id AND b.ended_at IS NULL
+             )"""
     )
 
 

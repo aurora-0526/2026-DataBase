@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """第二部分补充自动化测试：论文、作者、材料版本与批次冻结相关改动。"""
+import io
 from urllib.parse import quote
 
 from common import Checker, all_rows, execute_sql, login, one
@@ -126,9 +127,9 @@ def run():
         "join_date": str(person2["join_date"] or ""),
         "leave_date": "2026-12-20", "status": "LEFT",
     })[1]
-    c.contains("离所作者保留确认登录权限", body, "保留作者确认登录权限")
-    c.eq("离所作者账号保持启用",
-         one("SELECT status FROM account WHERE person_id=2")["status"], "ENABLED")
+    c.contains("离所作者保留确认登录权限", body, "保留仅作者确认登录权限")
+    c.eq("离所作者账号为仅作者确认",
+         one("SELECT status FROM account WHERE person_id=2")["status"], "AUTHOR_ONLY")
     c.ok("离所作者仍可登录", login("zhangmin") is not None)
     body = owner.get("/papers/%d/authors" % paper_id)[1]
     c.ok("已离所作者仍显示在当前名单", "张敏" in body and "已离所" in body)
@@ -138,6 +139,34 @@ def run():
     })[1]
     c.contains("已离所作者可保留在当前名单", body, "作者名单已保存")
     execute_sql("UPDATE person SET status='ACTIVE', leave_date=NULL WHERE person_id=2")
+    admin.post("/people/2/account-status", {})
+    c.eq("在职恢复后管理员可重新启用作者账号",
+         one("SELECT status FROM account WHERE person_id=2")["status"], "ENABLED")
+
+    # ------------------------------------------------------------------ 编辑论文信息
+    body = owner.post("/papers/%d/edit" % paper_id, {
+        "title": "第二部分测试论文（已修改）", "abstract": "编辑后的摘要",
+        "keywords": "测试,论文", "research_field": "测试方向",
+        "venue": "测试期刊", "doi": "10.0000/part2-test",
+        "submission_status": "UNDER_REVIEW", "public_level": "PUBLIC",
+        "owner_person_id": "1",
+    })[1]
+    c.contains("编辑页普通修改保存成功", body, "论文信息已更新")
+    edited = one("SELECT * FROM paper WHERE paper_id=%s", (paper_id,))
+    c.eq("编辑页普通修改写入标题", edited["title"], "第二部分测试论文（已修改）")
+    c.eq("编辑页普通修改写入投稿状态与公开级别",
+         (edited["submission_status"], edited["public_level"]), ("UNDER_REVIEW", "PUBLIC"))
+    paper1_row = one("SELECT * FROM paper WHERE paper_id=1")
+    body = owner.post("/papers/1/edit", {
+        "title": paper1_row["title"], "abstract": paper1_row["abstract"] or "",
+        "keywords": paper1_row["keywords"] or "", "research_field": paper1_row["research_field"] or "",
+        "venue": paper1_row["venue"] or "", "doi": paper1_row["doi"] or "",
+        "submission_status": paper1_row["submission_status"],
+        "public_level": paper1_row["public_level"], "owner_person_id": "2",
+    })[1]
+    c.contains("未结束批次时负责人本人不能变更负责人", body, "未结束批次")
+    c.eq("未结束批次被拒后负责人不变",
+         one("SELECT owner_person_id FROM paper WHERE paper_id=1")["owner_person_id"], 1)
 
     # ------------------------------------------------------------------ 负责人转移与离所保护
     transfer_paper = execute_sql(
@@ -257,9 +286,17 @@ def run():
     body = author.get("/papers/1")[1]
     c.contains("论文概览显示开工检查", body, "开工检查")
 
-    # ------------------------------------------------------------------ 离所作者继续参与确认
-    owner.post("/batches/2/withdraw", {"reason": "补充测试准备新批次"})
+    # ------------------------------------------------------------------ 手工停用、离所与仅作者确认
     person4 = one("SELECT * FROM person WHERE person_id=4")
+    body = admin.get("/people/")[1]
+    c.ok("人员页提示共同作者停用将保留确认权限",
+         "当前账号仍是共同作者" in body and "保留仅作者确认登录权限" in body)
+    body = admin.post("/people/4/account-status", {})[1]
+    c.eq("手工停用共同作者后为仅作者确认",
+         one("SELECT status FROM account WHERE person_id=4")["status"], "AUTHOR_ONLY")
+    c.contains("手工停用共同作者提示", body, "保留仅作者确认登录权限")
+    c.ok("仅作者确认账号仍可登录", login("zhaoyiming") is not None)
+
     body = admin.post("/people/4/edit", {
         "name": person4["name"], "employee_no": person4["employee_no"],
         "contact": person4["contact"] or "", "person_type": person4["person_type"],
@@ -267,33 +304,34 @@ def run():
         "join_date": str(person4["join_date"] or ""),
         "leave_date": "2026-12-20", "status": "LEFT",
     })[1]
-    c.contains("离所批次作者保留登录权限", body, "保留作者确认登录权限")
-    c.eq("离所批次作者账号保持启用",
-         one("SELECT status FROM account WHERE person_id=4")["status"], "ENABLED")
-    admin.post("/people/4/account-status", {})
-    c.eq("管理员可手工停用作者账号",
+    c.contains("离所批次作者保留仅作者确认权限", body, "保留仅作者确认登录权限")
+    c.eq("离所批次作者账号仍为仅作者确认",
+         one("SELECT status FROM account WHERE person_id=4")["status"], "AUTHOR_ONLY")
+
+    owner.post("/batches/2/withdraw", {"reason": "补充测试结束当前批次"})
+    c.eq("批次结束后仅作者确认账号彻底停用",
          one("SELECT status FROM account WHERE person_id=4")["status"], "DISABLED")
+    c.ok("批次结束后仅作者确认账号不能登录", login("zhaoyiming") is None)
+
     before_disabled_count = one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"]
-    body = owner.post("/papers/1/new-batch", {
-        "paper_version_id": "2", "result_id": ["1"],
-        "figure_1": "图 5", "conclusion_1": "补充测试结论",
-        "env_1": "Ubuntu / CUDA 12.1 / RTX 4090",
-    })[1]
-    c.contains("作者账号停用时不能冻结新批次", body, "没有启用的登录账号")
+    freeze_form = {
+        "paper_id": "1", "paper_version_id": "2", "action": "freeze",
+        "result_id": ["1"], "figure_1": "图 5", "conclusion_1": "补充测试结论",
+        "params_1": "seed=42", "env_1": "Ubuntu / CUDA 12.1 / RTX 4090",
+    }
+    body = owner.post("/batches/new", freeze_form)[1]
+    c.contains("作者账号彻底停用时不能冻结新批次", body, "没有启用的登录账号")
     c.eq("账号停用导致冻结失败不新增批次",
          one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"], before_disabled_count)
+
     admin.post("/people/4/account-status", {})
     c.eq("管理员可重新启用作者账号",
          one("SELECT status FROM account WHERE person_id=4")["status"], "ENABLED")
-    body = owner.post("/papers/1/new-batch", {
-        "paper_version_id": "2", "result_id": ["1"],
-        "figure_1": "图 5", "conclusion_1": "补充测试结论",
-        "env_1": "Ubuntu / CUDA 12.1 / RTX 4090",
-    })[1]
-    c.contains("离所作者可参与冻结新批次", body, "已冻结本轮内容")
+    body = owner.post("/batches/new", freeze_form)[1]
+    c.contains("新发起入口可冻结新批次", body, "已冻结本轮内容")
     new_batch_id = one("SELECT batch_id FROM batch WHERE paper_id=1 AND open_key IS NOT NULL")["batch_id"]
     left_author = login("zhaoyiming")
-    c.ok("离所作者仍可登录", left_author is not None)
+    c.ok("离所作者账号重新启用后可登录", left_author is not None)
     if left_author:
         st, body = left_author.post("/batches/%d/confirm" % new_batch_id)
         c.status("离所作者可提交本人确认", st)
@@ -337,5 +375,35 @@ def run():
         """SELECT COUNT(*) AS n FROM operation_log
            WHERE object_type='MATERIAL_VERSION' AND object_id=%s AND action='CREATE'""",
         (new_vid,))["n"] == 1)
+
+    # ------------------------------------------------------------------ 100 MB 上传上限（临时降低后恢复）
+    from app import create_app
+    app = create_app()
+    original_limit = app.config["MAX_CONTENT_LENGTH"]
+    c.eq("应用默认上传上限为 100 MB", original_limit, 100 * 1024 * 1024)
+    version_count_before = one("SELECT COUNT(*) AS n FROM material_version")["n"]
+    try:
+        app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024
+        with app.test_client() as test_client:
+            test_client.post("/login", data={"login_name": "lisiyuan", "password": "123456"})
+            st, body = 0, ""
+            resp = test_client.post(
+                "/papers/1/materials/upload",
+                data={
+                    "material_id": "1", "change_note": "413测试",
+                    "file": (io.BytesIO(b"x" * (2 * 1024 * 1024)), "overlimit.pdf"),
+                },
+                content_type="multipart/form-data",
+            )
+            st = resp.status_code
+            body = resp.get_data(as_text=True)
+        c.eq("超过上传上限返回 413", st, 413)
+        c.contains("上传超限页面友好提示", body, "上传文件超过大小上限（1 MB）")
+        c.eq("上传超限不新增材料版本",
+             one("SELECT COUNT(*) AS n FROM material_version")["n"], version_count_before)
+    finally:
+        app.config["MAX_CONTENT_LENGTH"] = original_limit
+    c.eq("上传上限检查后恢复 100 MB",
+         app.config["MAX_CONTENT_LENGTH"], 100 * 1024 * 1024)
 
     return c.rows

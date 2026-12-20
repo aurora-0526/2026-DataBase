@@ -25,6 +25,7 @@ from .services import (
     is_batch_author,
     list_batches,
     my_confirmation,
+    revoke_author_only_accounts,
 )
 from .versions import frozen_results
 
@@ -100,6 +101,7 @@ def batch_list():
     if view not in ("active", "history"):
         view = "active"
     admin_here = _is_admin()
+    revoke_author_only_accounts()
     rows = list_batches(me, g.user["institute_id"], admin_here, paper_id)
     for row in rows:
         row["is_owner"] = row["owner_person_id"] == me
@@ -316,6 +318,7 @@ def do_dispute(batch_id):
                        WHERE batch_id = %s AND ended_at IS NULL""",
                     (me, reason, batch_id),
                 )
+        revoke_author_only_accounts()
         flash("异议已提交，本轮汇交结束；负责人需按修改后的内容创建新批次。", "warning")
     except BusinessError as exc:
         flash(str(exc), "error")
@@ -365,6 +368,7 @@ def do_withdraw_batch(batch_id):
         if not cur.rowcount:
             flash("批次状态已变化，不能整体撤回。", "error")
             return _back_confirm(batch_id)
+    revoke_author_only_accounts()
     flash("已整体撤回，本轮结束；需要送审时请创建新批次。", "warning")
     return _back_confirm(batch_id)
 
@@ -406,6 +410,7 @@ def do_pass(batch_id):
         return redirect(url_for("batches.board"))
     try:
         call_proc("sp_pass_batch", (batch_id, g.user["person_id"]))
+        revoke_author_only_accounts()
         flash("审核通过，已生成档案。", "success")
     except Exception as exc:  # noqa: BLE001
         flash(_proc_error(exc), "error")
@@ -428,6 +433,7 @@ def do_return(batch_id):
         return _back_review(batch_id)
     try:
         call_proc("sp_return_batch", (batch_id, g.user["person_id"], comment))
+        revoke_author_only_accounts()
         flash("已退回修改，本轮结束。", "warning")
     except Exception as exc:  # noqa: BLE001
         flash(_proc_error(exc), "error")

@@ -56,7 +56,7 @@ CREATE TABLE account (
   person_id      BIGINT       NOT NULL                COMMENT '绑定人员（一个人员一个账号）',
   login_name     VARCHAR(50)  NOT NULL                COMMENT '登录名',
   password_hash  VARCHAR(255) NOT NULL                COMMENT '口令散列',
-  status         ENUM('ENABLED','DISABLED') NOT NULL DEFAULT 'ENABLED' COMMENT '启用/停用',
+  status         ENUM('ENABLED','AUTHOR_ONLY','DISABLED') NOT NULL DEFAULT 'ENABLED' COMMENT '启用/仅作者确认/停用',
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (account_id),
   UNIQUE KEY uk_account_person (person_id),

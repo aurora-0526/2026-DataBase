@@ -62,7 +62,14 @@
             {% if p.login_name %}
               <code class="small">{{ p.login_name }}</code>
               {% if p.account_status == 'ENABLED' %}<span class="badge green">启用</span>
+              {% elif p.account_status == 'AUTHOR_ONLY' %}<span class="badge orange">仅作者确认</span>
               {% else %}<span class="badge dark">停用</span>{% endif %}
+              {% if p.account_status == 'AUTHOR_ONLY' %}
+              <div class="small subtle" style="margin-top:6px;max-width:260px">仅可登录完成作者确认，相关未结束批次全部结束后自动彻底停用。</div>
+              {% endif %}
+              {% if p.account_status == 'ENABLED' and p.is_author %}
+              <div class="small subtle" style="margin-top:6px;max-width:260px">当前账号仍是共同作者；{% if p.has_open_batch %}强行停用将保留仅作者确认登录权限，相关未结束批次全部结束后自动彻底停用{% else %}当前没有其参与的未结束批次，停用后将无法登录{% endif %}。</div>
+              {% endif %}
             {% else %}<span class="small subtle">未开通</span>{% endif %}
           </td>
           <td class="small">{{ p.role_names or '—' }}</td>
