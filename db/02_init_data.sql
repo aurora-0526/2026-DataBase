@@ -4,6 +4,7 @@
 -- 说明：口令统一为 123456，以 werkzeug 加盐哈希（scrypt）存放，与 /people/new 保持一致；
 --       哈希由 werkzeug.security.generate_password_hash 生成，校验见 app/security.py。
 -- =============================================================================
+USE paper_hj;
 SET NAMES utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 0;
