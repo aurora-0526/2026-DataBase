@@ -129,6 +129,35 @@ def run():
     c.contains("文件缺失的提示说明原因", body, "文件本体不在本地存储目录中")
     c.status("文件恢复后可以下载", owner.get("/download/4")[0], 200)
 
+    # ---------------------------------------------------------------- 材料上传入口
+    page = owner.get("/papers/1?tab=materials")[1]
+    block = page[page.index('<summary class="card-head">'):page.index("</details>")]
+    c.eq("上传区先选上传方式，两个单选项都提供", block.count('name="upload_mode"'), 2)
+    c.ok("默认停在“新建材料”，新版本表单先隐藏",
+         '<form id="upload-new" method="post"' in block and '<form id="upload-new" hidden' not in block
+         and '<form id="upload-version" hidden method="post"' in block)
+    c.eq("两种方式的说明是同一个字段，都限制 500 字", block.count('name="change_note" maxlength="500"'), 2)
+    c.contains("说明字段统一叫“版本说明”并写明字数范围", block, "版本说明（2 至 500 个字）")
+    c.ok("上传区不再出现“修改说明”的叫法", "修改说明" not in block)
+    c.eq("两种方式的提交按钮同为蓝色主按钮", block.count('class="btn btn-primary btn-sm" type="submit"'), 2)
+
+    versions = one("SELECT COUNT(*) AS n FROM material_version")["n"]
+    st, body = owner.post_multipart("/papers/1/materials/upload",
+                                    {"material_id": "6", "change_note": "短"},
+                                    {"file": ("res_metrics_V2.csv", b"a,b\n1,2\n")})
+    c.contains("新版本的说明不足 2 字时给出统一提示", body, "请填写 2 至 500 字的版本说明")
+    c.ok("出错后上传区重新展开并停留在“新版本”方式",
+         '<details class="card" open>' in body and '<form id="upload-new" hidden method="post"' in body
+         and '<form id="upload-version" method="post"' in body)
+    st, body = owner.post_multipart("/papers/1/materials/upload",
+                                    {"material_type": "CODE", "name": "训练代码", "change_note": "短"},
+                                    {"file": ("train.py", b"print(1)\n")})
+    c.contains("新材料的说明不足 2 字时给出同一提示", body, "请填写 2 至 500 字的版本说明")
+    c.ok("出错后停留在“新建材料”方式",
+         '<details class="card" open>' in body and '<form id="upload-new" method="post"' in body
+         and '<form id="upload-version" hidden method="post"' in body)
+    c.eq("两次被拒的上传都没有写入版本", one("SELECT COUNT(*) AS n FROM material_version")["n"], versions)
+
     # ---------------------------------------------------------------- 实验登记与追溯
     c.status("追溯页访问不存在的论文返回 404", owner.get("/trace?paper_id=999")[0], 404)
     c.eq("演示数据的追溯图中标签不压住节点", _labels_on_nodes(owner.get("/trace?paper_id=1")[1]), [])

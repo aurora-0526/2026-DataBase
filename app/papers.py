@@ -59,7 +59,7 @@ def _store_version(paper_id, material_id, kind, name, file_storage, note):
     if ext not in ALLOWED_EXT:
         raise ValueError("不支持的文件类型：%s。" % (ext or "无扩展名"))
     if not 2 <= len(note) <= 500:
-        raise ValueError("请填写 2 至 500 字的修改说明。")
+        raise ValueError("请填写 2 至 500 字的版本说明。")
 
     folder = current_app.config["UPLOAD_DIR"]
     os.makedirs(folder, exist_ok=True)
@@ -100,8 +100,10 @@ def _store_version(paper_id, material_id, kind, name, file_storage, note):
         raise
 
 
-def _back_paper(paper_id, tab="materials"):
-    return redirect(url_for("papers.paper_detail", paper_id=paper_id, tab=tab))
+def _back_paper(paper_id, tab="materials", upload_mode=None):
+    """回到论文的指定页签；上传出错时带上 upload_mode，页面据此重新展开上传区并停在用户所选的方式。"""
+    extra = {"upload": upload_mode} if upload_mode else {}
+    return redirect(url_for("papers.paper_detail", paper_id=paper_id, tab=tab, **extra))
 
 
 @bp.route("/papers")
@@ -670,6 +672,7 @@ def upload_material(paper_id):
         return render_template("error.html", message="你没有维护该论文材料的权限。"), 403
 
     material_id = request.form.get("material_id", type=int)
+    upload_mode = "version" if material_id else "new"
     note = (request.form.get("change_note") or "").strip()
     file_storage = request.files.get("file")
 
@@ -677,17 +680,18 @@ def upload_material(paper_id):
     name = request.form.get("name", "").strip()
     if not material_id and (kind not in MATERIAL_TYPES or not name or len(name) > 150):
         flash("请选择合法材料类型并填写材料名称。", "error")
-        return _back_paper(paper_id)
+        return _back_paper(paper_id, upload_mode=upload_mode)
     try:
         number = _store_version(paper_id, material_id, kind, name, file_storage, note)
     except ValueError as exc:
         flash(str(exc), "error")
+        return _back_paper(paper_id, upload_mode=upload_mode)
     except (OSError, pymysql.MySQLError):
         flash("未能保存版本，请重试。历史版本未变更。", "error")
-    else:
-        flash(("已上传新版本" if material_id else "已新建材料「%s」" % name) + " V%d。" % number, "success")
-        if current_batch(paper_id):
-            flash("当前有未结束批次；该版本不会修改当前批次冻结快照，将在后续汇交时按需纳入。", "info")
+        return _back_paper(paper_id, upload_mode=upload_mode)
+    flash(("已上传新版本" if material_id else "已新建材料「%s」" % name) + " V%d。" % number, "success")
+    if current_batch(paper_id):
+        flash("当前有未结束批次；该版本不会修改当前批次冻结快照，将在后续汇交时按需纳入。", "info")
     return _back_paper(paper_id)
 
 

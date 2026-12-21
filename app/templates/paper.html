@@ -182,7 +182,10 @@
 
 {% elif tab == 'materials' %}
 {% if can_edit %}
-<details class="card">
+{# 上传方式只是界面开关：两个表单提交到同一个地址，服务端按是否带 material_id 区分；
+   上传出错返回时带 upload 参数，用来重新展开上传区并停留在用户所选的方式。 #}
+{% set upload_mode = 'version' if request.args.get('upload') == 'version' else 'new' %}
+<details class="card"{% if request.args.get('upload') %} open{% endif %}>
   <summary class="card-head">
     <div>
       <div class="card-title">⬆️ 上传材料</div>
@@ -191,10 +194,21 @@
     <span class="badge blue">仅负责人 / 管理员 / 授权维护成员</span>
   </summary>
   <div class="card-body">
-    <div class="grid two">
-      <form method="post" action="{{ url_for('papers.upload_material', paper_id=paper.paper_id) }}"
-            enctype="multipart/form-data">
-        <div class="small subtle" style="margin-bottom:6px"><b>新建材料</b>（自动生成 V1）</div>
+    <div class="upload-mode">
+      <div>上传方式</div>
+      <label><input type="radio" name="upload_mode" value="new"{% if upload_mode == 'new' %} checked{% endif %}
+                    onchange="document.getElementById('upload-new').hidden=false;document.getElementById('upload-version').hidden=true">
+        新建材料 <span class="muted">（自动生成 V1）</span></label>
+      {% if material_list %}
+      <label><input type="radio" name="upload_mode" value="version"{% if upload_mode == 'version' %} checked{% endif %}
+                    onchange="document.getElementById('upload-new').hidden=true;document.getElementById('upload-version').hidden=false">
+        为已有材料上传新版本</label>
+      {% endif %}
+    </div>
+
+    <form id="upload-new" {% if upload_mode != 'new' %}hidden {% endif %}method="post"
+          action="{{ url_for('papers.upload_material', paper_id=paper.paper_id) }}" enctype="multipart/form-data">
+      <div class="grid two">
         <div class="field">
           <label for="material_type">材料类型</label>
           <select class="select" id="material_type" name="material_type">
@@ -206,40 +220,43 @@
           <input class="input" id="name" name="name" placeholder="例如：论文修改稿" required>
         </div>
         <div class="field">
-          <label for="note_new">说明</label>
-          <input class="input" id="note_new" name="change_note" placeholder="版本说明（至少 2 个字）" required>
+          <label for="note_new">版本说明（2 至 500 个字）</label>
+          <input class="input" id="note_new" name="change_note" maxlength="500"
+                 placeholder="简要介绍这一版材料的内容或改动" required>
         </div>
         <div class="field">
           <label for="file_new">文件</label>
           <input class="input" id="file_new" type="file" name="file" required>
         </div>
-        <button class="btn btn-primary btn-sm" type="submit">新建并上传</button>
-      </form>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">新建并上传</button>
+    </form>
 
-      <form method="post" action="{{ url_for('papers.upload_material', paper_id=paper.paper_id) }}"
-            enctype="multipart/form-data">
-        <div class="small subtle" style="margin-bottom:6px"><b>为已有材料上传新版本</b></div>
+    {% if material_list %}
+    <form id="upload-version" {% if upload_mode != 'version' %}hidden {% endif %}method="post"
+          action="{{ url_for('papers.upload_material', paper_id=paper.paper_id) }}" enctype="multipart/form-data">
+      <div class="grid two">
         <div class="field">
           <label for="material_id">选择材料</label>
           <select class="select" id="material_id" name="material_id" required>
             {% for m in material_list %}
             <option value="{{ m.material_id }}">{{ m.material_type }} · {{ m.name }}</option>
-            {% else %}
-            <option value="">（尚无材料，请先在左侧新建）</option>
             {% endfor %}
           </select>
         </div>
         <div class="field">
-          <label for="note_ver">修改说明</label>
-          <input class="input" id="note_ver" name="change_note" placeholder="例如：按退回意见补充软件版本" required>
+          <label for="note_ver">版本说明（2 至 500 个字）</label>
+          <input class="input" id="note_ver" name="change_note" maxlength="500"
+                 placeholder="简要介绍这一版材料的内容或改动" required>
         </div>
         <div class="field">
           <label for="file_ver">文件</label>
           <input class="input" id="file_ver" type="file" name="file" required>
         </div>
-        <button class="btn btn-ghost btn-sm" type="submit">上传新版本</button>
-      </form>
-    </div>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">上传新版本</button>
+    </form>
+    {% endif %}
   </div>
 </details>
 {% endif %}
