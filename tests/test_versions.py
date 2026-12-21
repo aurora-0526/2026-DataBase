@@ -61,7 +61,8 @@ def run():
     # 在论文中增加两条运行，其中一条追加到同一任务。
     upload(owner, 6, "comparison.csv", b"metrics")
     result_version = one("SELECT MAX(version_id) AS v FROM material_version")["v"]
-    form = dict(purpose="第二项实验", code_version_id=3, data_version_id=5, config_version_id=6,
+    form = dict(purpose="第二项实验", plan="第二项实验的方案", metric="Dice",
+                code_version_id=3, data_version_id=5, config_version_id=6,
                 log_version_id=7, params_text="seed=42", hw_env="GPU", sw_env="Linux",
                 started_at="2026-11-24T08:00", ended_at="2026-11-24T09:00",
                 result_version_id=result_version, figure_no="图 6")
@@ -70,7 +71,8 @@ def run():
     owner.post("/papers/1/experiments/new", form)
     second = one("SELECT result_id,run_id FROM experiment_result WHERE result_version_id=%s", (result_version,))
     result_id = second["result_id"]
-    owner.post("/papers/1/experiments/new", dict(form, task_id=1, result_version_id="", log_version_id=""))
+    # 追加到同一任务：日志版本同为必填，不能再留空
+    owner.post("/papers/1/experiments/new", dict(form, task_id=1, result_version_id=""))
     c.eq("同一任务追加运行", one("SELECT MAX(run_no) n FROM experiment_run WHERE task_id=1")["n"], 2)
     trace = owner.get("/trace?paper_id=1&result_id=%d" % result_id)[1]
     # 选择器应保留其它结果供切换，以下检查仅针对追溯正文。

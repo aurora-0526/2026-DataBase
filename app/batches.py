@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """汇交批次详情、作者确认、管理员审核与看板。"""
 
-import pymysql
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
 from .access import (
@@ -14,6 +13,7 @@ from .db import (
     BusinessError,
     call_proc,
     execute,
+    proc_error_message,
     query,
     retry_on_deadlock,
     tx,
@@ -53,10 +53,7 @@ def _back_review(batch_id):
 
 
 def _proc_error(exc):
-    """存储过程用 SIGNAL SQLSTATE '45000' 报业务错误，MySQL 客户端错误码为 1644。"""
-    if isinstance(exc, pymysql.err.OperationalError) and exc.args and exc.args[0] == 1644:
-        return exc.args[1]
-    return "操作失败：%s" % exc
+    return proc_error_message(exc, "操作失败：%s" % exc)
 
 
 def _lock_batch(cur, batch_id):

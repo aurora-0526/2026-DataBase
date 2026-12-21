@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """录入与创建流程测试：人员/账号 → 论文 → 作者名单 → 材料上传 → 实验登记。"""
-from common import Checker, login, one
+import pymysql
+
+from common import Checker, db_connect, login, one
 
 
 def run():
@@ -94,55 +96,153 @@ def run():
     c.contains("非法扩展名被拒绝", body, "不支持的文件类型")
 
     # ---------------------------------------------------------------- 实验
-    st, body = owner.get("/papers/%d/experiments/new" % paper_id)
+    # 运行必须关联配置与日志版本，登记前先把这两类材料传齐
+    st, body = owner.post_multipart(
+        "/papers/%d/materials/upload" % paper_id,
+        {"material_type": "CONFIG", "name": "测试配置", "change_note": "测试配置 V1"},
+        {"file": ("test_config.yaml", b"lr: 1e-4\n")})
+    c.contains("上传 CONFIG 材料", body, "已新建材料")
+    st, body = owner.post_multipart(
+        "/papers/%d/materials/upload" % paper_id,
+        {"material_type": "LOG", "name": "测试日志", "change_note": "测试日志 V1"},
+        {"file": ("test_run.log", b"epoch 1 done\n")})
+    c.contains("上传 LOG 材料", body, "已新建材料")
+
+    path = "/papers/%d/experiments/new" % paper_id
+    st, body = owner.get(path)
     c.status("打开实验登记页", st)
-    st, body = owner.post("/papers/%d/experiments/new" % paper_id, [
+    c.contains("登记页把实验目的标为任务名称", body, "实验目的（即任务名称）")
+    st, body = owner.post(path, [
         ("purpose", "测试实验目的"), ("plan", "固定种子重复三次"), ("metric", "Dice"),
     ])
     c.contains("缺少版本选择时拒绝", body, "必须选择本次运行实际使用的代码版本与数据版本")
 
-    code = one("""SELECT mv.version_id FROM material_version mv JOIN material m
-                  ON m.material_id=mv.material_id
-                  WHERE m.paper_id=%s AND m.material_type='CODE'""", (paper_id,))
-    data = one("""SELECT mv.version_id FROM material_version mv JOIN material m
-                  ON m.material_id=mv.material_id
-                  WHERE m.paper_id=%s AND m.material_type='RAW_DATA'""", (paper_id,))
-    result = one("""SELECT mv.version_id FROM material_version mv JOIN material m
-                    ON m.material_id=mv.material_id
-                    WHERE m.paper_id=%s AND m.material_type='RESULT'""", (paper_id,))
+    def version_of(kind):
+        return one("""SELECT mv.version_id FROM material_version mv JOIN material m
+                      ON m.material_id=mv.material_id
+                      WHERE m.paper_id=%s AND m.material_type=%s""", (paper_id, kind))["version_id"]
 
-    st, body = owner.post("/papers/%d/experiments/new" % paper_id, [
+    code, data, config, log, result = (version_of(k) for k in
+                                       ("CODE", "RAW_DATA", "CONFIG", "LOG", "RESULT"))
+    full = [
         ("purpose", "测试实验目的"), ("plan", "固定种子重复三次"), ("metric", "Dice"),
-        ("code_version_id", str(code["version_id"])),
-        ("data_version_id", str(data["version_id"])),
+        ("code_version_id", str(code)), ("data_version_id", str(data)),
+        ("config_version_id", str(config)), ("log_version_id", str(log)),
         ("params_text", "seed=2026"), ("hw_env", "CPU"), ("sw_env", "Python 3.12"),
+        ("started_at", "2026-12-21T09:00"), ("ended_at", "2026-12-21T10:00"),
         ("run_status", "SUCCESS"),
-        ("result_version_id", str(result["version_id"])),
+        ("result_version_id", str(result)),
         ("figure_no", "测试图 1"), ("metric_value", "Dice 0.9"), ("conclusion", "测试结论"),
-    ])
+    ]
+
+    # 任务与运行写入后不可修改，所以缺任何一项都必须在登记时拒绝，并且不留下记录
+    for name, drop, tip in (
+        ("缺少配置版本", ("config_version_id",), "配置版本"),
+        ("缺少日志版本", ("log_version_id",), "日志版本"),
+        ("缺少参数", ("params_text",), "请填写运行参数"),
+        ("缺少软件环境", ("sw_env",), "请填写软件环境"),
+        ("缺少开始时间", ("started_at",), "请填写开始时间"),
+        ("成功的运行缺少结束时间", ("ended_at",), "必须填写结束时间"),
+        ("新建任务缺少实验方案", ("plan",), "请填写实验方案"),
+        ("新建任务缺少评价指标", ("metric",), "请填写评价指标"),
+    ):
+        st, body = owner.post(path, [pair for pair in full if pair[0] not in drop])
+        c.contains(name + "被拒绝", body, tip)
+    st, body = owner.post(path, [(k, "   " if k == "sw_env" else v) for k, v in full])
+    c.contains("软件环境只有空白被拒绝", body, "请填写软件环境")
+    st, body = owner.post(path, [(k, "2026-12-21T09:00" if k == "ended_at" else v)
+                                 for k, v in full if k != "run_status"] + [("run_status", "RUNNING")])
+    c.contains("运行中的运行填写结束时间被拒绝", body, "请把结束时间留空")
+    c.eq("缺项被拒后没有留下任务", one("SELECT COUNT(*) AS n FROM experiment_task")["n"], 1)
+    c.eq("缺项被拒后没有留下运行",
+         one("""SELECT COUNT(*) AS n FROM experiment_run r
+                 JOIN experiment_task t ON t.task_id = r.task_id
+                WHERE t.paper_id=%s""", (paper_id,))["n"], 0)
+    c.contains("校验失败后保留已填内容", body, 'value="测试实验目的"')
+
+    st, body = owner.post(path, full)
     c.contains("登记实验与运行", body, "实验与运行已登记")
     run_row = one("""SELECT r.* FROM experiment_run r
                      JOIN experiment_task t ON t.task_id = r.task_id
                      WHERE t.paper_id=%s""", (paper_id,))
-    c.ok("运行记录绑定代码/数据版本",
-         run_row and run_row["code_version_id"] == code["version_id"]
-         and run_row["data_version_id"] == data["version_id"])
+    c.ok("运行记录绑定代码/数据/配置/日志版本",
+         run_row and run_row["code_version_id"] == code and run_row["data_version_id"] == data
+         and run_row["config_version_id"] == config and run_row["log_version_id"] == log)
     c.ok("结果记录关联到运行",
          one("SELECT COUNT(*) AS n FROM experiment_result WHERE run_id=%s",
              (run_row["run_id"],))["n"] == 1)
 
     st, body = owner.get("/papers/%d?tab=experiments" % paper_id)
     c.contains("实验页展示运行与结果", body, "测试图 1")
+    c.contains("实验页任务卡片标题带任务编号与目的", body,
+               "任务 #%d · 测试实验目的" % run_row["task_id"])
+    c.contains("实验页运行标题说明是任务的第几次运行", body, "第 1 次运行")
+    c.ok("实验页任务卡片默认全部收起",
+         '<details class="card">' in body and '<details class="card" open' not in body)
+
+    # 从任务卡片的“追加运行”进入时预选所属任务
+    st, body = owner.get("%s?task_id=%d" % (path, run_row["task_id"]))
+    c.status("打开追加运行页", st)
+    c.contains("追加运行页预选所属任务", body, 'value="%d" selected' % run_row["task_id"])
+    st, body = owner.post(path, [
+        ("task_id", str(run_row["task_id"])),
+        ("code_version_id", str(code)), ("data_version_id", str(data)),
+        ("config_version_id", str(config)), ("log_version_id", str(log)),
+        ("params_text", "seed=7"), ("hw_env", "GPU"), ("sw_env", "Ubuntu"),
+        ("started_at", "2026-12-21T11:00"), ("run_status", "RUNNING"),
+    ])
+    c.contains("选中已有任务后不再要求任务信息即可追加运行", body, "实验与运行已登记")
+    c.eq("运行中的运行结束时间为空",
+         one("SELECT ended_at AS e FROM experiment_run WHERE task_id=%s ORDER BY run_no DESC LIMIT 1",
+             (run_row["task_id"],))["e"], None)
 
     # 非法跨论文版本组合
     other_code = one("""SELECT mv.version_id FROM material_version mv JOIN material m
                         ON m.material_id=mv.material_id
                         WHERE m.paper_id=1 AND m.material_type='CODE'""")
-    st, body = owner.post("/papers/%d/experiments/new" % paper_id, [
-        ("purpose", "跨论文版本测试"),
+    st, body = owner.post(path, [
+        ("purpose", "跨论文版本测试"), ("plan", "方案"), ("metric", "指标"),
         ("code_version_id", str(other_code["version_id"])),
-        ("data_version_id", str(data["version_id"])),
+        ("data_version_id", str(data)),
+        ("config_version_id", str(config)), ("log_version_id", str(log)),
+        ("params_text", "seed=1"), ("hw_env", "CPU"), ("sw_env", "Python"),
+        ("started_at", "2026-12-21T09:00"), ("ended_at", "2026-12-21T10:00"), ("run_status", "SUCCESS"),
     ])
     c.contains("跨论文的材料版本不能用于本次运行", body, "代码版本必须选择本论文")
+
+    # ------------------------------------------------- 数据库层约束（绕过页面直接写入）
+    conn = db_connect()
+    try:
+        with conn.cursor() as cur:
+            base = dict(task_id=run_row["task_id"], run_no=50, code_version_id=code,
+                        data_version_id=data, config_version_id=config, log_version_id=log,
+                        params_text="x", hw_env="GPU", sw_env="Linux",
+                        started_at="2026-12-21 09:00:00", ended_at="2026-12-21 10:00:00",
+                        run_status="SUCCESS", operator_person_id=1)
+
+            def write_run(**overrides):
+                row = dict(base, **overrides)
+                try:
+                    cur.execute("INSERT INTO experiment_run (%s) VALUES (%s)"
+                                % (", ".join(row), ", ".join(["%s"] * len(row))), tuple(row.values()))
+                    return None
+                except pymysql.MySQLError as exc:
+                    return exc.args[0]
+
+            c.eq("数据版本用作代码版本被触发器拒绝", write_run(code_version_id=data), 1644)
+            c.eq("代码版本用作日志版本被触发器拒绝", write_run(log_version_id=code), 1644)
+            c.eq("缺少配置版本被拒绝", write_run(config_version_id=None), 1644)
+            c.eq("硬件环境只有空白被检查约束拒绝", write_run(hw_env="   "), 3819)
+            c.eq("成功的运行没有结束时间被检查约束拒绝", write_run(ended_at=None), 3819)
+            c.eq("运行中的运行带结束时间被检查约束拒绝", write_run(run_status="RUNNING"), 3819)
+            try:
+                cur.execute("INSERT INTO experiment_result (run_id,result_version_id) VALUES (%s,%s)",
+                            (run_row["run_id"], code))
+                errno = None
+            except pymysql.MySQLError as exc:
+                errno = exc.args[0]
+            c.eq("结果指向代码版本被触发器拒绝", errno, 1644)
+    finally:
+        conn.close()
 
     return c.rows

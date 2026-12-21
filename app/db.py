@@ -15,6 +15,16 @@ class BusinessError(Exception):
     """业务校验失败：事务回滚后按普通提示返回，不作为 500 处理。"""
 
 
+def proc_error_message(exc, fallback):
+    """存储过程与触发器用 SIGNAL SQLSTATE '45000' 报业务错误，MySQL 客户端错误码为 1644。
+
+    这类错误的消息是写给用户看的中文提示，直接返回；其余数据库错误用 fallback。
+    """
+    if isinstance(exc, pymysql.err.OperationalError) and exc.args and exc.args[0] == 1644:
+        return exc.args[1]
+    return fallback
+
+
 def is_retryable_conflict(exc):
     """MySQL 死锁或被锁等待超时后，可以安全重放整个事务。"""
     return (isinstance(exc, pymysql.MySQLError) and bool(exc.args)

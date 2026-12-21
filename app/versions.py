@@ -132,12 +132,15 @@ def save_selection(paper_id, person_id, form):
 
 
 def frozen_results(batch_id):
-    return query("""SELECT x.*,br.run_id,br.params_snap,br.env_snap,r.code_version_id,r.data_version_id,
-                    r.config_version_id,r.log_version_id,er.result_version_id,er.metric_value,
+    """本批次冻结的结果及其所属运行；带上任务目的与任务内序号，快照里能看出运行属于哪个任务。"""
+    return query("""SELECT x.*,br.run_id,br.params_snap,br.env_snap,r.run_no,t.purpose,
+                    r.code_version_id,r.data_version_id,r.config_version_id,r.log_version_id,
+                    er.result_version_id,er.metric_value,
                     v.file_name,v.version_no,pv.file_name AS manuscript,pv.version_no AS manuscript_no
                     FROM batch_result x JOIN experiment_result er USING(result_id)
                     JOIN batch_run br ON br.batch_id=x.batch_id AND br.run_id=er.run_id
                     JOIN experiment_run r ON r.run_id=br.run_id
+                    JOIN experiment_task t ON t.task_id=r.task_id
                     JOIN material_version v ON v.version_id=er.result_version_id
                     JOIN material_version pv ON pv.version_id=x.paper_version_id
                     WHERE x.batch_id=%s ORDER BY br.run_id,x.result_id""", (batch_id,))

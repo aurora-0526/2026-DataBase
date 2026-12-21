@@ -443,7 +443,7 @@ def trace_graph(experiment):
         mid_y = top + (len(results) * 76) / 2 - 36
         nodes.append({
             "kind": "run", "x": 330, "y": mid_y, "w": 190, "h": 82,
-            "title": "运行 R%s" % run["run_no"],
+            "title": "第 %s 次运行" % run["run_no"],
             "lines": [
                 "%s → %s" % (str(run["started_at"] or "")[5:16], str(run["ended_at"] or "")[5:16]),
                 run["run_status"],

@@ -95,6 +95,13 @@ details.card > summary.card-head:hover { background: #f6f8fa; }
 details.card:not([open]) > summary.card-head { border-bottom: none; }
 .card-body { padding: 16px; }
 .card-body.tight { padding: 10px 16px; }
+/* 任务卡片内的每次运行：用分隔线与任务正文及相邻运行隔开，标题行沿用卡片头的布局 */
+.run-block { border-top: 1px solid var(--border-soft); }
+.run-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px;
+}
+.run-body { padding: 0 16px 16px; }
 
 /* ---------- 表格 ---------- */
 .table-wrap { overflow-x: auto; }

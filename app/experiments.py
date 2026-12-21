@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """实验登记与结果追溯。"""
 
+from datetime import datetime
+
 import pymysql
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
@@ -9,16 +11,46 @@ from .access import (
     can_view_paper,
     filter_experiments,
 )
-from .db import BusinessError, query, tx
+from .db import BusinessError, proc_error_message, query, tx
 from .security import login_required
 from .services import experiments_of, get_paper, trace_graph
 
 bp = Blueprint("experiments", __name__)
 
+RUN_STATUSES = ("RUNNING", "SUCCESS", "FAILED")
+
+
+def _text(name, label, required=True):
+    """读取文本字段并去掉首尾空白：留空一律按 NULL 入库，不把空字符串写进数据库。"""
+    value = (request.form.get(name) or "").strip()
+    if required and not value:
+        raise BusinessError("请填写" + label + "。")
+    return value or None
+
+
+def _moment(name, label):
+    """解析表单里的本地时间（datetime-local，精确到分或秒）。"""
+    value = (request.form.get(name) or "").strip()
+    if not value:
+        return None
+    for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.strptime(value, fmt)
+        except ValueError:
+            continue
+    raise BusinessError(label + "的格式不正确，请重新选择。")
+
+
 @bp.route("/papers/<int:paper_id>/experiments/new", methods=("GET", "POST"))
 @login_required
 def new_experiment(paper_id):
-    """登记实验任务与一次运行，并可同时登记结果（图表编号 / 指标 / 结论）。"""
+    """登记实验任务与一次运行，并可同时登记结果（图表编号 / 指标 / 结论）。
+
+    任务与运行写入后不可修改或删除，所以登记时就要求信息完整：
+    任务的目的、方案、评价指标必填；运行的代码、数据、配置、日志版本、参数、
+    软硬件环境、开始时间和状态必填，成功或失败的运行还必须有结束时间。
+    校验不通过时回到表单并保留已填内容。
+    """
     paper = get_paper(paper_id)
     if paper is None:
         return render_template("error.html", message="论文不存在。"), 404
@@ -37,34 +69,69 @@ def new_experiment(paper_id):
     def _options(kind):
         return [v for v in versions if v["material_type"] == kind]
 
-    if request.method == "GET":
+    def _render(values=None, status=200):
         return render_template(
-            "experiment_new.html", paper=paper, versions=versions,
-            tasks=query("SELECT task_id,purpose FROM experiment_task WHERE paper_id=%s", (paper_id,)),
+            "experiment_new.html", paper=paper, versions=versions, values=values or {},
+            tasks=query("SELECT task_id,purpose FROM experiment_task WHERE paper_id=%s ORDER BY task_id",
+                        (paper_id,)),
             code_versions=_options("CODE"), data_versions=_options("RAW_DATA"),
             config_versions=_options("CONFIG"), log_versions=_options("LOG"),
-            result_versions=_options("RESULT"),
-        )
+            result_versions=_options("RESULT"), run_statuses=RUN_STATUSES,
+        ), status
 
-    purpose = (request.form.get("purpose") or "").strip()
-    code_id = request.form.get("code_version_id", type=int)
-    data_id = request.form.get("data_version_id", type=int)
-    if not purpose and not request.form.get("task_id"):
-        flash("请填写实验目的或选择已有任务。", "error")
-        return redirect(url_for("experiments.new_experiment", paper_id=paper_id))
-    if not code_id or not data_id:
-        flash("必须选择本次运行实际使用的代码版本与数据版本。", "error")
-        return redirect(url_for("experiments.new_experiment", paper_id=paper_id))
+    if request.method == "GET":
+        # 从任务卡片的“追加运行”进入时预选所属任务
+        preselect = request.args.get("task_id", type=int)
+        return _render({"task_id": str(preselect)} if preselect else None)
 
-    valid = {v["version_id"]: v["material_type"] for v in versions}
     form = request.form
+    valid = {v["version_id"]: v["material_type"] for v in versions}
     try:
-        for field, kind, label in (("code", "CODE", "代码"), ("data", "RAW_DATA", "数据"),
-                                   ("config", "CONFIG", "配置"), ("log", "LOG", "日志"),
-                                   ("result", "RESULT", "结果")):
-            value = form.get(field + "_version_id")
-            if value and valid.get(int(value)) != kind:
+        if form.get("task_id"):
+            purpose = plan = metric = None
+        else:
+            purpose = _text("purpose", "实验目的")
+            plan = _text("plan", "实验方案")
+            metric = _text("metric", "评价指标")
+
+        def _version(field, label, kind):
+            value = form.get(field + "_version_id", type=int)
+            if value and valid.get(value) != kind:
                 raise BusinessError(label + "版本必须选择本论文的 " + kind + " 材料。")
+            return value
+
+        code_id = _version("code", "代码", "CODE")
+        data_id = _version("data", "数据", "RAW_DATA")
+        missing = [label for label, value in (("代码版本", code_id), ("数据版本", data_id)) if not value]
+        if missing:
+            raise BusinessError("必须选择本次运行实际使用的" + "与".join(missing) + "。")
+        config_id = _version("config", "配置", "CONFIG")
+        log_id = _version("log", "日志", "LOG")
+        result_id = _version("result", "结果", "RESULT")
+        missing = [label for label, value in (("配置版本", config_id), ("日志版本", log_id)) if not value]
+        if missing:
+            raise BusinessError("运行必须关联本次实际使用的" + "与".join(missing) + "，请先上传对应材料。")
+
+        params_text = _text("params_text", "运行参数")
+        hw_env = _text("hw_env", "硬件环境")
+        sw_env = _text("sw_env", "软件环境")
+        run_status = form.get("run_status") or "SUCCESS"
+        if run_status not in RUN_STATUSES:
+            raise BusinessError("运行状态不合法，请重新选择。")
+        started_at = _moment("started_at", "开始时间")
+        if started_at is None:
+            raise BusinessError("请填写开始时间。")
+        ended_at = _moment("ended_at", "结束时间")
+        if run_status == "RUNNING" and ended_at is not None:
+            raise BusinessError("运行中的运行还没有结束时间，请把结束时间留空。")
+        if run_status != "RUNNING" and ended_at is None:
+            raise BusinessError("成功或失败的运行必须填写结束时间。")
+        if ended_at is not None and ended_at < started_at:
+            raise BusinessError("结束时间不能早于开始时间。")
+        metric_value = _text("metric_value", "指标值", required=False)
+        figure_no = _text("figure_no", "图表编号", required=False)
+        conclusion = _text("conclusion", "结论说明", required=False)
+
         with tx() as db, db.cursor() as cur:
             if form.get("task_id"):
                 task_id = int(form["task_id"])
@@ -78,26 +145,24 @@ def new_experiment(paper_id):
             else:
                 cur.execute("""INSERT INTO experiment_task (paper_id,purpose,plan,metric,created_by)
                                VALUES (%s,%s,%s,%s,%s)""",
-                            (paper_id, purpose, form.get("plan"), form.get("metric"), g.user["person_id"]))
+                            (paper_id, purpose, plan, metric, g.user["person_id"]))
                 task_id, run_no = cur.lastrowid, 1
             cur.execute("""INSERT INTO experiment_run (task_id,run_no,code_version_id,data_version_id,
                            config_version_id,params_text,hw_env,sw_env,started_at,ended_at,run_status,
                            log_version_id,operator_person_id)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                        (task_id, run_no, code_id, data_id, form.get("config_version_id") or None,
-                         form.get("params_text"), form.get("hw_env"), form.get("sw_env"),
-                         form.get("started_at") or None, form.get("ended_at") or None,
-                         form.get("run_status") or "SUCCESS", form.get("log_version_id") or None,
-                         g.user["person_id"]))
-            if form.get("result_version_id"):
+                        (task_id, run_no, code_id, data_id, config_id, params_text, hw_env, sw_env,
+                         started_at, ended_at, run_status, log_id, g.user["person_id"]))
+            if result_id:
                 cur.execute("""INSERT INTO experiment_result
                                (run_id,result_version_id,metric_value,figure_no,conclusion)
                                VALUES (%s,%s,%s,%s,%s)""",
-                            (cur.lastrowid, form["result_version_id"], form.get("metric_value"),
-                             form.get("figure_no"), form.get("conclusion")))
+                            (cur.lastrowid, result_id, metric_value, figure_no, conclusion))
     except (BusinessError, ValueError, pymysql.MySQLError) as exc:
-        flash(str(exc) if isinstance(exc, BusinessError) else "登记失败，请核对版本、状态和起止时间。", "error")
-        return redirect(url_for("experiments.new_experiment", paper_id=paper_id))
+        # 校验失败时回到表单并回填，用户不必从头再填一遍
+        flash(str(exc) if isinstance(exc, BusinessError)
+              else proc_error_message(exc, "登记失败，请核对版本、状态和起止时间。"), "error")
+        return _render(form, 400)
     flash("实验与运行已登记，可从结果反查实际使用的版本。", "success")
     return redirect(url_for("papers.paper_detail", paper_id=paper_id, tab="experiments"))
 

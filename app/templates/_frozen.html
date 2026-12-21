@@ -8,9 +8,10 @@
     <dl class="kv">
       <dt>结果文件</dt><dd>#{{ r.result_version_id }} · {{ r.file_name }} · V{{ r.version_no }}</dd>
       <dt>运行 #{{ r.run_id }}</dt>
-      <dd>{% for label,vid in [('代码',r.code_version_id),('数据',r.data_version_id),('配置',r.config_version_id),('日志',r.log_version_id)] %}
+      <dd><div class="small subtle">所属任务：{{ r.purpose }} · 第 {{ r.run_no }} 次运行</div>
+        {% for label,vid in [('代码',r.code_version_id),('数据',r.data_version_id),('配置',r.config_version_id),('日志',r.log_version_id)] %}
         {% for v in snapshot if v.version_id==vid %}{{ label }} #{{ vid }} · {{ v.file_name }} · V{{ v.version_no }}<br>{% endfor %}
-      {% endfor %}</dd>
+        {% endfor %}</dd>
       <dt>参数</dt><dd>{{ r.params_snap }}</dd>
       <dt>环境</dt><dd>{{ r.env_snap }}</dd>
     </dl>

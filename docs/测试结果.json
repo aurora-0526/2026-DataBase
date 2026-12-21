@@ -1,8 +1,8 @@
 {
   "meta": {
-    "base_url": "http://127.0.0.1:56438",
-    "elapsed_seconds": 264.4,
-    "generated_at": "2026-12-20 14:26:39"
+    "base_url": "http://127.0.0.1:51066",
+    "elapsed_seconds": 31.4,
+    "generated_at": "2026-12-21 16:54:02"
   },
   "results": [
     {
@@ -126,6 +126,20 @@
     },
     {
       "suite": "录入与创建",
+      "name": "上传 CONFIG 材料",
+      "expected": "包含「已新建材料」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "上传 LOG 材料",
+      "expected": "包含「已新建材料」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
       "name": "打开实验登记页",
       "expected": "200",
       "actual": "200",
@@ -133,8 +147,106 @@
     },
     {
       "suite": "录入与创建",
+      "name": "登记页把实验目的标为任务名称",
+      "expected": "包含「实验目的（即任务名称）」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
       "name": "缺少版本选择时拒绝",
       "expected": "包含「必须选择本次运行实际使用的代码版本与数据版本」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺少配置版本被拒绝",
+      "expected": "包含「配置版本」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺少日志版本被拒绝",
+      "expected": "包含「日志版本」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺少参数被拒绝",
+      "expected": "包含「请填写运行参数」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺少软件环境被拒绝",
+      "expected": "包含「请填写软件环境」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺少开始时间被拒绝",
+      "expected": "包含「请填写开始时间」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "成功的运行缺少结束时间被拒绝",
+      "expected": "包含「必须填写结束时间」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "新建任务缺少实验方案被拒绝",
+      "expected": "包含「请填写实验方案」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "新建任务缺少评价指标被拒绝",
+      "expected": "包含「请填写评价指标」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "软件环境只有空白被拒绝",
+      "expected": "包含「请填写软件环境」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "运行中的运行填写结束时间被拒绝",
+      "expected": "包含「请把结束时间留空」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺项被拒后没有留下任务",
+      "expected": "1",
+      "actual": "1",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺项被拒后没有留下运行",
+      "expected": "0",
+      "actual": "0",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "校验失败后保留已填内容",
+      "expected": "包含「value=\"测试实验目的\"」",
       "actual": "包含",
       "passed": true
     },
@@ -147,7 +259,7 @@
     },
     {
       "suite": "录入与创建",
-      "name": "运行记录绑定代码/数据版本",
+      "name": "运行记录绑定代码/数据/配置/日志版本",
       "expected": "成立",
       "actual": "成立",
       "passed": true
@@ -168,9 +280,107 @@
     },
     {
       "suite": "录入与创建",
+      "name": "实验页任务卡片标题带任务编号与目的",
+      "expected": "包含「任务 #2 · 测试实验目的」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "实验页运行标题说明是任务的第几次运行",
+      "expected": "包含「第 1 次运行」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "实验页任务卡片默认全部收起",
+      "expected": "成立",
+      "actual": "成立",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "打开追加运行页",
+      "expected": "200",
+      "actual": "200",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "追加运行页预选所属任务",
+      "expected": "包含「value=\"2\" selected」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "选中已有任务后不再要求任务信息即可追加运行",
+      "expected": "包含「实验与运行已登记」",
+      "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "运行中的运行结束时间为空",
+      "expected": "None",
+      "actual": "None",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
       "name": "跨论文的材料版本不能用于本次运行",
       "expected": "包含「代码版本必须选择本论文」",
       "actual": "包含",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "数据版本用作代码版本被触发器拒绝",
+      "expected": "1644",
+      "actual": "1644",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "代码版本用作日志版本被触发器拒绝",
+      "expected": "1644",
+      "actual": "1644",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "缺少配置版本被拒绝",
+      "expected": "1644",
+      "actual": "1644",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "硬件环境只有空白被检查约束拒绝",
+      "expected": "3819",
+      "actual": "3819",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "成功的运行没有结束时间被检查约束拒绝",
+      "expected": "3819",
+      "actual": "3819",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "运行中的运行带结束时间被检查约束拒绝",
+      "expected": "3819",
+      "actual": "3819",
+      "passed": true
+    },
+    {
+      "suite": "录入与创建",
+      "name": "结果指向代码版本被触发器拒绝",
+      "expected": "1644",
+      "actual": "1644",
       "passed": true
     },
     {
@@ -1353,21 +1563,21 @@
       "suite": "并发",
       "name": "并发B-1 重复提交只成功一次且只产生一条审核记录",
       "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW，两个响应均正常",
-      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[当前状态不可提交]",
+      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[等待管理员受理,当前状态不可提交]",
       "passed": true
     },
     {
       "suite": "并发",
       "name": "并发B-2 重复提交只成功一次且只产生一条审核记录",
       "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW，两个响应均正常",
-      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[当前状态不可提交]",
+      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理,当前状态不可提交] / http=200[等待管理员受理]",
       "passed": true
     },
     {
       "suite": "并发",
       "name": "并发B-3 重复提交只成功一次且只产生一条审核记录",
       "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW，两个响应均正常",
-      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[当前状态不可提交] / http=200[等待管理员受理]",
+      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[等待管理员受理,当前状态不可提交]",
       "passed": true
     },
     {
@@ -1385,6 +1595,6 @@
       "passed": true
     }
   ],
-  "total": 197,
-  "passed": 197
+  "total": 227,
+  "passed": 227
 }

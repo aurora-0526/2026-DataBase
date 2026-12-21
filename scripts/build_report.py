@@ -969,12 +969,13 @@ def build():
             ["run_no", "INT", "非空；与 task_id 联合唯一", "任务内运行序号"],
             ["code_version_id", "BIGINT", "FK→material_version，非空", "实际使用的代码版本"],
             ["data_version_id", "BIGINT", "FK→material_version，非空", "实际使用的数据版本"],
-            ["config_version_id", "BIGINT", "FK→material_version，可空", "实际使用的配置版本"],
-            ["params_text", "TEXT", "可空", "运行参数"],
-            ["hw_env / sw_env", "VARCHAR(500)", "可空", "硬件与软件环境"],
-            ["started_at / ended_at", "DATETIME", "可空", "起止时间"],
+            ["config_version_id", "BIGINT", "FK→material_version，非空", "实际使用的配置版本"],
+            ["params_text", "TEXT", "非空；去空白后长度大于 0", "运行参数"],
+            ["hw_env / sw_env", "VARCHAR(500)", "非空；去空白后长度大于 0", "硬件与软件环境"],
+            ["started_at", "DATETIME", "非空", "开始时间"],
+            ["ended_at", "DATETIME", "运行中为空，其余状态非空", "结束时间"],
             ["run_status", "ENUM", "非空，RUNNING/SUCCESS/FAILED", "运行状态"],
-            ["log_version_id", "BIGINT", "FK→material_version，可空", "运行日志版本"],
+            ["log_version_id", "BIGINT", "FK→material_version，非空", "运行日志版本"],
             ["operator_person_id", "BIGINT", "FK→person，非空", "操作人"],
         ]),
         ("表 3-7　access_request_item（申请明细与授权）", [
@@ -1018,13 +1019,18 @@ def build():
                ["C19", "归档一个批次只能归档一次", "UNIQUE(batch_id)"],
                ["C20", "人员离所不得破坏历史关联", "状态位代替删除，外键默认 RESTRICT"],
                ["C21", "批次材料引用的版本必须属于同一论文", "触发器校验（第二阶段实现）"],
-               ["C22", "实验运行引用的代码/数据版本必须存在且类型正确", "外键 + 触发器校验类型"],
+               ["C22", "实验运行引用的代码、数据、配置、日志版本与实验结果引用的结果版本必须存在、类型正确且属于本论文",
+                "外键保证存在；触发器 trg_experiment_run_check / trg_experiment_result_check 校验类型与论文归属"],
                ["C23", "作者名单为空不得发起确认与提交", "存储过程校验 + 应用层校验"],
-               ["C24", "批次发起人必须是该论文负责人", "触发器校验 initiator_person_id = paper.owner_person_id"]],
+               ["C24", "批次发起人必须是该论文负责人", "触发器校验 initiator_person_id = paper.owner_person_id"],
+               ["C25", "实验任务的目的、方案、评价指标与运行的配置版本、日志版本、参数、软硬件环境、开始时间必须有内容",
+                "NOT NULL；CHECK ck_task_text / ck_run_params / ck_run_env（去空白后长度大于 0）"],
+               ["C26", "运行中的运行没有结束时间，成功或失败的运行必须写明结束时间", "CHECK ck_run_ended"]],
               [1.2, 9.4, 9.0], font_size=8.5)
     doc.add_paragraph(
-        "编号 C1—C20 已在本阶段的建表脚本中生效，可直接用 INSERT 语句验证其拒绝行为；"
-        "C21—C24 需要读取其他表或执行状态迁移，按任务书要求留到第二阶段以触发器和存储过程实现，"
+        "编号 C1—C20 与 C25、C26 已在建表脚本中生效，可直接用 INSERT 语句验证其拒绝行为；"
+        "C22 由 06_triggers.sql 的两个 BEFORE INSERT 触发器实现，同样可以直接用 INSERT 语句验证。"
+        "C21、C23、C24 需要读取其他表或执行状态迁移，按任务书要求留到第二阶段以触发器和存储过程实现，"
         "建表脚本末尾以注释列出清单，避免出现“看似有约束、实际不生效”的假约束。"
         "其中 C24 值得单独说明：任务书把“创建新批次”只授予论文负责人，但负责人是论文级属性"
         "（paper.owner_person_id）而不是全局角色，因此这条规则只能靠触发器在新建批次时比对两张表。"
@@ -1210,7 +1216,7 @@ def build():
                 "已完成 15 个实体、22 条联系的识别，输出 1 张总览图与 4 张分域图",
                 "第二章"],
                ["逻辑结构设计：表、字段、主外键",
-                "已完成 23 张表的关系模式、完整数据字典、23 条完整性约束、索引与物理设计，并交付建表脚本",
+                "已完成 23 张表的关系模式、完整数据字典、26 条完整性约束、索引与物理设计，并交付建表脚本",
                 "第三章、附录 A"],
                ["功能界面设计：原型或初步页面",
                 "已完成 8 个页面的可交互静态原型，报告中附 7 张真实渲染截图",

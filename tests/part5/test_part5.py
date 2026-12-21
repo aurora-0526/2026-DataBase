@@ -173,8 +173,9 @@ def run():
         "task_id": "1", "code_version_id": "3", "data_version_id": "5", "config_version_id": "6",
         "log_version_id": "7", "params_text": "seed=2026, " + "很长的参数说明" * 12,
         "hw_env": "NVIDIA RTX 4090 / Intel Xeon 8358 / 128 GB 内存 / " * 6,
+        "sw_env": "Ubuntu 22.04 / CUDA 12.1 / PyTorch 2.3.0", "started_at": "2026-11-27T08:00",
         "result_version_id": str(result_version), "figure_no": "论文图 9", "run_status": "RUNNING"})
-    c.contains("追加一次运行中状态且只填硬件环境的运行", body, "实验与运行已登记")
+    c.contains("追加一次运行中状态的运行（不填结束时间）", body, "实验与运行已登记")
     trace = owner.get("/trace?paper_id=1")[1]
     c.eq("长文件名、长参数与长环境下标签仍不压住节点", _labels_on_nodes(trace), [])
     node_lines = re.findall(r'<text x="[\d.]+" y="[\d.]+" font-size="11"[^>]*>(.*?)</text>', trace)
@@ -194,9 +195,9 @@ def run():
     # 环境一行在卡片里是“加粗标签 + 文本”，去掉标记后再比对；追溯页还要排除链路图里的标签。
     env_text = "环境：NVIDIA RTX 4090 / Intel Xeon 8358"
     paper_page = owner.get("/papers/1?tab=experiments")[1]
-    c.contains("论文页显示只填了硬件环境的环境行", re.sub(r"<[^>]+>", "", paper_page), env_text)
+    c.contains("论文页显示硬件与软件环境行", re.sub(r"<[^>]+>", "", paper_page), env_text)
     trace_cards = re.sub(r"<[^>]+>", "", re.sub(r"<svg.*?</svg>", "", trace, flags=re.S))
-    c.contains("追溯页卡片显示只填了硬件环境的环境行", trace_cards, env_text)
+    c.contains("追溯页卡片显示硬件与软件环境行", trace_cards, env_text)
     for name, page in (("追溯页", trace), ("论文页", paper_page)):
         c.ok("%s的运行中状态使用蓝色徽章，不再与失败同为红色" % name,
              'badge blue">RUNNING' in page and 'badge red">RUNNING' not in page)

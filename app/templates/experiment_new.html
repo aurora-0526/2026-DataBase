@@ -6,7 +6,7 @@
   <div>
     <div class="eyebrow">论文 #{{ paper.paper_id }} · 实验</div>
     <h1 class="page-title">登记实验任务与运行</h1>
-    <p class="page-desc">运行必须绑定本次实际使用的代码版本与数据版本；发起确认前请登记完整的运行时间、参数、软硬件环境、配置、日志与结果。</p>
+    <p class="page-desc">带 * 的项目必填。运行必须绑定本次实际使用的代码、数据、配置与日志版本，并填写参数、软硬件环境和起止时间；任务与运行登记后不可修改或删除。</p>
   </div>
   <div class="card-actions">
     <a class="btn btn-ghost btn-sm" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='experiments') }}">返回实验页</a>
@@ -18,25 +18,31 @@
   <div class="card-body">
     <form method="post" action="{{ url_for('experiments.new_experiment', paper_id=paper.paper_id) }}">
       <div class="field">
-        <label for="task_id">所属任务</label>
-        <select class="select" id="task_id" name="task_id" onchange="document.getElementById('new-task').hidden=!!this.value">
+        <label for="task_id">所属任务 *</label>
+        <select class="select" id="task_id" name="task_id" onchange="syncTaskFields()">
           <option value="">新建实验任务</option>
-          {% for t in tasks %}<option value="{{ t.task_id }}">任务 #{{ t.task_id }} · {{ t.purpose }}（追加运行）</option>{% endfor %}
+          {% for t in tasks %}
+          <option value="{{ t.task_id }}"{% if values.get('task_id') == t.task_id|string %} selected{% endif %}>任务 #{{ t.task_id }} · {{ t.purpose }}（追加运行）</option>
+          {% endfor %}
         </select>
       </div>
       <div id="new-task">
       <div class="field">
-        <label for="purpose">实验目的 *</label>
-        <input class="input" id="purpose" name="purpose" maxlength="500" placeholder="例如：弱监督分割消融实验">
+        <label for="purpose">实验目的（即任务名称）*</label>
+        <input class="input" id="purpose" name="purpose" maxlength="500" required
+               placeholder="例如：弱监督分割消融实验" value="{{ values.get('purpose', '') }}">
+        <div class="hint">这一项就是以后各处显示的任务名；实验页的任务列表和这里的“所属任务”下拉框都按它显示。</div>
       </div>
       <div class="grid two">
         <div class="field">
-          <label for="plan">实验方案</label>
-          <textarea class="textarea" id="plan" name="plan" rows="3"></textarea>
+          <label for="plan">实验方案 *</label>
+          <textarea class="textarea" id="plan" name="plan" rows="3" required
+                    placeholder="例如：在不同监督强度下分别训练并比较">{{ values.get('plan', '') }}</textarea>
         </div>
         <div class="field">
-          <label for="metric">评价指标</label>
-          <textarea class="textarea" id="metric" name="metric" rows="3" placeholder="例如：Dice、HD95"></textarea>
+          <label for="metric">评价指标 *</label>
+          <textarea class="textarea" id="metric" name="metric" rows="3" required
+                    placeholder="例如：Dice、HD95">{{ values.get('metric', '') }}</textarea>
         </div>
       </div>
 
@@ -47,7 +53,7 @@
           <label for="code_version_id">代码版本 *</label>
           <select class="select" id="code_version_id" name="code_version_id" required>
             {% for v in code_versions %}
-            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
+            <option value="{{ v.version_id }}"{% if values.get('code_version_id') == v.version_id|string %} selected{% endif %}>V{{ v.version_no }} · {{ v.file_name }}</option>
             {% else %}<option value="">（请先上传 CODE 材料）</option>{% endfor %}
           </select>
         </div>
@@ -55,58 +61,62 @@
           <label for="data_version_id">数据版本 *</label>
           <select class="select" id="data_version_id" name="data_version_id" required>
             {% for v in data_versions %}
-            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
+            <option value="{{ v.version_id }}"{% if values.get('data_version_id') == v.version_id|string %} selected{% endif %}>V{{ v.version_no }} · {{ v.file_name }}</option>
             {% else %}<option value="">（请先上传 RAW_DATA 材料）</option>{% endfor %}
           </select>
         </div>
         <div class="field">
-          <label for="config_version_id">配置版本</label>
-          <select class="select" id="config_version_id" name="config_version_id">
-            <option value="">（不指定）</option>
+          <label for="config_version_id">配置版本 *</label>
+          <select class="select" id="config_version_id" name="config_version_id" required>
             {% for v in config_versions %}
-            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
-            {% endfor %}
+            <option value="{{ v.version_id }}"{% if values.get('config_version_id') == v.version_id|string %} selected{% endif %}>V{{ v.version_no }} · {{ v.file_name }}</option>
+            {% else %}<option value="">（请先上传 CONFIG 材料）</option>{% endfor %}
           </select>
         </div>
         <div class="field">
-          <label for="log_version_id">日志版本</label>
-          <select class="select" id="log_version_id" name="log_version_id">
-            <option value="">（不指定）</option>
+          <label for="log_version_id">日志版本 *</label>
+          <select class="select" id="log_version_id" name="log_version_id" required>
             {% for v in log_versions %}
-            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
-            {% endfor %}
+            <option value="{{ v.version_id }}"{% if values.get('log_version_id') == v.version_id|string %} selected{% endif %}>V{{ v.version_no }} · {{ v.file_name }}</option>
+            {% else %}<option value="">（请先上传 LOG 材料）</option>{% endfor %}
           </select>
         </div>
       </div>
 
       <div class="field">
-        <label for="params_text">运行参数</label>
-        <input class="input" id="params_text" name="params_text" placeholder="batch size=8, lr=1e-4, epochs=100">
+        <label for="params_text">运行参数 *</label>
+        <input class="input" id="params_text" name="params_text" required
+               placeholder="batch size=8, lr=1e-4, epochs=100" value="{{ values.get('params_text', '') }}">
       </div>
       <div class="grid two">
         <div class="field">
-          <label for="hw_env">硬件环境</label>
-          <input class="input" id="hw_env" name="hw_env" maxlength="500" placeholder="NVIDIA RTX 4090 (24 GB)">
+          <label for="hw_env">硬件环境 *</label>
+          <input class="input" id="hw_env" name="hw_env" maxlength="500" required
+                 placeholder="NVIDIA RTX 4090 (24 GB)" value="{{ values.get('hw_env', '') }}">
         </div>
         <div class="field">
-          <label for="sw_env">软件环境</label>
-          <input class="input" id="sw_env" name="sw_env" maxlength="500" placeholder="Ubuntu 22.04 / CUDA 12.1 / PyTorch 2.3.0">
+          <label for="sw_env">软件环境 *</label>
+          <input class="input" id="sw_env" name="sw_env" maxlength="500" required
+                 placeholder="Ubuntu 22.04 / CUDA 12.1 / PyTorch 2.3.0" value="{{ values.get('sw_env', '') }}">
         </div>
         <div class="field">
-          <label for="started_at">开始时间</label>
-          <input class="input" id="started_at" name="started_at" type="datetime-local">
+          <label for="started_at">开始时间 *</label>
+          <input class="input" id="started_at" name="started_at" type="datetime-local" required
+                 value="{{ values.get('started_at', '') }}">
         </div>
         <div class="field">
-          <label for="ended_at">结束时间</label>
-          <input class="input" id="ended_at" name="ended_at" type="datetime-local">
+          <label for="ended_at">结束时间 <span id="ended_at-hint"></span></label>
+          <input class="input" id="ended_at" name="ended_at" type="datetime-local"
+                 value="{{ values.get('ended_at', '') }}">
         </div>
       </div>
       <div class="field">
-        <label for="run_status">运行状态</label>
-        <select class="select" id="run_status" name="run_status">
-          <option value="SUCCESS">成功</option>
-          <option value="FAILED">失败</option>
-          <option value="RUNNING">运行中</option>
+        <label for="run_status">运行状态 *</label>
+        <select class="select" id="run_status" name="run_status" onchange="syncEnded()">
+          {% for status in run_statuses %}
+          <option value="{{ status }}"{% if values.get('run_status', 'SUCCESS') == status %} selected{% endif %}>
+            {{ {'RUNNING': '运行中', 'SUCCESS': '成功', 'FAILED': '失败'}[status] }}</option>
+          {% endfor %}
         </select>
       </div>
 
@@ -117,21 +127,21 @@
           <select class="select" id="result_version_id" name="result_version_id">
             <option value="">（暂不登记结果）</option>
             {% for v in result_versions %}
-            <option value="{{ v.version_id }}">V{{ v.version_no }} · {{ v.file_name }}</option>
+            <option value="{{ v.version_id }}"{% if values.get('result_version_id') == v.version_id|string %} selected{% endif %}>V{{ v.version_no }} · {{ v.file_name }}</option>
             {% endfor %}
           </select>
         </div>
         <div class="field">
           <label for="figure_no">图表编号（默认值，各稿件可在引用时调整）</label>
-          <input class="input" id="figure_no" name="figure_no" maxlength="50" placeholder="论文图 3">
+          <input class="input" id="figure_no" name="figure_no" maxlength="50" placeholder="论文图 3" value="{{ values.get('figure_no', '') }}">
         </div>
         <div class="field">
           <label for="metric_value">指标值</label>
-          <input class="input" id="metric_value" name="metric_value" maxlength="500" placeholder="Dice 0.8712 / HD95 5.74">
+          <input class="input" id="metric_value" name="metric_value" maxlength="500" placeholder="Dice 0.8712 / HD95 5.74" value="{{ values.get('metric_value', '') }}">
         </div>
         <div class="field">
           <label for="conclusion">结论说明</label>
-          <input class="input" id="conclusion" name="conclusion" maxlength="500">
+          <input class="input" id="conclusion" name="conclusion" maxlength="500" value="{{ values.get('conclusion', '') }}">
         </div>
       </div>
 
@@ -139,4 +149,26 @@
     </form>
   </div>
 </div>
+<script>
+  // 选中已有任务时只隐藏“新建任务”区域还不够：隐藏的必填项会挡住提交，它们的值也会随表单发送。
+  // 这里统一禁用，后端只按 task_id 追加运行。
+  function syncTaskFields() {
+    var chosen = !!document.getElementById('task_id').value;
+    var box = document.getElementById('new-task');
+    box.hidden = chosen;
+    box.querySelectorAll('input, textarea').forEach(function (el) { el.disabled = chosen; });
+  }
+  // 运行中的运行还没有结束时间：留空且不必填；成功或失败的运行必须填写
+  function syncEnded() {
+    var running = document.getElementById('run_status').value === 'RUNNING';
+    var ended = document.getElementById('ended_at');
+    ended.required = !running;
+    if (running) { ended.value = ''; }
+    document.getElementById('ended_at-hint').textContent = running ? '' : '*';
+  }
+  document.getElementById('task_id').addEventListener('change', syncTaskFields);
+  document.getElementById('run_status').addEventListener('change', syncEnded);
+  syncTaskFields();
+  syncEnded();
+</script>
 {% endblock %}
