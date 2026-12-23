@@ -17,7 +17,7 @@ from .services import experiments_of, get_paper, trace_graph
 
 bp = Blueprint("experiments", __name__)
 
-RUN_STATUSES = ("RUNNING", "SUCCESS", "FAILED")
+RUN_STATUSES = ("SUCCESS", "FAILED")
 
 
 def _text(name, label, required=True):
@@ -46,9 +46,9 @@ def _moment(name, label):
 def new_experiment(paper_id):
     """登记实验任务与一次运行，并可同时登记结果（图表编号 / 指标 / 结论）。
 
-    任务与运行写入后不可修改或删除，所以登记时就要求信息完整：
+    任务与运行写入后不可修改或删除，所以登记时就要求信息完整，运行也一律在结束后登记：
     任务的目的、方案、评价指标必填；运行的代码、数据、配置、日志版本、参数、
-    软硬件环境、开始时间和状态必填，成功或失败的运行还必须有结束时间。
+    软硬件环境、起止时间和状态（成功或失败）必填。
     校验不通过时回到表单并保留已填内容。
     """
     paper = get_paper(paper_id)
@@ -122,11 +122,9 @@ def new_experiment(paper_id):
         if started_at is None:
             raise BusinessError("请填写开始时间。")
         ended_at = _moment("ended_at", "结束时间")
-        if run_status == "RUNNING" and ended_at is not None:
-            raise BusinessError("运行中的运行还没有结束时间，请把结束时间留空。")
-        if run_status != "RUNNING" and ended_at is None:
-            raise BusinessError("成功或失败的运行必须填写结束时间。")
-        if ended_at is not None and ended_at < started_at:
+        if ended_at is None:
+            raise BusinessError("运行必须填写结束时间。")
+        if ended_at < started_at:
             raise BusinessError("结束时间不能早于开始时间。")
         metric_value = _text("metric_value", "指标值", required=False)
         figure_no = _text("figure_no", "图表编号", required=False)

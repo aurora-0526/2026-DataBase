@@ -39,7 +39,7 @@ BEGIN
         WHERE br.batch_id=bid AND (
             t.paper_id<>pid
             OR c.version_id IS NULL OR d.version_id IS NULL OR cfg.version_id IS NULL OR lg.version_id IS NULL
-            OR r.started_at IS NULL OR r.ended_at IS NULL OR r.run_status='RUNNING'
+            OR r.started_at IS NULL OR r.ended_at IS NULL
             OR NULLIF(TRIM(r.hw_env),'') IS NULL OR NULLIF(TRIM(r.sw_env),'') IS NULL
             OR NULLIF(TRIM(br.params_snap),'') IS NULL OR NULLIF(TRIM(br.env_snap),'') IS NULL
             OR NOT EXISTS (SELECT 1 FROM batch_result x JOIN experiment_result er USING(result_id)

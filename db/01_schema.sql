@@ -359,8 +359,8 @@ CREATE TABLE experiment_run (
   hw_env            VARCHAR(500) NOT NULL COMMENT '硬件环境',
   sw_env            VARCHAR(500) NOT NULL COMMENT '软件环境',
   started_at        DATETIME     NOT NULL COMMENT '开始时间',
-  ended_at          DATETIME     NULL     COMMENT '结束时间（运行中为空）',
-  run_status        ENUM('RUNNING','SUCCESS','FAILED') NOT NULL DEFAULT 'SUCCESS',
+  ended_at          DATETIME     NOT NULL COMMENT '结束时间',
+  run_status        ENUM('SUCCESS','FAILED') NOT NULL DEFAULT 'SUCCESS' COMMENT '成功/失败',
   log_version_id    BIGINT       NOT NULL COMMENT '运行日志版本',
   operator_person_id BIGINT      NOT NULL,
   created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -374,13 +374,10 @@ CREATE TABLE experiment_run (
   CONSTRAINT fk_run_config  FOREIGN KEY (config_version_id) REFERENCES material_version (version_id),
   CONSTRAINT fk_run_log     FOREIGN KEY (log_version_id)    REFERENCES material_version (version_id),
   CONSTRAINT fk_run_operator FOREIGN KEY (operator_person_id) REFERENCES person (person_id),
-  CONSTRAINT ck_run_time CHECK (ended_at IS NULL OR started_at IS NULL OR ended_at >= started_at),
+  CONSTRAINT ck_run_time CHECK (ended_at >= started_at),
   -- 运行记录只增不改，登记时信息就须完整：参数与软硬件环境只有空白的不接受
   CONSTRAINT ck_run_params CHECK (CHAR_LENGTH(TRIM(params_text)) > 0),
-  CONSTRAINT ck_run_env CHECK (CHAR_LENGTH(TRIM(hw_env)) > 0 AND CHAR_LENGTH(TRIM(sw_env)) > 0),
-  -- 运行中的运行尚无结束时间；成功或失败的运行必须写明结束时间
-  CONSTRAINT ck_run_ended CHECK ((run_status = 'RUNNING' AND ended_at IS NULL)
-                             OR (run_status <> 'RUNNING' AND ended_at IS NOT NULL))
+  CONSTRAINT ck_run_env CHECK (CHAR_LENGTH(TRIM(hw_env)) > 0 AND CHAR_LENGTH(TRIM(sw_env)) > 0)
 ) ENGINE=InnoDB COMMENT='实验运行（记录实际使用版本，不可被最新版本替代）';
 -- 注：四个版本外键只保证版本存在；“类型正确且属于本论文”是跨表规则，
 --     由 06_triggers.sql 的 trg_experiment_run_check / trg_experiment_result_check 校验。

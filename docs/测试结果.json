@@ -1,8 +1,8 @@
 {
   "meta": {
-    "base_url": "http://127.0.0.1:51066",
-    "elapsed_seconds": 31.4,
-    "generated_at": "2026-12-21 16:54:02"
+    "base_url": "http://127.0.0.1:63099",
+    "elapsed_seconds": 32.0,
+    "generated_at": "2026-12-23 21:46:02"
   },
   "results": [
     {
@@ -224,8 +224,8 @@
     },
     {
       "suite": "录入与创建",
-      "name": "运行中的运行填写结束时间被拒绝",
-      "expected": "包含「请把结束时间留空」",
+      "name": "不再提供运行中状态，提交时被拒绝",
+      "expected": "包含「运行状态不合法」",
       "actual": "包含",
       "passed": true
     },
@@ -322,9 +322,9 @@
     },
     {
       "suite": "录入与创建",
-      "name": "运行中的运行结束时间为空",
-      "expected": "None",
-      "actual": "None",
+      "name": "追加的运行保存了结束时间",
+      "expected": "2026-12-21 12:00",
+      "actual": "2026-12-21 12:00",
       "passed": true
     },
     {
@@ -364,16 +364,16 @@
     },
     {
       "suite": "录入与创建",
-      "name": "成功的运行没有结束时间被检查约束拒绝",
-      "expected": "3819",
-      "actual": "3819",
+      "name": "运行没有结束时间被非空约束拒绝",
+      "expected": "1048",
+      "actual": "1048",
       "passed": true
     },
     {
       "suite": "录入与创建",
-      "name": "运行中的运行带结束时间被检查约束拒绝",
-      "expected": "3819",
-      "actual": "3819",
+      "name": "运行中状态已从状态枚举中删除",
+      "expected": "enum('SUCCESS','FAILED')",
+      "actual": "enum('SUCCESS','FAILED')",
       "passed": true
     },
     {
@@ -1577,7 +1577,7 @@
       "suite": "并发",
       "name": "并发B-3 重复提交只成功一次且只产生一条审核记录",
       "expected": "review=1，一次成功一次被拒，批次 PENDING_REVIEW，两个响应均正常",
-      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理] / http=200[等待管理员受理,当前状态不可提交]",
+      "actual": "review=1, 成功=1, 被拒=1, status=PENDING_REVIEW, 响应=http=200[等待管理员受理,当前状态不可提交] / http=200[等待管理员受理]",
       "passed": true
     },
     {

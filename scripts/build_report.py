@@ -973,8 +973,8 @@ def build():
             ["params_text", "TEXT", "非空；去空白后长度大于 0", "运行参数"],
             ["hw_env / sw_env", "VARCHAR(500)", "非空；去空白后长度大于 0", "硬件与软件环境"],
             ["started_at", "DATETIME", "非空", "开始时间"],
-            ["ended_at", "DATETIME", "运行中为空，其余状态非空", "结束时间"],
-            ["run_status", "ENUM", "非空，RUNNING/SUCCESS/FAILED", "运行状态"],
+            ["ended_at", "DATETIME", "非空", "结束时间"],
+            ["run_status", "ENUM", "非空，SUCCESS/FAILED", "运行状态"],
             ["log_version_id", "BIGINT", "FK→material_version，非空", "运行日志版本"],
             ["operator_person_id", "BIGINT", "FK→person，非空", "操作人"],
         ]),
@@ -1023,9 +1023,9 @@ def build():
                 "外键保证存在；触发器 trg_experiment_run_check / trg_experiment_result_check 校验类型与论文归属"],
                ["C23", "作者名单为空不得发起确认与提交", "存储过程校验 + 应用层校验"],
                ["C24", "批次发起人必须是该论文负责人", "触发器校验 initiator_person_id = paper.owner_person_id"],
-               ["C25", "实验任务的目的、方案、评价指标与运行的配置版本、日志版本、参数、软硬件环境、开始时间必须有内容",
+               ["C25", "实验任务的目的、方案、评价指标与运行的配置版本、日志版本、参数、软硬件环境、起止时间必须有内容",
                 "NOT NULL；CHECK ck_task_text / ck_run_params / ck_run_env（去空白后长度大于 0）"],
-               ["C26", "运行中的运行没有结束时间，成功或失败的运行必须写明结束时间", "CHECK ck_run_ended"]],
+               ["C26", "结束时间不早于开始时间", "CHECK ck_run_time"]],
               [1.2, 9.4, 9.0], font_size=8.5)
     doc.add_paragraph(
         "编号 C1—C20 与 C25、C26 已在建表脚本中生效，可直接用 INSERT 语句验证其拒绝行为；"

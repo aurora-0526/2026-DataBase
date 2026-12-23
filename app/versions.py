@@ -70,7 +70,7 @@ def save_selection(paper_id, person_id, form):
                 if run[field]:
                     frozen.add(run[field])
             if form.get("action") != "save" and (not run["started_at"] or not run["ended_at"]
-                    or run["run_status"] == "RUNNING" or not (run["hw_env"] or "").strip()
+                    or not (run["hw_env"] or "").strip()
                     or not (run["sw_env"] or "").strip() or len(run["versions"]) != 4):
                 raise BusinessError(f"运行 #{rid} 的登记信息不完整，请登记含时间、环境、配置和日志的完整运行。")
             snapshots.append((rid, _text(form, f"params_{rid}", run["params_text"], 16000),

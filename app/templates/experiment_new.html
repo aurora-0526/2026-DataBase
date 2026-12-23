@@ -105,17 +105,17 @@
                  value="{{ values.get('started_at', '') }}">
         </div>
         <div class="field">
-          <label for="ended_at">结束时间 <span id="ended_at-hint"></span></label>
-          <input class="input" id="ended_at" name="ended_at" type="datetime-local"
+          <label for="ended_at">结束时间 *</label>
+          <input class="input" id="ended_at" name="ended_at" type="datetime-local" required
                  value="{{ values.get('ended_at', '') }}">
         </div>
       </div>
       <div class="field">
         <label for="run_status">运行状态 *</label>
-        <select class="select" id="run_status" name="run_status" onchange="syncEnded()">
+        <select class="select" id="run_status" name="run_status">
           {% for status in run_statuses %}
           <option value="{{ status }}"{% if values.get('run_status', 'SUCCESS') == status %} selected{% endif %}>
-            {{ {'RUNNING': '运行中', 'SUCCESS': '成功', 'FAILED': '失败'}[status] }}</option>
+            {{ {'SUCCESS': '成功', 'FAILED': '失败'}[status] }}</option>
           {% endfor %}
         </select>
       </div>
@@ -132,8 +132,9 @@
           </select>
         </div>
         <div class="field">
-          <label for="figure_no">图表编号（默认值，各稿件可在引用时调整）</label>
-          <input class="input" id="figure_no" name="figure_no" maxlength="50" placeholder="论文图 3" value="{{ values.get('figure_no', '') }}">
+          <label for="figure_no">图表编号（可选）</label>
+          <input class="input" id="figure_no" name="figure_no" maxlength="50"
+                 placeholder="填写可能与此结果关联的论文图表编号，便于后续引用" value="{{ values.get('figure_no', '') }}">
         </div>
         <div class="field">
           <label for="metric_value">指标值</label>
@@ -158,17 +159,7 @@
     box.hidden = chosen;
     box.querySelectorAll('input, textarea').forEach(function (el) { el.disabled = chosen; });
   }
-  // 运行中的运行还没有结束时间：留空且不必填；成功或失败的运行必须填写
-  function syncEnded() {
-    var running = document.getElementById('run_status').value === 'RUNNING';
-    var ended = document.getElementById('ended_at');
-    ended.required = !running;
-    if (running) { ended.value = ''; }
-    document.getElementById('ended_at-hint').textContent = running ? '' : '*';
-  }
   document.getElementById('task_id').addEventListener('change', syncTaskFields);
-  document.getElementById('run_status').addEventListener('change', syncEnded);
   syncTaskFields();
-  syncEnded();
 </script>
 {% endblock %}

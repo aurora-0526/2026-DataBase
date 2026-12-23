@@ -340,7 +340,7 @@
     <div class="run-head">
       <div>
         <div class="card-title">第 {{ run.run_no }} 次运行</div>
-        <div class="card-sub">运行编号 #{{ run.run_id }} · {{ run.started_at or '—' }} → {{ run.ended_at or '尚未结束' }} · 操作人 {{ run.operator_name }}</div>
+        <div class="card-sub">运行编号 #{{ run.run_id }} · {{ run.started_at }} → {{ run.ended_at }} · 操作人 {{ run.operator_name }}</div>
       </div>
       <span class="badge {{ run.status_class }}">{{ run.run_status }}</span>
     </div>

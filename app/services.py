@@ -24,7 +24,6 @@ CONFIRM_META = {
 # 实验运行状态的徽章颜色；失败等其他状态一律用红色。
 RUN_STATUS_CLASS = {
     "SUCCESS": "green",
-    "RUNNING": "blue",
 }
 
 REQUEST_META = {

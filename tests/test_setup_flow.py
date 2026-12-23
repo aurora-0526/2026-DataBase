@@ -150,9 +150,8 @@ def run():
         c.contains(name + "被拒绝", body, tip)
     st, body = owner.post(path, [(k, "   " if k == "sw_env" else v) for k, v in full])
     c.contains("软件环境只有空白被拒绝", body, "请填写软件环境")
-    st, body = owner.post(path, [(k, "2026-12-21T09:00" if k == "ended_at" else v)
-                                 for k, v in full if k != "run_status"] + [("run_status", "RUNNING")])
-    c.contains("运行中的运行填写结束时间被拒绝", body, "请把结束时间留空")
+    st, body = owner.post(path, [(k, v) for k, v in full if k != "run_status"] + [("run_status", "RUNNING")])
+    c.contains("不再提供运行中状态，提交时被拒绝", body, "运行状态不合法")
     c.eq("缺项被拒后没有留下任务", one("SELECT COUNT(*) AS n FROM experiment_task")["n"], 1)
     c.eq("缺项被拒后没有留下运行",
          one("""SELECT COUNT(*) AS n FROM experiment_run r
@@ -189,12 +188,12 @@ def run():
         ("code_version_id", str(code)), ("data_version_id", str(data)),
         ("config_version_id", str(config)), ("log_version_id", str(log)),
         ("params_text", "seed=7"), ("hw_env", "GPU"), ("sw_env", "Ubuntu"),
-        ("started_at", "2026-12-21T11:00"), ("run_status", "RUNNING"),
+        ("started_at", "2026-12-21T11:00"), ("ended_at", "2026-12-21T12:00"), ("run_status", "SUCCESS"),
     ])
     c.contains("选中已有任务后不再要求任务信息即可追加运行", body, "实验与运行已登记")
-    c.eq("运行中的运行结束时间为空",
-         one("SELECT ended_at AS e FROM experiment_run WHERE task_id=%s ORDER BY run_no DESC LIMIT 1",
-             (run_row["task_id"],))["e"], None)
+    c.eq("追加的运行保存了结束时间",
+         str(one("SELECT ended_at AS e FROM experiment_run WHERE task_id=%s ORDER BY run_no DESC LIMIT 1",
+                 (run_row["task_id"],))["e"])[:16], "2026-12-21 12:00")
 
     # 非法跨论文版本组合
     other_code = one("""SELECT mv.version_id FROM material_version mv JOIN material m
@@ -233,8 +232,12 @@ def run():
             c.eq("代码版本用作日志版本被触发器拒绝", write_run(log_version_id=code), 1644)
             c.eq("缺少配置版本被拒绝", write_run(config_version_id=None), 1644)
             c.eq("硬件环境只有空白被检查约束拒绝", write_run(hw_env="   "), 3819)
-            c.eq("成功的运行没有结束时间被检查约束拒绝", write_run(ended_at=None), 3819)
-            c.eq("运行中的运行带结束时间被检查约束拒绝", write_run(run_status="RUNNING"), 3819)
+            c.eq("运行没有结束时间被非空约束拒绝", write_run(ended_at=None), 1048)
+            c.eq("运行中状态已从状态枚举中删除",
+                 one("""SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='experiment_run'
+                          AND COLUMN_NAME='run_status'""")["t"],
+                 "enum('SUCCESS','FAILED')")
             try:
                 cur.execute("INSERT INTO experiment_result (run_id,result_version_id) VALUES (%s,%s)",
                             (run_row["run_id"], code))
