@@ -209,7 +209,9 @@
     </div>
   </div>
   <div class="card-body">
-    {% if batch.ended_at %}
+    {% if is_owner %}
+      <div class="banner blue">你是这篇论文的负责人，无权受理、通过或退回自己提交的批次，需由本所另一位管理员审核。</div>
+    {% elif batch.ended_at %}
       <div class="hint">本批次已结束，不能再次受理、通过或退回。</div>
     {% else %}
       <div class="row">

@@ -3,13 +3,34 @@
 import os
 import re
 
+import pymysql
+
 import common
-from common import Checker, login, one
+from common import Checker, execute_sql, login, one
 
 
 def _text_width(text, cjk, other):
     """估算 SVG 文本的显示宽度：全角字符明显宽于半角字符。"""
     return sum(cjk if ord(ch) > 0x2E7F else other for ch in text)
+
+
+def _review_refused(batch_id, person_id):
+    """绕过页面直接调用三个审核存储过程，返回是否都被数据库以业务错误（1644）拒绝。"""
+    conn = common.db_connect()
+    try:
+        with conn.cursor() as cur:
+            codes = []
+            for name, args in (("sp_accept_batch", (batch_id, person_id)),
+                               ("sp_pass_batch", (batch_id, person_id)),
+                               ("sp_return_batch", (batch_id, person_id, "绕过页面直接退回"))):
+                try:
+                    cur.callproc(name, args)
+                    codes.append(None)
+                except pymysql.MySQLError as exc:
+                    codes.append(exc.args[0])
+        return codes == [1644, 1644, 1644]
+    finally:
+        conn.close()
 
 
 def _labels_on_nodes(body):
@@ -266,4 +287,21 @@ def run():
                "不能审批本人提交的共享申请")
     c.eq("本人的申请仍停在待审批",
          one("SELECT status FROM access_request WHERE request_id=%s", (own_request,))["status"], "PENDING")
+
+    # 批次审核：管理员同时是论文负责人时，不能受理、通过或退回自己论文的批次
+    c.contains("负责人提交批次（供下面检查自审）", owner.post("/batches/2/submit")[1], "已提交审核")
+    execute_sql("UPDATE paper SET owner_person_id=5 WHERE paper_id=1")
+    page = admin.get("/batches/2")[1]
+    c.contains("审核卡片注明无权审核自己负责的论文", page, "你是这篇论文的负责人，无权")
+    c.ok("审核卡片不再显示受理、通过与退回按钮",
+         ">受理</button>" not in page and ">通过并归档</button>" not in page
+         and ">退回修改</button>" not in page)
+    c.contains("管理员受理自己负责的论文被拒绝", admin.post("/batches/2/accept")[1], "无权受理自己负责的论文")
+    c.contains("管理员通过自己负责的论文被拒绝", admin.post("/batches/2/pass")[1], "无权通过自己负责的论文")
+    c.contains("管理员退回自己负责的论文被拒绝",
+               admin.post("/batches/2/return", {"comment": "自己退回自己的批次"})[1], "无权退回自己负责的论文")
+    c.ok("绕过页面直接调用存储过程，受理、通过、退回同样被数据库拒绝", _review_refused(2, 5))
+    c.eq("批次仍停在待管理员审核", one("SELECT status FROM batch WHERE batch_id=2")["status"], "PENDING_REVIEW")
+    c.ok("批次列表对自己负责的批次不再显示“去审核”", "去审核" not in admin.get("/batches")[1])
+    c.ok("看板对自己负责的批次不再显示“去审核”", "去审核" not in admin.get("/board")[1])
     return c.rows

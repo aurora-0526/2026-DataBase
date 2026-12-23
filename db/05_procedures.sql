@@ -161,6 +161,11 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '仅本研究所管理员可以受理批次。';
     END IF;
 
+    -- 管理员同时是这篇论文的负责人时不能自审，需由本所另一位管理员受理
+    IF EXISTS (SELECT 1 FROM paper WHERE paper_id = v_paper AND owner_person_id = p_person) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '负责人不能受理自己论文的批次。';
+    END IF;
+
     IF v_status <> 'PENDING_REVIEW' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '批次不在待受理状态，可能已受理或已结束。';
     END IF;
@@ -228,6 +233,11 @@ BEGIN
           AND p.institute_id = v_institute
     ) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '仅本研究所管理员可以通过批次。';
+    END IF;
+
+    -- 管理员同时是这篇论文的负责人时不能自审，需由本所另一位管理员作出结论
+    IF EXISTS (SELECT 1 FROM paper WHERE paper_id = v_paper AND owner_person_id = p_person) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '负责人不能通过自己论文的批次。';
     END IF;
 
     IF v_status <> 'IN_REVIEW' THEN
@@ -305,6 +315,11 @@ BEGIN
           AND p.institute_id = v_institute
     ) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '仅本研究所管理员可以退回批次。';
+    END IF;
+
+    -- 管理员同时是这篇论文的负责人时不能自审，需由本所另一位管理员作出结论
+    IF EXISTS (SELECT 1 FROM paper WHERE paper_id = v_paper AND owner_person_id = p_person) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '负责人不能退回自己论文的批次。';
     END IF;
 
     IF v_status <> 'IN_REVIEW' THEN

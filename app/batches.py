@@ -44,6 +44,11 @@ def _batch_readable(batch):
     return _same_institute(paper) and bool(paper)
 
 
+def _owns_batch_paper(batch):
+    """管理员同时是这篇论文的负责人：不能受理、通过或退回自己提交的批次。"""
+    return bool(batch) and batch["owner_person_id"] == g.user["person_id"]
+
+
 def _back_confirm(batch_id):
     return redirect(url_for("batches.batch_detail", batch_id=batch_id))
 
@@ -113,7 +118,9 @@ def batch_list():
         row["paper_viewable"] = can_view_paper(row)
         row["action_label"] = "查看详情"
         if row["ended_at"] is None:
-            if admin_here and row["status"] in ("PENDING_REVIEW", "IN_REVIEW"):
+            if (admin_here and not row["is_owner"]
+                    and row["status"] in ("PENDING_REVIEW", "IN_REVIEW")):
+                # 管理员同时是这篇论文的负责人时不能自审，入口文字退回“查看详情”。
                 row["action_label"] = "去审核"
             elif row["is_author"] and row["status"] in EDITABLE_STATUSES:
                 row["action_label"] = "去确认"
@@ -398,6 +405,9 @@ def do_accept(batch_id):
     if batch is None or not _batch_readable(batch):
         flash("该批次不存在或属于其他研究所的论文，无权受理。", "error")
         return redirect(url_for("batches.board"))
+    if _owns_batch_paper(batch):
+        flash("无权受理自己负责的论文的批次，需由本所另一位管理员审核。", "error")
+        return _back_review(batch_id)
     try:
         call_proc("sp_accept_batch", (batch_id, g.user["person_id"]))
         flash("已受理，现在可以作出通过或退回决定。", "success")
@@ -416,6 +426,9 @@ def do_pass(batch_id):
     if batch is None or not _batch_readable(batch):
         flash("该批次不存在或属于其他研究所的论文，无权通过。", "error")
         return redirect(url_for("batches.board"))
+    if _owns_batch_paper(batch):
+        flash("无权通过自己负责的论文的批次，需由本所另一位管理员审核。", "error")
+        return _back_review(batch_id)
     try:
         call_proc("sp_pass_batch", (batch_id, g.user["person_id"]))
         revoke_author_only_accounts()
@@ -435,6 +448,9 @@ def do_return(batch_id):
     if batch is None or not _batch_readable(batch):
         flash("该批次不存在或属于其他研究所的论文，无权退回。", "error")
         return redirect(url_for("batches.board"))
+    if _owns_batch_paper(batch):
+        flash("无权退回自己负责的论文的批次，需由本所另一位管理员审核。", "error")
+        return _back_review(batch_id)
     comment = (request.form.get("comment") or "").strip()
     if len(comment) < 4:
         flash("请至少填写 4 个字的退回意见。", "error")

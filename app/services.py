@@ -143,7 +143,7 @@ def board_rows(institute_id, status=None):
     """管理员看板：每个批次一行，含确认进度、未确认人员与异议人员。"""
     sql = """
         SELECT b.batch_id, b.round_no, b.status, b.initiated_at, b.ended_at,
-               p.paper_id, COALESCE(b.snap_title,p.title) AS title,
+               p.paper_id, p.owner_person_id, COALESCE(b.snap_title,p.title) AS title,
                COALESCE(b.snap_public_level,p.public_level) AS public_level, b.snap_author_count,
                (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
                (SELECT COUNT(*) FROM confirmation c
