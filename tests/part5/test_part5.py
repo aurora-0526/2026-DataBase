@@ -158,6 +158,15 @@ def run():
          and '<form id="upload-version" hidden method="post"' in body)
     c.eq("两次被拒的上传都没有写入版本", one("SELECT COUNT(*) AS n FROM material_version")["n"], versions)
 
+    # 本所管理员只负责审核、人员与账号、审批共享，不再能上传材料或登记实验
+    c.ok("本所管理员看不到上传入口", 'name="upload_mode"' not in admin.get("/papers/1?tab=materials")[1])
+    c.status("本所管理员直接打开登记实验页被拒绝", admin.get("/papers/1/experiments/new")[0], 403)
+    st, body = admin.post_multipart("/papers/1/materials/upload",
+                                    {"material_id": "6", "change_note": "管理员不应能上传"},
+                                    {"file": ("x.csv", b"a,b\n1,2\n")})
+    c.status("本所管理员直接提交上传被拒绝", st, 403)
+    c.eq("管理员的上传没有写入版本", one("SELECT COUNT(*) AS n FROM material_version")["n"], versions)
+
     # ---------------------------------------------------------------- 实验登记与追溯
     c.status("追溯页访问不存在的论文返回 404", owner.get("/trace?paper_id=999")[0], 404)
     c.eq("演示数据的追溯图中标签不压住节点", _labels_on_nodes(owner.get("/trace?paper_id=1")[1]), [])

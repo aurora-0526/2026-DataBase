@@ -133,13 +133,12 @@ def is_owner(paper_id):
 
 
 def can_edit_material(paper):
-    """材料维护权限：本所 + 负责人 / 管理员 / 授权维护成员。"""
+    """材料维护权限：本所 + 负责人 / 授权维护成员。管理员只负责审核、人员与账号、审批共享，不维护材料。"""
     user = _user()
     if not paper or not user or not same_institute(paper):
         return False
     return (
         paper["owner_person_id"] == user["person_id"]
-        or is_admin()
         or is_maintainer(paper["paper_id"])
     )
 
