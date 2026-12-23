@@ -120,6 +120,12 @@ def index():
         """,
         (g.user["institute_id"],),
     )
+    # 申请清单按论文分组，页面上每篇论文下面列出它的各个版本供勾选
+    catalog = []
+    for v in versions:
+        if not catalog or catalog[-1]["paper_id"] != v["paper_id"]:
+            catalog.append({"paper_id": v["paper_id"], "title": v["title"], "versions": []})
+        catalog[-1]["versions"].append(v)
 
     # 管理员：已批准的授权记录（含已过期的历史授权），仍可撤销
     active = []
@@ -154,7 +160,7 @@ def index():
         grants=grants,
         pending=pending,
         active=active,
-        versions=versions,
+        catalog=catalog,
     )
 
 

@@ -31,6 +31,11 @@ def run():
     owner, admin, outsider, reader = map(login, ("lisiyuan", "wangjianguo", "sunli", "liuyang"))
     c.ok("前置：负责人、本所管理员、外所管理员、数据使用者均可登录", all([owner, admin, outsider, reader]))
 
+    page = reader.get("/sharing")[1]
+    c.ok("申请表单用可勾选的清单选材料版本，不再靠多选下拉框",
+         page.count('type="checkbox" name="version_ids"') >= 2 and "multiple" not in page)
+    c.contains("审批框写明有效期输入框的含义", admin.get("/sharing")[1], "授权有效期")
+
     # ---------------------------------------------------------------- 共享申请的输入边界
     before = one("SELECT COUNT(*) AS n FROM access_request")["n"]
     st, body = reader.post("/sharing/apply", [

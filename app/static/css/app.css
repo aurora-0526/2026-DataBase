@@ -153,6 +153,21 @@ table.table tbody tr:hover { background: #fafcff; }
 .inline-form { display: inline-flex; gap: 8px; align-items: center; margin: 0; }
 .hint { font-size: 12px; color: var(--subtle); }
 
+/* ---------- 可勾选的清单 ---------- */
+/* 一组带复选框的选项，按标题分组；用来代替需要按住 Ctrl 才能多选的下拉框 */
+.check-list {
+  border: 1px solid var(--border); border-radius: 6px; background: #fff;
+  max-height: 320px; overflow-y: auto;
+}
+.check-group + .check-group { border-top: 1px solid var(--border-soft); }
+.check-group-title { padding: 8px 14px 4px; font-size: 13px; font-weight: 600; }
+.check-list .check-item {
+  display: flex; align-items: center; gap: 8px; padding: 6px 14px;
+  font-size: 13px; color: var(--text); cursor: pointer;
+}
+.check-list .check-item:hover { background: #f6f8fa; }
+.check-item input { margin: 0; accent-color: var(--primary); }
+
 /* ---------- 提示条 ---------- */
 .flash { padding: 10px 14px; border-radius: 6px; margin-bottom: 10px; font-size: 13px; border: 1px solid; }
 .flash.success { background: #edf7ed; border-color: #b7e0bd; color: #1a7f37; }
