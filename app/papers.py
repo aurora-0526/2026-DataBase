@@ -268,7 +268,7 @@ def paper_detail(paper_id):
             (paper_id, paper["institute_id"], paper["owner_person_id"]))
             if paper["owner_person_id"] == g.user["person_id"] else [],
         can_edit=_can_edit_material(paper),
-        can_change_authors=_is_owner(paper_id) or (_is_admin() and _same_institute(paper)),
+        can_change_authors=_is_owner(paper_id),
         experiments=experiments,
         current_batch_id=batch["batch_id"] if batch else None,
         paper_batches=paper_batches,
@@ -572,7 +572,7 @@ def paper_authors_page(paper_id):
     if not can_view_paper(paper):
         return render_template("error.html", message="当前账号无权查看该论文。"), 403
 
-    editable = _is_owner(paper_id) or (_is_admin() and _same_institute(paper))
+    editable = _is_owner(paper_id)
     if request.method == "POST":
         if not editable:
             flash("你没有维护该论文作者名单的权限。", "error")

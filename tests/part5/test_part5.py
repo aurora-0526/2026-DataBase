@@ -167,6 +167,13 @@ def run():
     c.status("本所管理员直接提交上传被拒绝", st, 403)
     c.eq("管理员的上传没有写入版本", one("SELECT COUNT(*) AS n FROM material_version")["n"], versions)
 
+    # 作者名单由论文负责人维护，管理员不能改
+    c.ok("管理员看不到“维护作者名单”入口", "维护作者名单" not in admin.get("/papers/1?tab=authors")[1])
+    author_rows = one("SELECT COUNT(*) AS n FROM paper_author WHERE paper_id=1")["n"]
+    st, body = admin.post("/papers/1/authors", [("person_id", "1"), ("author_order", "1")])
+    c.contains("管理员直接提交作者名单被拒绝", body, "你没有维护该论文作者名单的权限")
+    c.eq("作者名单没有变化", one("SELECT COUNT(*) AS n FROM paper_author WHERE paper_id=1")["n"], author_rows)
+
     # ---------------------------------------------------------------- 实验登记与追溯
     c.status("追溯页访问不存在的论文返回 404", owner.get("/trace?paper_id=999")[0], 404)
     c.eq("演示数据的追溯图中标签不压住节点", _labels_on_nodes(owner.get("/trace?paper_id=1")[1]), [])
