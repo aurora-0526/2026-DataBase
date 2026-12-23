@@ -159,19 +159,19 @@ INSERT INTO batch (batch_id, paper_id, round_no, status, initiator_person_id, cr
                    ended_at, ended_by, end_reason, snap_title, snap_abstract, snap_public_level, snap_author_count) VALUES
 (1, 1, 1, 'RETURNED', 1, '2026-11-10 09:30:00', '2026-11-10 09:30:00', '2026-11-13 10:05:00', 5,
  '请补充操作系统版本和显卡型号',
- '面向多模态医学影像的弱监督分割方法研究', '（快照见论文 V1）', 'INSTITUTE', 4);
+ '面向多模态医学影像的弱监督分割方法研究', '论文摘要占位文字', 'INSTITUTE', 4);
 
 -- B2：第 2 轮，进行中（待共同作者确认，3/4）
 INSERT INTO batch (batch_id, paper_id, round_no, status, initiator_person_id, created_at, initiated_at,
                    ended_at, ended_by, end_reason, snap_title, snap_abstract, snap_public_level, snap_author_count) VALUES
 (2, 1, 2, 'PENDING_AUTHORS', 1, '2026-11-20 09:40:00', '2026-11-20 09:40:00', NULL, NULL, NULL,
- '面向多模态医学影像的弱监督分割方法研究', '（快照见论文 V2）', 'INSTITUTE', 4);
+ '面向多模态医学影像的弱监督分割方法研究', '论文摘要占位文字', 'INSTITUTE', 4);
 
 -- B3：第二研究所论文的第 1 轮，进行中（1/2）；用于验证跨所隔离与看板筛选
 INSERT INTO batch (batch_id, paper_id, round_no, status, initiator_person_id, created_at, initiated_at,
                    ended_at, ended_by, end_reason, snap_title, snap_abstract, snap_public_level, snap_author_count) VALUES
 (3, 2, 1, 'PENDING_AUTHORS', 8, '2026-11-26 09:00:00', '2026-11-26 09:00:00', NULL, NULL, NULL,
- '跨机构科研数据可信共享机制研究', '（快照见论文 V1）', 'PROJECT', 2);
+ '跨机构科研数据可信共享机制研究', '论文摘要占位文字', 'PROJECT', 2);
 
 INSERT INTO batch_author (batch_id, person_id, author_order, is_corresponding, author_type, affiliation) VALUES
 (1, 1, 1, 1, 'INTERNAL', '智能计算研究所'),
