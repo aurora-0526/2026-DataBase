@@ -174,6 +174,14 @@ def run():
     c.contains("管理员直接提交作者名单被拒绝", body, "你没有维护该论文作者名单的权限")
     c.eq("作者名单没有变化", one("SELECT COUNT(*) AS n FROM paper_author WHERE paper_id=1")["n"], author_rows)
 
+    # 管理员只审核已冻结的内容：材料版本只看得到、下载得到冻结进批次的（含已结束的历史批次）
+    page = admin.get("/papers/1?tab=materials")[1]
+    c.contains("管理员看得到冻结进批次的材料", page, "rawdata_medical_image_V1.zip")
+    c.ok("管理员看不到没有冻结进批次的工作材料", "rawdata_medical_image_V2.zip" not in page)
+    c.status("管理员下载冻结进批次的版本", admin.get("/download/4")[0], 200)
+    c.status("管理员下载没有冻结进批次的版本被拒绝", admin.get("/download/5")[0], 403)
+    c.status("负责人下载没有冻结进批次的版本不受影响", owner.get("/download/5")[0], 200)
+
     # ---------------------------------------------------------------- 实验登记与追溯
     c.status("追溯页访问不存在的论文返回 404", owner.get("/trace?paper_id=999")[0], 404)
     c.eq("演示数据的追溯图中标签不压住节点", _labels_on_nodes(owner.get("/trace?paper_id=1")[1]), [])

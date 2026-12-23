@@ -2,7 +2,9 @@
 """统一访问策略：论文、批次、材料版本的查看与下载使用同一套判断。
 
 规则要点：
-- 本所管理员、论文负责人、授权维护成员始终可访问；
+- 论文负责人、授权维护成员始终可访问；
+- 本所管理员能看本所全部论文，但只负责审核：材料版本只能查看、下载冻结进批次的，
+  看不到尚未冻结的工作材料；
 - 批次作者只能访问其所属批次的冻结材料；
 - 材料版本的生效公开级别：已归档版本取最近一次收录它的获批批次快照级别，
   未归档版本取论文当前的 public_level；
@@ -98,6 +100,21 @@ def _is_batch_author_for_version(version_id, paper_id, person_id):
     ) is not None
 
 
+def _version_frozen_in_batch(version_id, paper_id):
+    """该版本是否被本论文的某个批次冻结收录，已结束的历史批次也算。"""
+    return query(
+        """
+        SELECT 1
+        FROM batch_material bm
+        JOIN batch b USING(batch_id)
+        WHERE bm.version_id = %s AND b.paper_id = %s
+        LIMIT 1
+        """,
+        (version_id, paper_id),
+        one=True,
+    ) is not None
+
+
 def _internal_active_same_institute(institute_id):
     user = _user()
     return (
@@ -176,11 +193,13 @@ def can_view_version(version_id, scope=None):
     if scope and user:
         me = user["person_id"]
         same = scope["institute_id"] == user["institute_id"]
-        if (same and has_role("ADMIN")) or scope["owner_person_id"] == me \
-                or is_maintainer(scope["paper_id"]):
+        if scope["owner_person_id"] == me or is_maintainer(scope["paper_id"]):
             allowed = True
         elif _is_batch_author_for_version(version_id, scope["paper_id"], me):
             allowed = True
+        elif same and has_role("ADMIN"):
+            # 管理员只审核已冻结的内容：看得到冻结进批次的版本，看不到尚未冻结的工作材料
+            allowed = _version_frozen_in_batch(version_id, scope["paper_id"])
         else:
             level = scope["public_level"]
             if level == "PUBLIC":
