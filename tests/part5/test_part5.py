@@ -57,6 +57,24 @@ def run():
          page.count('type="checkbox" name="version_ids"') >= 2 and "multiple" not in page)
     c.contains("审批框写明有效期输入框的含义", admin.get("/sharing")[1], "授权有效期")
 
+    # ---------------------------------------------------------------- 能申请哪些材料
+    # 可以申请的版本：未公开、本人按其他规则看不到、属于本所论文、没有有效授权也没有待审批的申请
+    c.ok("刘洋的清单列出他看不到的未公开版本", all('value="%d"' % v in page for v in (1, 2, 4, 6, 7, 8)))
+    c.ok("清单不列已公开的版本、已有有效授权的版本和已有待审批申请的版本",
+         all('value="%d"' % v not in page for v in (3, 5, 11)))
+    owner_page = owner.get("/sharing")[1]
+    c.ok("负责人能看到本所全部未公开材料，清单为空并说明原因",
+         'name="version_ids"' not in owner_page and "没有需要申请的材料版本" in owner_page)
+    before_block = one("SELECT COUNT(*) AS n FROM access_request")["n"]
+    for name, vid, why in (("已公开的版本", "11", "已公开或你已有访问权限"),
+                           ("已有有效授权的版本", "3", "你已有有效授权"),
+                           ("已有待审批申请的版本", "5", "已有待审批的申请"),
+                           ("外所论文的版本", "9", "不属于本研究所的论文")):
+        c.contains("绕过页面提交%s被拒绝" % name,
+                   reader.post("/sharing/apply", {"version_ids": vid, "reason": "绕过页面提交的申请"})[1],
+                   "申请未提交：版本 #%s %s" % (vid, why))
+    c.eq("被拒绝的申请都没有写入", one("SELECT COUNT(*) AS n FROM access_request")["n"], before_block)
+
     # ---------------------------------------------------------------- 共享申请的输入边界
     before = one("SELECT COUNT(*) AS n FROM access_request")["n"]
     st, body = reader.post("/sharing/apply", [

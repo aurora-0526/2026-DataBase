@@ -10,7 +10,9 @@
   未归档版本取论文当前的 public_level；
 - PUBLIC 对所有登录用户开放，INSTITUTE 仅对本所在职内部成员开放，
   PROJECT 对当前论文作者开放，CUSTOM 仅对按版本批准且未过期的授权开放；
-- 按版本授权只针对具体 version_id，不扩展到论文详情、其他材料或新增版本。
+- 按版本授权只针对具体 version_id，不扩展到论文详情、其他材料或新增版本；
+- 能申请的版本：本人所属研究所论文里未公开、且本人按其他规则看不到的版本，
+  已有有效授权或已有待审批申请的不再列出；页面清单与提交校验用同一条规则。
 """
 from flask import g
 
@@ -181,6 +183,30 @@ def can_view_paper(paper):
     return False
 
 
+def _access_by_rules(version_id, scope):
+    """按身份、批次关系与公开级别判断能否查看该版本；不含“指定人员”的按版本授权。"""
+    user = _user()
+    if not scope or not user:
+        return False
+    me = user["person_id"]
+    same = scope["institute_id"] == user["institute_id"]
+    if scope["owner_person_id"] == me or is_maintainer(scope["paper_id"]):
+        return True
+    if _is_batch_author_for_version(version_id, scope["paper_id"], me):
+        return True
+    if same and has_role("ADMIN"):
+        # 管理员只审核已冻结的内容：看得到冻结进批次的版本，看不到尚未冻结的工作材料
+        return _version_frozen_in_batch(version_id, scope["paper_id"])
+    level = scope["public_level"]
+    if level == "PUBLIC":
+        return True
+    if level == "INSTITUTE":
+        return _internal_active_same_institute(scope["institute_id"])
+    if level == "PROJECT":
+        return _is_current_author(scope["paper_id"], me)
+    return False
+
+
 def can_view_version(version_id, scope=None):
     """单个材料版本是否可查看，同时用于下载鉴权与页面过滤。"""
     cache = _cache()["view"]
@@ -189,29 +215,50 @@ def can_view_version(version_id, scope=None):
     if scope is None:
         scope = version_scope(version_id)
     user = _user()
-    allowed = False
-    if scope and user:
-        me = user["person_id"]
-        same = scope["institute_id"] == user["institute_id"]
-        if scope["owner_person_id"] == me or is_maintainer(scope["paper_id"]):
-            allowed = True
-        elif _is_batch_author_for_version(version_id, scope["paper_id"], me):
-            allowed = True
-        elif same and has_role("ADMIN"):
-            # 管理员只审核已冻结的内容：看得到冻结进批次的版本，看不到尚未冻结的工作材料
-            allowed = _version_frozen_in_batch(version_id, scope["paper_id"])
-        else:
-            level = scope["public_level"]
-            if level == "PUBLIC":
-                allowed = True
-            elif level == "INSTITUTE":
-                allowed = _internal_active_same_institute(scope["institute_id"])
-            elif level == "PROJECT":
-                allowed = _is_current_author(scope["paper_id"], me)
-            if not allowed:
-                allowed = grant_info(version_id, me) is not None
+    allowed = bool(user) and (
+        _access_by_rules(version_id, scope)
+        or grant_info(version_id, user["person_id"]) is not None
+    )
     cache[version_id] = allowed
     return allowed
+
+
+def request_blocker(version_id, scope):
+    """当前账号此刻不能对该版本发起共享申请的原因；可以申请时返回 None。
+
+    可以申请的是任务书第 188 行所说的版本：未公开，且申请人按其他规则看不到。
+    此外它必须属于申请人所属研究所的论文，申请人没有它的有效授权，也没有待审批的申请。
+    """
+    user = _user()
+    if not scope or not user:
+        return "不存在"
+    if scope["institute_id"] != user["institute_id"]:
+        return "不属于本研究所的论文"
+    if scope["public_level"] == "PUBLIC" or _access_by_rules(version_id, scope):
+        return "已公开或你已有访问权限，无需申请"
+    if grant_info(version_id, user["person_id"]) is not None:
+        return "你已有有效授权，无需再次申请"
+    pending = query(
+        """
+        SELECT 1
+        FROM access_request_item ari
+        JOIN access_request ar USING(request_id)
+        WHERE ari.version_id = %s AND ar.applicant_person_id = %s AND ar.status = 'PENDING'
+        LIMIT 1
+        """,
+        (version_id, user["person_id"]),
+        one=True,
+    )
+    if pending is not None:
+        return "已有待审批的申请，请等待审批结果"
+    return None
+
+
+def can_request_version(version_id, scope=None):
+    """共享申请清单用它决定列不列出某个版本；与提交申请时的校验是同一条规则。"""
+    if scope is None:
+        scope = version_scope(version_id)
+    return request_blocker(version_id, scope) is None
 
 
 def can_download_version(version_id, scope=None):

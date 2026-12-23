@@ -18,8 +18,10 @@ from flask import (
 
 from .db import BusinessError, execute, query, retry_on_deadlock, tx
 from .access import (
+    can_request_version,
     can_view_version,
     grant_info,
+    request_blocker,
     version_scope,
 )
 from .security import has_role, login_required
@@ -128,6 +130,8 @@ def index():
         """,
         (g.user["institute_id"],),
     )
+    # 清单只列本人现在可以申请的版本：未公开、按其他规则看不到、没有有效授权也没有待审批的申请
+    versions = [v for v in versions if can_request_version(v["version_id"])]
     # 申请清单按论文分组，页面上每篇论文下面列出它的各个版本供勾选
     catalog = []
     for v in versions:
@@ -197,6 +201,16 @@ def apply():
         flash("一次申请只能针对同一篇论文的材料版本。", "error")
         return redirect(url_for("sharing.index"))
     paper_id = paper_ids.pop()
+
+    # 页面清单与这里是同一条规则：手工构造的请求也会被拦住，并说明是哪个版本因为什么不能申请。
+    blocked = []
+    for vid, scope in zip(version_ids, scopes):
+        why = request_blocker(vid, scope)
+        if why:
+            blocked.append("版本 #%d %s" % (vid, why))
+    if blocked:
+        flash("申请未提交：" + "；".join(blocked), "error")
+        return redirect(url_for("sharing.index"))
 
     # 申请与明细写入同一事务，不会留下没有明细的申请。
     with tx() as db, db.cursor() as cur:

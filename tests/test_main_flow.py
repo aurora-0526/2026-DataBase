@@ -144,6 +144,9 @@ def run():
          all(str(v["version_id"]) in body for v in old_snapshot) if old_snapshot else False)
 
     # ---------------------------------------------------------------- 步骤 6
+    # 演示数据里刘洋对原始数据 V2 已有一条待审批的申请（申请 #2）；同一版本不能重复申请，
+    # 先由管理员驳回这条遗留申请，再完整走一遍申请、审批、下载、撤销。
+    admin.post("/sharing/2/reject", {"comment": "演示前先处理遗留的待审批申请"})
     st, body = data_user.post("/sharing/apply", {"version_ids": "5",
                                                  "reason": "复现论文图 3 需要标注修正后的原始数据"})
     c.contains("步骤6 数据使用者申请未公开的数据版本", body, "申请已提交")
