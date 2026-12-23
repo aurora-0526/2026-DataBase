@@ -249,4 +249,21 @@ def run():
     login("zhaoyiming").post("/batches/2/confirm")
     c.ok("作者确认后视图的最近更新时间随之更新", last_activity(1) >= started,
          actual=last_activity(1))
+
+    # ---------------------------------------------------------------- 不能审批自己的提交
+    # 共享申请：管理员提交的申请，本人不能批准或驳回
+    admin.post("/sharing/apply", {"version_ids": "5", "reason": "管理员本人申请尚未冻结的原始数据"})
+    own_request = one("SELECT MAX(request_id) AS id FROM access_request")["id"]
+    page = admin.get("/sharing")[1]
+    c.contains("管理员本人的申请在待审批里注明不能自批", page, "这是你本人提交的申请，需由本所另一位管理员审批")
+    c.ok("管理员本人的申请不显示同意与驳回按钮",
+         'action="/sharing/%d/approve"' % own_request not in page
+         and 'action="/sharing/%d/reject"' % own_request not in page)
+    c.contains("管理员直接批准本人的申请被拒绝",
+               admin.post("/sharing/%d/approve" % own_request, {"days": "7"})[1], "不能审批本人提交的共享申请")
+    c.contains("管理员直接驳回本人的申请被拒绝",
+               admin.post("/sharing/%d/reject" % own_request, {"comment": "自己驳回自己的申请"})[1],
+               "不能审批本人提交的共享申请")
+    c.eq("本人的申请仍停在待审批",
+         one("SELECT status FROM access_request WHERE request_id=%s", (own_request,))["status"], "PENDING")
     return c.rows

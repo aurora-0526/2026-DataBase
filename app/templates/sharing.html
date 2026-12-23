@@ -128,6 +128,9 @@
           <span class="small muted">{{ r.created_at }}</span>
         </div>
         <p class="small muted" style="margin:8px 0"><b>理由：</b>{{ r.reason }}</p>
+        {% if r.applicant_person_id == g.user.person_id %}
+        <div class="banner blue">这是你本人提交的申请，需由本所另一位管理员审批。</div>
+        {% else %}
         <div class="row">
           <form method="post" action="{{ url_for('sharing.approve', request_id=r.request_id) }}" class="row">
             <label class="small muted" for="days-{{ r.request_id }}">授权有效期</label>
@@ -141,6 +144,7 @@
             <button class="btn btn-danger btn-sm" type="submit">驳回</button>
           </form>
         </div>
+        {% endif %}
       </div>
     </div>
     {% else %}

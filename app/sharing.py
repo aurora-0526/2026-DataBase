@@ -51,6 +51,14 @@ def _lock_request(cur, request_id, status, missing_message):
         raise BusinessError(missing_message)
 
 
+def _reject_own(cur, request_id):
+    """申请人本人不能处理自己的申请：批准与驳回都要由本所另一位管理员完成。"""
+    cur.execute("SELECT applicant_person_id FROM access_request WHERE request_id = %s", (request_id,))
+    row = cur.fetchone()
+    if row and row["applicant_person_id"] == g.user["person_id"]:
+        raise BusinessError("不能审批本人提交的共享申请，需由本所另一位管理员处理。")
+
+
 @bp.route("/sharing")
 @login_required
 def index():
@@ -211,6 +219,7 @@ def _approve(request_id, days):
     """批准待审批的申请：结论、获准范围与审计日志写入同一事务；返回写入的有效期。"""
     with tx() as db, db.cursor() as cur:
         _lock_request(cur, request_id, "PENDING", "申请不存在或已处理。")
+        _reject_own(cur, request_id)
         cur.execute(
             """UPDATE access_request SET status='APPROVED', reviewer_person_id=%s, reviewed_at=NOW()
                WHERE request_id=%s""",
@@ -239,6 +248,7 @@ def _reject(request_id, comment):
     """驳回待审批的申请：结论、理由与审计日志写入同一事务。"""
     with tx() as db, db.cursor() as cur:
         _lock_request(cur, request_id, "PENDING", "申请不存在或已处理。")
+        _reject_own(cur, request_id)
         cur.execute(
             """UPDATE access_request SET status='REJECTED', reviewer_person_id=%s,
                                          reviewed_at=NOW(), comment=%s
