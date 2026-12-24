@@ -70,10 +70,19 @@ def new_experiment(paper_id):
         return [v for v in versions if v["material_type"] == kind]
 
     def _render(values=None, status=200):
+        # 每个任务带上它最近一次运行的参数与软硬件环境：追加运行时把它们作为默认值带出
+        tasks = query(
+            """SELECT t.task_id, t.purpose, r.params_text, r.hw_env, r.sw_env
+               FROM experiment_task t
+               LEFT JOIN experiment_run r ON r.run_id = (
+                   SELECT r2.run_id FROM experiment_run r2
+                   WHERE r2.task_id = t.task_id ORDER BY r2.run_no DESC LIMIT 1)
+               WHERE t.paper_id=%s ORDER BY t.task_id""",
+            (paper_id,),
+        )
         return render_template(
             "experiment_new.html", paper=paper, versions=versions, values=values or {},
-            tasks=query("SELECT task_id,purpose FROM experiment_task WHERE paper_id=%s ORDER BY task_id",
-                        (paper_id,)),
+            tasks=tasks,
             code_versions=_options("CODE"), data_versions=_options("RAW_DATA"),
             config_versions=_options("CONFIG"), log_versions=_options("LOG"),
             result_versions=_options("RESULT"), run_statuses=RUN_STATUSES,

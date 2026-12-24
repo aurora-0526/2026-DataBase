@@ -19,10 +19,11 @@
     <form method="post" action="{{ url_for('experiments.new_experiment', paper_id=paper.paper_id) }}">
       <div class="field">
         <label for="task_id">所属任务 *</label>
-        <select class="select" id="task_id" name="task_id" onchange="syncTaskFields()">
+        <select class="select" id="task_id" name="task_id" onchange="syncTaskFields();syncPrefill()">
           <option value="">新建实验任务</option>
           {% for t in tasks %}
-          <option value="{{ t.task_id }}"{% if values.get('task_id') == t.task_id|string %} selected{% endif %}>任务 #{{ t.task_id }} · {{ t.purpose }}（追加运行）</option>
+          <option value="{{ t.task_id }}"{% if values.get('task_id') == t.task_id|string %} selected{% endif %}
+                  data-params="{{ t.params_text or '' }}" data-hw="{{ t.hw_env or '' }}" data-sw="{{ t.sw_env or '' }}">任务 #{{ t.task_id }} · {{ t.purpose }}（追加运行）</option>
           {% endfor %}
         </select>
       </div>
@@ -159,7 +160,21 @@
     box.hidden = chosen;
     box.querySelectorAll('input, textarea').forEach(function (el) { el.disabled = chosen; });
   }
-  document.getElementById('task_id').addEventListener('change', syncTaskFields);
+  // 追加运行时，把该任务最近一次运行的参数与软硬件环境带进来当默认值：
+  // 用户自己改过的内容不覆盖；切回“新建实验任务”时，把带进来的内容清掉。
+  var prefilled = {};
+  function syncPrefill() {
+    var select = document.getElementById('task_id');
+    var option = select.options[select.selectedIndex];
+    [['params_text', 'params'], ['hw_env', 'hw'], ['sw_env', 'sw']].forEach(function (pair) {
+      var input = document.getElementById(pair[0]);
+      if (input.value !== '' && input.value !== prefilled[pair[0]]) { return; }
+      prefilled[pair[0]] = option ? (option.dataset[pair[1]] || '') : '';
+      input.value = prefilled[pair[0]];
+    });
+  }
+  document.getElementById('task_id').addEventListener('change', syncPrefill);
   syncTaskFields();
+  syncPrefill();
 </script>
 {% endblock %}

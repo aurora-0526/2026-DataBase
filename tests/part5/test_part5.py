@@ -249,6 +249,15 @@ def run():
     c.ok("登记表单不再提供运行中状态", "运行中" not in form and "RUNNING" not in form)
     c.contains("图表编号的提示说明它便于后续引用", form, "填写可能与此结果关联的论文图表编号，便于后续引用")
     c.ok("结论说明仍可在登记时填写", 'name="conclusion"' in form)
+
+    # 追加运行时带出该任务最近一次运行的参数与软硬件环境，作为默认值
+    last_run = one("SELECT params_text, hw_env, sw_env FROM experiment_run "
+                   "WHERE task_id=1 ORDER BY run_no DESC LIMIT 1")
+    form = owner.get("/papers/1/experiments/new?task_id=1")[1]
+    for name, column, attr in (("运行参数", "params_text", "params"), ("硬件环境", "hw_env", "hw"),
+                               ("软件环境", "sw_env", "sw")):
+        c.contains("追加运行的选项带着该任务最近一次运行的" + name, form,
+                   'data-%s="%s"' % (attr, last_run[column]))
     trace = owner.get("/trace?paper_id=1")[1]
     c.eq("长文件名、长参数与长环境下标签仍不压住节点", _labels_on_nodes(trace), [])
     node_lines = re.findall(r'<text x="[\d.]+" y="[\d.]+" font-size="11"[^>]*>(.*?)</text>', trace)
