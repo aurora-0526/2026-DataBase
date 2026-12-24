@@ -7,6 +7,7 @@ USE paper_hj;
 
 -- 汇交总览：每篇论文一行，取最近一轮批次
 -- last_activity_at 取发起、结束、审核结论与最近一次确认类操作（确认/撤回/异议，见只增的 confirmation_log）中最晚者
+-- 论文列表页（/papers）直接读取本视图：最近一轮批次与确认进度的口径只在视图里定义一次
 CREATE OR REPLACE VIEW v_handover_overview AS
 SELECT
     p.paper_id,

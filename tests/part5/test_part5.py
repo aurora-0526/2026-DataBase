@@ -33,6 +33,69 @@ def _review_refused(batch_id, person_id):
         conn.close()
 
 
+# 论文列表改读汇交总览视图之前的查询，原样留在这里，作为与现行查询比对的基准。
+LEGACY_PAPER_LIST_SQL = """
+    SELECT p.*, o.name AS owner_name, i.name AS institute_name,
+           b.batch_id, b.round_no, b.status AS batch_status, b.initiated_at, b.ended_at,
+           (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
+           (SELECT COUNT(*) FROM confirmation c
+             WHERE c.batch_id = b.batch_id AND c.status = 'CONFIRMED') AS confirmed_cnt
+    FROM paper p
+    JOIN person o ON o.person_id = p.owner_person_id
+    JOIN institute i ON i.institute_id = p.institute_id
+    LEFT JOIN batch b ON b.paper_id = p.paper_id
+        AND b.round_no = (SELECT MAX(b2.round_no) FROM batch b2 WHERE b2.paper_id = p.paper_id)
+    WHERE 1 = 1
+"""
+
+
+def _compare_paper_lists():
+    """在全部筛选组合下，把现行的论文列表查询与原先的查询逐行逐字段比对。
+
+    返回（比较次数, 是否全部相同, 第一处差异）。
+    """
+    from app import create_app, services
+
+    def legacy(owner_id, author_id, batch_status, keyword):
+        sql, args = LEGACY_PAPER_LIST_SQL, []
+        if owner_id:
+            sql += " AND p.owner_person_id = %s"
+            args.append(owner_id)
+        if author_id:
+            sql += (" AND EXISTS (SELECT 1 FROM paper_author pa"
+                    " WHERE pa.paper_id = p.paper_id AND pa.person_id = %s)")
+            args.append(author_id)
+        if batch_status:
+            if batch_status == "NONE":
+                sql += " AND b.batch_id IS NULL"
+            else:
+                sql += " AND b.status = %s"
+                args.append(batch_status)
+        if keyword:
+            sql += " AND (p.title LIKE %s OR COALESCE(p.keywords, '') LIKE %s)"
+            args.extend(["%%%s%%" % keyword] * 2)
+        sql += " ORDER BY p.paper_id"
+        return services.query(sql, tuple(args))
+
+    app = create_app({
+        "DB_HOST": common.ENV["host"], "DB_PORT": common.ENV["port"],
+        "DB_USER": common.ENV["user"], "DB_PASSWORD": common.ENV["password"],
+        "DB_NAME": common.DB_NAME, "UPLOAD_DIR": common.ENV["upload_dir"],
+    })
+    compared, same, first_diff = 0, True, None
+    with app.app_context():
+        for owner_id in (None, 1, 5, 8):
+            for author_id in (None, 1, 4, 6):
+                for batch_status in (None, "NONE") + tuple(services.STATUS_META):
+                    for keyword in (None, "分割"):
+                        old = legacy(owner_id, author_id, batch_status, keyword)
+                        new = services.list_papers(owner_id, author_id, batch_status, keyword)
+                        compared += 1
+                        if old != new and first_diff is None:
+                            same, first_diff = False, (owner_id, author_id, batch_status, keyword, old[:1], new[:1])
+    return compared, same, first_diff
+
+
 def _labels_on_nodes(body):
     """返回追溯图里压在节点矩形上的参数/环境标签。"""
     rects = [(float(x), float(y), float(w), float(h)) for x, y, w, h in re.findall(
@@ -51,6 +114,12 @@ def run():
     c = Checker("第五部分补充测试")
     owner, admin, outsider, reader = map(login, ("lisiyuan", "wangjianguo", "sunli", "liuyang"))
     c.ok("前置：负责人、本所管理员、外所管理员、数据使用者均可登录", all([owner, admin, outsider, reader]))
+
+    # ---------------------------------------------------------------- 论文列表读取汇交总览视图
+    # 论文列表的最近一轮批次与确认进度取自 v_handover_overview；与原查询在全部筛选组合下逐行逐字段比对
+    compared, same, diff = _compare_paper_lists()
+    c.ok("论文列表改读汇交总览视图后，在 %d 种筛选组合下与原查询逐行逐字段相同（演示数据）" % compared,
+         same, actual=diff)
 
     page = reader.get("/sharing")[1]
     c.ok("申请表单用可勾选的清单选材料版本，不再靠多选下拉框",
@@ -331,4 +400,9 @@ def run():
     c.eq("批次仍停在待管理员审核", one("SELECT status FROM batch WHERE batch_id=2")["status"], "PENDING_REVIEW")
     c.ok("批次列表对自己负责的批次不再显示“去审核”", "去审核" not in admin.get("/batches")[1])
     c.ok("看板对自己负责的批次不再显示“去审核”", "去审核" not in admin.get("/board")[1])
+
+    # 流程走完后批次状态已经变化（已提交审核等），再做一次同样的比对
+    compared, same, diff = _compare_paper_lists()
+    c.ok("论文列表改读汇交总览视图后，在 %d 种筛选组合下与原查询逐行逐字段相同（流程走完后）" % compared,
+         same, actual=diff)
     return c.rows

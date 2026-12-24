@@ -52,18 +52,17 @@ def institute_id():
 
 
 def list_papers(owner_id=None, author_id=None, batch_status=None, keyword=None):
-    """论文列表：按负责人、作者、最新汇交状态与关键字筛选，可见性在路由层统一过滤。"""
+    """论文列表：按负责人、作者、最新汇交状态与关键字筛选，可见性在路由层统一过滤。
+
+    最近一轮批次及其确认进度直接取自汇交总览视图 v_handover_overview，口径只在视图里定义一次。
+    作者数取视图里的 batch_author_total（按批次作者名单统计），与列表原先的口径一致。
+    """
     sql = """
-        SELECT p.*, o.name AS owner_name, i.name AS institute_name,
-               b.batch_id, b.round_no, b.status AS batch_status, b.initiated_at, b.ended_at,
-               (SELECT COUNT(*) FROM batch_author ba WHERE ba.batch_id = b.batch_id) AS author_total,
-               (SELECT COUNT(*) FROM confirmation c
-                 WHERE c.batch_id = b.batch_id AND c.status = 'CONFIRMED') AS confirmed_cnt
+        SELECT p.*, v.institute_name, v.owner_name,
+               v.batch_id, v.round_no, v.batch_status, v.initiated_at, v.ended_at,
+               v.batch_author_total AS author_total, v.confirmed_cnt
         FROM paper p
-        JOIN person o ON o.person_id = p.owner_person_id
-        JOIN institute i ON i.institute_id = p.institute_id
-        LEFT JOIN batch b ON b.paper_id = p.paper_id
-            AND b.round_no = (SELECT MAX(b2.round_no) FROM batch b2 WHERE b2.paper_id = p.paper_id)
+        JOIN v_handover_overview v ON v.paper_id = p.paper_id
         WHERE 1 = 1
     """
     args = []
@@ -76,9 +75,9 @@ def list_papers(owner_id=None, author_id=None, batch_status=None, keyword=None):
         args.append(author_id)
     if batch_status:
         if batch_status == "NONE":
-            sql += " AND b.batch_id IS NULL"
+            sql += " AND v.batch_id IS NULL"
         else:
-            sql += " AND b.status = %s"
+            sql += " AND v.batch_status = %s"
             args.append(batch_status)
     if keyword:
         sql += " AND (p.title LIKE %s OR COALESCE(p.keywords, '') LIKE %s)"
