@@ -34,7 +34,7 @@ from .services import (
     materials,
     paper_filter_options,
 )
-from .versions import choices, frozen_citations, frozen_manuscripts, save_selection
+from .versions import choices, frozen_manuscripts, frozen_results_for_batches, save_selection
 
 bp = Blueprint("papers", __name__)
 
@@ -136,7 +136,7 @@ def paper_detail(paper_id):
     batch = current_batch(paper_id)
     total, confirmed = counts(batch["batch_id"]) if batch else (0, 0)
     citation_options = None
-    citation_editable, citation_locked = [], []
+    citation_editable = []
     if tab == "citations":
         try:
             citation_options = choices(paper_id, request.args.get("paper_version_id", type=int))
@@ -145,10 +145,7 @@ def paper_detail(paper_id):
             citation_options = choices(paper_id)
         citation_options = filter_citation_options(citation_options)
         # 图表引用随稿件版本冻结：被批次冻结过的稿件只读，还没有被冻结的稿件才能登记引用
-        locked_rows = frozen_citations(paper_id)
-        locked_ids = {row["version_id"] for row in locked_rows}
-        citation_locked = [row for row in locked_rows
-                           if can_view_version(row["version_id"]) and can_view_version(row["result_version_id"])]
+        locked_ids = frozen_manuscripts(paper_id)
         if citation_options:
             citation_editable = [v for v in citation_options["papers"] if v["version_id"] not in locked_ids]
             editable_ids = {v["version_id"] for v in citation_editable}
@@ -169,10 +166,18 @@ def paper_detail(paper_id):
     material_rows = filter_material_rows(all_material_rows)
     experiments = filter_experiments(experiments_of(paper_id))
     paper_batches = []
-    if tab == "batches":
+    if tab in ("batches", "citations"):
         paper_batches = list_batches(
             g.user["person_id"], g.user["institute_id"], _is_admin(), paper_id
         )
+    if tab == "citations":
+        # 与批次详情使用相同的访问范围，不能根据可编辑稿件推断历史批次。
+        by_id = {b["batch_id"]: b for b in paper_batches}
+        for b in paper_batches:
+            b["citations"] = []
+        for row in frozen_results_for_batches(list(by_id)):
+            if can_view_version(row["paper_version_id"]) and can_view_version(row["result_version_id"]):
+                by_id[row["batch_id"]]["citations"].append(row)
     frozen_material_ids = set()
     author_pending = False
     citation_pending = None
@@ -266,7 +271,6 @@ def paper_detail(paper_id):
         current_authors=current_authors,
         citation_options=citation_options,
         citation_editable=citation_editable,
-        citation_locked=citation_locked,
         material_rows=material_rows,
         material_list=query(
             "SELECT material_id, material_type, name FROM material WHERE paper_id = %s ORDER BY material_id",

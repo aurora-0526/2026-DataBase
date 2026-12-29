@@ -27,26 +27,6 @@ def frozen_manuscripts(paper_id):
            WHERE m.paper_id = %s AND LEFT(m.material_type, 6) = 'PAPER_'""", (paper_id,))}
 
 
-def frozen_citations(paper_id):
-    """已被批次冻结的各版稿件及其图表引用，供稿件引用页只读展示。"""
-    return query(
-        """SELECT mv.version_id, mv.version_no, mv.file_name AS manuscript, x.result_id,
-                  x.figure_no, x.conclusion, er.metric_value, er.result_version_id,
-                  rv.file_name AS result_file, rv.version_no AS result_version_no,
-                  (SELECT MAX(b.batch_id) FROM batch_material bm JOIN batch b USING(batch_id)
-                    WHERE bm.version_id = mv.version_id) AS batch_id
-           FROM paper_version_result x
-           JOIN material_version mv ON mv.version_id = x.paper_version_id
-           JOIN material m ON m.material_id = mv.material_id
-           JOIN experiment_result er ON er.result_id = x.result_id
-           JOIN material_version rv ON rv.version_id = er.result_version_id
-           WHERE m.paper_id = %s
-             AND EXISTS (SELECT 1 FROM batch_material bm WHERE bm.version_id = mv.version_id)
-           ORDER BY mv.version_no, x.result_id""",
-        (paper_id,),
-    )
-
-
 def choices(paper_id, manuscript=None):
     versions = [v for v in materials(paper_id) if v["version_id"]]
     papers = sorted((v for v in versions if v["material_type"].startswith("PAPER_")),
@@ -195,6 +175,13 @@ def save_selection(paper_id, person_id, form):
 
 def frozen_results(batch_id):
     """本批次冻结的结果及其所属运行；带上任务目的与任务内序号，快照里能看出运行属于哪个任务。"""
+    return frozen_results_for_batches([batch_id])
+
+
+def frozen_results_for_batches(batch_ids):
+    """一次读取可见批次的引用快照，同一稿件在各轮分别保留。"""
+    if not batch_ids:
+        return []
     return query("""SELECT x.*,br.run_id,br.params_snap,br.env_snap,r.run_no,t.purpose,
                     r.code_version_id,r.data_version_id,r.config_version_id,r.log_version_id,
                     er.result_version_id,er.metric_value,
@@ -205,4 +192,4 @@ def frozen_results(batch_id):
                     JOIN experiment_task t ON t.task_id=r.task_id
                     JOIN material_version v ON v.version_id=er.result_version_id
                     JOIN material_version pv ON pv.version_id=x.paper_version_id
-                    WHERE x.batch_id=%s ORDER BY br.run_id,x.result_id""", (batch_id,))
+                    WHERE x.batch_id IN %s ORDER BY x.batch_id,br.run_id,x.result_id""", (tuple(batch_ids),))

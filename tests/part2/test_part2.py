@@ -251,6 +251,13 @@ def run():
     body = owner.get("/papers/1?tab=citations")[1]
     c.contains("各版稿件都已冻结时，引用页提示先上传新版论文稿", body, "现有论文稿都已被汇交批次冻结")
     c.contains("引用页只读列出已冻结稿件的图号", body, "论文图 3")
+    current, _, history = body.partition("历史批次引用详情")
+    c.ok("当前批次直接展示第 2 轮的引用与指标",
+         "当前批次引用详情" in current and "第 2 轮 · 批次 #2" in current
+         and "论文图 3" in current and "Dice 0.8712" in current)
+    c.ok("历史批次折叠展示第 1 轮的引用",
+         '<details class="card">' in history and "第 1 轮 · 批次 #1" in history
+         and "论文图 3" in history and "批次 #2" not in history)
     c.ok("引用页不再出现暂存修改标签", "暂存修改" not in body)
     body = owner.get("/papers/1?tab=citations&paper_version_id=2")[1]
     c.ok("在网址里手工指定已冻结的稿件，也拿不到可编辑的引用表单",
