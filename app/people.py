@@ -162,7 +162,7 @@ def new_person():
     roles = query("SELECT * FROM role ORDER BY role_id")
 
     if request.method == "GET":
-        return render_template("people_new.html", roles=roles)
+        return render_template("people_new.html", roles=roles, selected_role_ids=[])
 
     form = {
         "name": (request.form.get("name") or "").strip(),
@@ -174,6 +174,12 @@ def new_person():
         "login_name": (request.form.get("login_name") or "").strip(),
         "password": request.form.get("password") or "123456",
     }
+    role_ids = sorted({
+        int(role_id)
+        for role_id in request.form.getlist("role_ids")
+        if str(role_id).isdigit()
+    })
+    valid_role_ids = {r["role_id"] for r in roles}
     errors = []
     if not form["name"]:
         errors.append("姓名不能为空。")
@@ -183,6 +189,10 @@ def new_person():
         errors.append("登录名不能为空。")
     if form["person_type"] not in ("INTERNAL", "EXTERNAL"):
         errors.append("人员类别不合法。")
+    if not role_ids:
+        errors.append("请至少选择一个角色。")
+    elif any(role_id not in valid_role_ids for role_id in role_ids):
+        errors.append("包含不存在的角色，请重新选择。")
     if query("SELECT 1 FROM account WHERE login_name = %s", (form["login_name"],), one=True):
         errors.append("登录名已被占用。")
     if query(
@@ -194,10 +204,10 @@ def new_person():
     if errors:
         for message in errors:
             flash(message, "error")
-        return render_template("people_new.html", roles=roles, form=form)
+        return render_template("people_new.html", roles=roles, form=form,
+                               selected_role_ids=role_ids)
 
     password_hash = generate_password_hash(form["password"])
-    role_ids = [int(r) for r in request.form.getlist("role_ids") if str(r).isdigit()]
     _create_person_with_account(
         g.user["institute_id"], form, role_ids, g.user["person_id"], password_hash
     )
@@ -476,6 +486,13 @@ def update_roles(person_id):
         for code in request.form.getlist("role_ids")
         if str(code).isdigit()
     }
+    if not wanted:
+        flash("该账号至少保留一个角色；如不再使用，请先停用账号。", "error")
+        return redirect(url_for("people.index"))
+    valid_role_ids = {r["role_id"] for r in query("SELECT role_id FROM role")}
+    if any(role_id not in valid_role_ids for role_id in wanted):
+        flash("包含不存在的角色，请重新选择。", "error")
+        return redirect(url_for("people.index"))
     _apply_role_changes(account["account_id"], wanted, g.user["person_id"])
     flash("角色已更新，变更记录已保留。", "success")
     return redirect(url_for("people.index"))
