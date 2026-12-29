@@ -71,6 +71,9 @@ def run():
     owner.post("/papers/1/experiments/new", form)
     second = one("SELECT result_id,run_id FROM experiment_result WHERE result_version_id=%s", (result_version,))
     result_id = second["result_id"]
+    # 图表编号属于“这一版稿件引用了这项结果”，在稿件引用页登记；登记时即使带上也不写入
+    c.ok("登记时的图表编号不再写入结果",
+         one("SELECT figure_no FROM experiment_result WHERE result_id=%s", (result_id,))["figure_no"] is None)
     # 追加到同一任务：日志版本同为必填，不能再留空
     owner.post("/papers/1/experiments/new", dict(form, task_id=1, result_version_id=""))
     c.eq("同一任务追加运行", one("SELECT MAX(run_no) n FROM experiment_run WHERE task_id=1")["n"], 2)
@@ -85,11 +88,22 @@ def run():
 
     url = "/papers/1/new-batch"
     c.contains("可查看稿件核对页", owner.get(url)[1], "comparison.csv")
-    selection = {"paper_version_id": 2, "result_id": [1, result_id], "figure_1": "图 5",
+    # 稿件 V1、V2 已被前面的批次冻结，图表引用随稿件版本定下来，不能再改；
+    # 手工构造请求去改也会被拒绝，上传新版论文稿之后才能登记新的引用
+    frozen_figure = one("SELECT figure_no FROM paper_version_result WHERE paper_version_id=2 AND result_id=1")["figure_no"]
+    body = owner.post(url, {"paper_version_id": 2, "result_id": 1, "figure_1": "图 7",
+                            "conclusion_1": "想改已冻结稿件的引用", "action": "save"})[1]
+    c.contains("已被批次冻结的稿件不能改引用", body, "已被汇交批次")
+    c.eq("被拒绝后冻结稿件的引用不变",
+         one("SELECT figure_no FROM paper_version_result WHERE paper_version_id=2 AND result_id=1")["figure_no"],
+         frozen_figure)
+    upload(owner, 1, "P-2026-001_论文稿_V3.pdf", b"%PDF-1.4 demo v3")
+    manuscript = one("SELECT MAX(version_id) AS v FROM material_version WHERE material_id=1")["v"]
+    selection = {"paper_version_id": manuscript, "result_id": [1, result_id], "figure_1": "图 5",
                  "conclusion_1": "修改稿结论", "env_1": "Ubuntu / CUDA 12.1 / RTX 4090"}
     owner.post(url, dict(selection, action="save"))
-    c.contains("同稿件引用可回读", owner.get(url+"?paper_version_id=2")[1], "图 5")
-    c.ok("另一份稿件的图号独立", "图 5" not in owner.get(url+"?paper_version_id=1")[1])
+    c.contains("同稿件引用可回读", owner.get(url + "?paper_version_id=%d" % manuscript)[1], "图 5")
+    c.ok("另一份稿件的图号独立", "图 5" not in owner.get(url + "?paper_version_id=1")[1])
     owner.post("/batches/2/withdraw", {"reason": "准备新一轮汇交"})
     for key, val in [("paper_version_id", 9), ("result_id", 9000), ("extra_id", 10), ("params_1", " ")]:
         owner.post(url, dict(selection, **{key: val}))
@@ -106,8 +120,9 @@ def run():
         (bid,))], [4, 5])
     c.eq("保留外部身份", one("SELECT author_type FROM batch_author WHERE batch_id=%s AND person_id=4",
                           (bid,))["author_type"], "EXTERNAL")
-    owner.post(url, dict(selection, action="save", figure_1="图 7"))
-    c.contains("当前引用改动不影响已冻结图号", owner.get("/batches/%d/confirm" % bid)[1], "图 5")
+    body = owner.post(url, dict(selection, action="save", figure_1="图 7"))[1]
+    c.contains("稿件被本轮冻结后不能再改引用", body, "已被汇交批次")
+    c.contains("冻结批次的图号不受影响", owner.get("/batches/%d/confirm" % bid)[1], "图 5")
     c.contains("退回前稿件仍引用原图", owner.get("/batches/2/confirm")[1], "论文图 3")
     owner.post("/papers/1/authors", {"person_id": 1, "author_order": 1})
     c.status("外部作者离开当前名单仍能读取本轮材料", author.get("/download/4")[0])
@@ -121,7 +136,12 @@ def run():
     c.eq("完整快照成功归档", one("SELECT batch_id FROM archive WHERE batch_id=%s", (bid,))["batch_id"], bid)
     execute_sql("UPDATE paper SET public_level='PUBLIC' WHERE paper_id=1")
     c.status("调整当前公开范围不扩大历史档案权限", reader.get("/download/4")[0], 403)
-    owner.post(url, dict(selection, result_id=1))
+    body = owner.post(url, dict(selection, result_id=1))[1]
+    c.contains("归档后稿件已冻结，改动引用再发起被拒", body, "已被汇交批次")
+    c.eq("被拒绝的发起不新增批次", one("SELECT COUNT(*) n FROM batch WHERE paper_id=1")["n"], 3)
+    st, body = owner.post(url, selection)
+    c.contains("引用不变时可以沿用已冻结的稿件发起新一轮", body, "已冻结本轮内容")
+    c.eq("沿用冻结稿件发起的是新一轮", one("SELECT COUNT(*) n FROM batch WHERE paper_id=1")["n"], 4)
     c.contains("新批次不替换历史图号", owner.get("/batches/%d/confirm" % bid)[1], "图 5")
     c.eq("新批次不改变已有档案", one("SELECT batch_id FROM archive WHERE paper_id=1")["batch_id"], bid)
     # 直接构造缺少科研材料的已确认批次，验证存储过程独立校验。

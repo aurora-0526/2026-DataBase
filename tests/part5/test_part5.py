@@ -312,11 +312,12 @@ def run():
         "hw_env": "NVIDIA RTX 4090 / Intel Xeon 8358 / 128 GB 内存 / " * 6,
         "sw_env": "Ubuntu 22.04 / CUDA 12.1 / PyTorch 2.3.0", "started_at": "2026-11-27T08:00",
         "ended_at": "2026-11-27T20:00",
-        "result_version_id": str(result_version), "figure_no": "论文图 9", "run_status": "SUCCESS"})
+        "result_version_id": str(result_version), "run_status": "SUCCESS"})
     c.contains("追加一次运行（含结束时间）", body, "实验与运行已登记")
     form = owner.get("/papers/1/experiments/new")[1]
     c.ok("登记表单不再提供运行中状态", "运行中" not in form and "RUNNING" not in form)
-    c.contains("图表编号的提示说明它便于后续引用", form, "填写可能与此结果关联的论文图表编号，便于后续引用")
+    c.ok("登记表单不再提供图表编号输入，并说明去稿件引用页登记",
+         'name="figure_no"' not in form and "请到论文的“稿件引用”页签登记" in form)
     c.ok("结论说明仍可在登记时填写", 'name="conclusion"' in form)
 
     # 追加运行时带出该任务最近一次运行的参数与软硬件环境，作为默认值

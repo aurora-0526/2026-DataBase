@@ -133,11 +133,6 @@
           </select>
         </div>
         <div class="field">
-          <label for="figure_no">图表编号（可选）</label>
-          <input class="input" id="figure_no" name="figure_no" maxlength="50"
-                 placeholder="填写可能与此结果关联的论文图表编号，便于后续引用" value="{{ values.get('figure_no', '') }}">
-        </div>
-        <div class="field">
           <label for="metric_value">指标值</label>
           <input class="input" id="metric_value" name="metric_value" maxlength="500" placeholder="Dice 0.8712 / HD95 5.74" value="{{ values.get('metric_value', '') }}">
         </div>
@@ -146,6 +141,7 @@
           <input class="input" id="conclusion" name="conclusion" maxlength="500" value="{{ values.get('conclusion', '') }}">
         </div>
       </div>
+      <p class="hint">结果在论文里的图表编号不在这里填：它属于某一版稿件对这项结果的引用，请到论文的“稿件引用”页签登记。</p>
 
       <button class="btn btn-primary" type="submit">保存实验与运行</button>
     </form>

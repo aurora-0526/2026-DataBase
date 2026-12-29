@@ -132,7 +132,7 @@ def run():
         ("started_at", "2026-12-21T09:00"), ("ended_at", "2026-12-21T10:00"),
         ("run_status", "SUCCESS"),
         ("result_version_id", str(result)),
-        ("figure_no", "测试图 1"), ("metric_value", "Dice 0.9"), ("conclusion", "测试结论"),
+        ("metric_value", "Dice 0.9"), ("conclusion", "测试结论"),
     ]
 
     # 任务与运行写入后不可修改，所以缺任何一项都必须在登记时拒绝，并且不留下记录
@@ -172,7 +172,12 @@ def run():
              (run_row["run_id"],))["n"] == 1)
 
     st, body = owner.get("/papers/%d?tab=experiments" % paper_id)
-    c.contains("实验页展示运行与结果", body, "测试图 1")
+    c.contains("实验页展示运行与结果", body, "图表编号")
+    # 图表编号属于“这一版稿件引用了这项结果”：结果还没被任何稿件引用时，这一列留空
+    c.ok("结果还没被任何稿件引用时，实验页的图表编号列留空",
+         "<td class=\"small\">—</td>" in body)
+    c.ok("图表编号不再在登记实验时写入结果",
+         one("SELECT figure_no FROM experiment_result WHERE run_id=%s", (run_row["run_id"],))["figure_no"] is None)
     c.contains("实验页任务卡片标题带任务编号与目的", body,
                "任务 #%d · 测试实验目的" % run_row["task_id"])
     c.contains("实验页运行标题说明是任务的第几次运行", body, "第 1 次运行")

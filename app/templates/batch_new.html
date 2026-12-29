@@ -59,6 +59,9 @@
   </div>
 </div>
 {% else %}
+{% if manuscript_locked %}
+<p class="banner blue">这版稿件已被汇交批次冻结，图表引用按冻结时的内容，不能在这里修改；下面的图号和结论只用于核对。要修改引用，请先上传新版论文稿。</p>
+{% endif %}
 <form method="post" action="{{ url_for('papers.batch_new') }}">
   <input type="hidden" name="paper_id" value="{{ paper.paper_id }}">
   <input type="hidden" name="paper_version_id" value="{{ manuscript }}">

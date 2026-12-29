@@ -233,22 +233,47 @@ def run():
 
     # ------------------------------------------------------------------ 独立稿件引用入口与新发起入口
     before_batches = one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"]
+    # 稿件 V2 已被第 2 轮冻结：图表引用随稿件版本定下来，独立入口和手工构造的网址都改不了
     body = owner.post("/papers/1/citations", {
         "paper_version_id": "2", "result_id": "1",
         "figure_1": "补充测试图", "conclusion_1": "补充测试结论",
     })[1]
-    c.contains("独立稿件引用入口保存成功", body, "稿件引用已保存")
-    c.eq("保存稿件引用不创建批次",
+    c.contains("已被批次冻结的稿件不能从独立入口改引用", body, "已被汇交批次")
+    c.eq("被拒绝的保存不创建批次",
          one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"], before_batches)
-    c.eq("稿件引用写入当前稿件",
+    c.eq("被拒绝的保存不改动稿件当前引用",
          one("""SELECT figure_no FROM paper_version_result
-                WHERE paper_version_id=2 AND result_id=1""")["figure_no"], "补充测试图")
-    c.eq("当前稿件引用修改不改变冻结批次快照",
+                WHERE paper_version_id=2 AND result_id=1""")["figure_no"], "论文图 3")
+    c.eq("冻结批次的快照保持当时的内容",
          one("""SELECT figure_no FROM batch_result
                 WHERE batch_id=2 AND paper_version_id=2 AND result_id=1""")["figure_no"],
          "论文图 3")
+    body = owner.get("/papers/1?tab=citations")[1]
+    c.contains("各版稿件都已冻结时，引用页提示先上传新版论文稿", body, "现有论文稿都已被汇交批次冻结")
+    c.contains("引用页只读列出已冻结稿件的图号", body, "论文图 3")
+    c.ok("引用页不再出现暂存修改标签", "暂存修改" not in body)
     body = owner.get("/papers/1?tab=citations&paper_version_id=2")[1]
-    c.contains("稿件引用显示暂存修改标签", body, "暂存修改")
+    c.ok("在网址里手工指定已冻结的稿件，也拿不到可编辑的引用表单",
+         "现有论文稿都已被汇交批次冻结" in body and 'name="figure_1"' not in body)
+
+    # 新上传、还没有被任何批次冻结的稿件，才能从独立入口登记引用
+    owner.post_multipart("/papers/1/materials/upload",
+                         {"material_id": "1", "change_note": "加入新的结果图"},
+                         {"file": ("P-2026-001_论文稿_V3.pdf", b"%PDF-1.4 demo")})
+    manuscript = one("SELECT MAX(version_id) AS v FROM material_version WHERE material_id=1")["v"]
+    body = owner.post("/papers/1/citations", {
+        "paper_version_id": str(manuscript), "result_id": "1",
+        "figure_1": "补充测试图", "conclusion_1": "补充测试结论",
+    })[1]
+    c.contains("新上传稿件的引用可以从独立入口保存", body, "稿件引用已保存")
+    c.eq("保存稿件引用不创建批次",
+         one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"], before_batches)
+    c.eq("稿件引用写入新上传的稿件",
+         one("""SELECT figure_no FROM paper_version_result
+                WHERE paper_version_id=%s AND result_id=1""", (manuscript,))["figure_no"], "补充测试图")
+    body = owner.get("/papers/1?tab=citations")[1]
+    c.contains("有尚未冻结的稿件时，引用页可以切换到它", body, 'value="%d"' % manuscript)
+    c.contains("新稿件的引用尚未纳入当前批次", body, "未纳入当前批次")
     body = owner.get("/papers/1?tab=materials")[1]
     c.ok("材料版本区分冻结与暂存版本",
          "本批次冻结" in body and "未纳入本批次" in body)
@@ -325,11 +350,17 @@ def run():
     c.ok("批次结束后仅作者确认账号不能登录", login("zhaoyiming") is None)
 
     before_disabled_count = one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"]
+    # 稿件 V2 已被冻结，发起新一轮时提交的引用必须与冻结时保存的完全一致
     freeze_form = {
         "paper_id": "1", "paper_version_id": "2", "action": "freeze",
-        "result_id": ["1"], "figure_1": "图 5", "conclusion_1": "补充测试结论",
+        "result_id": ["1"], "figure_1": "论文图 3",
+        "conclusion_1": "25% 监督强度下达到全监督 94% 的性能",
         "params_1": "seed=42", "env_1": "Ubuntu / CUDA 12.1 / RTX 4090",
     }
+    body = owner.post("/batches/new", dict(freeze_form, figure_1="图 5"))[1]
+    c.contains("新发起入口不能改动已冻结稿件的引用", body, "已被汇交批次")
+    c.eq("被拒绝的发起不新增批次",
+         one("SELECT COUNT(*) AS n FROM batch WHERE paper_id=1")["n"], before_disabled_count)
     body = owner.post("/batches/new", freeze_form)[1]
     c.contains("作者账号彻底停用时不能冻结新批次", body, "没有启用的登录账号")
     c.eq("账号停用导致冻结失败不新增批次",

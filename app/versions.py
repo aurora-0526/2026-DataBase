@@ -3,6 +3,50 @@ from .db import BusinessError, query, retry_on_deadlock, tx
 from .services import materials, experiments_of
 
 
+def frozen_manuscript(cur, manuscript):
+    """这版稿件最近一次被哪个批次冻结；没有被任何批次收录过时返回 None。
+
+    图表编号属于“这一版稿件引用了这项结果”，稿件一旦被批次冻结，引用就随稿件版本定下来：
+    同一版稿件的文件不会再变，引用也不该再变；要改必须上传新版论文稿。
+    """
+    cur.execute(
+        """SELECT b.batch_id, b.round_no, b.status FROM batch_material bm
+           JOIN batch b USING(batch_id)
+           WHERE bm.version_id = %s ORDER BY b.batch_id DESC LIMIT 1""",
+        (manuscript,),
+    )
+    return cur.fetchone()
+
+
+def frozen_manuscripts(paper_id):
+    """这篇论文里已经被批次冻结过的各版稿件，返回版本号集合。"""
+    return {row["version_id"] for row in query(
+        """SELECT DISTINCT mv.version_id FROM batch_material bm
+           JOIN material_version mv ON mv.version_id = bm.version_id
+           JOIN material m ON m.material_id = mv.material_id
+           WHERE m.paper_id = %s AND LEFT(m.material_type, 6) = 'PAPER_'""", (paper_id,))}
+
+
+def frozen_citations(paper_id):
+    """已被批次冻结的各版稿件及其图表引用，供稿件引用页只读展示。"""
+    return query(
+        """SELECT mv.version_id, mv.version_no, mv.file_name AS manuscript, x.result_id,
+                  x.figure_no, x.conclusion, er.metric_value, er.result_version_id,
+                  rv.file_name AS result_file, rv.version_no AS result_version_no,
+                  (SELECT MAX(b.batch_id) FROM batch_material bm JOIN batch b USING(batch_id)
+                    WHERE bm.version_id = mv.version_id) AS batch_id
+           FROM paper_version_result x
+           JOIN material_version mv ON mv.version_id = x.paper_version_id
+           JOIN material m ON m.material_id = mv.material_id
+           JOIN experiment_result er ON er.result_id = x.result_id
+           JOIN material_version rv ON rv.version_id = er.result_version_id
+           WHERE m.paper_id = %s
+             AND EXISTS (SELECT 1 FROM batch_material bm WHERE bm.version_id = mv.version_id)
+           ORDER BY mv.version_no, x.result_id""",
+        (paper_id,),
+    )
+
+
 def choices(paper_id, manuscript=None):
     versions = [v for v in materials(paper_id) if v["version_id"]]
     papers = sorted((v for v in versions if v["material_type"].startswith("PAPER_")),
@@ -23,6 +67,9 @@ def choices(paper_id, manuscript=None):
                 result["selected"] = bool(ref) if refs else run["run_status"] == "SUCCESS"
                 if ref:
                     result.update(ref)
+                else:
+                    # 图表编号属于“这一版稿件引用了这项结果”，登记实验时填的备注不能当作默认图号
+                    result["figure_no"] = None
             runs.append(run)
     return dict(papers=papers, manuscript=manuscript, runs=runs, has_refs=bool(refs),
                 versions={v["version_id"]: v for v in versions},
@@ -54,6 +101,7 @@ def save_selection(paper_id, person_id, form):
         options = choices(paper_id, manuscript)
         if not extras <= {v["version_id"] for v in options["extras"]}:
             raise BusinessError("附加版本不属于本论文或类型错误。")
+        frozen_batch = frozen_manuscript(cur, manuscript)
         citations, snapshots = [], []
         frozen = extras | {manuscript}
         for run in options["runs"]:
@@ -77,9 +125,23 @@ def save_selection(paper_id, person_id, form):
                               _text(form, f"env_{rid}", run["environment"], 16000)))
         if len(citations) != len(selected) or not frozen <= options["versions"].keys():
             raise BusinessError("请核对实验结果及其文件是否属于本论文。")
-        cur.execute("DELETE FROM paper_version_result WHERE paper_version_id=%s", (manuscript,))
-        cur.executemany("""INSERT INTO paper_version_result (paper_version_id,result_id,figure_no,conclusion)
-                           VALUES (%s,%s,%s,%s)""", citations)
+        if frozen_batch:
+            # 稿件已被批次冻结：图表引用不能再改，所以不重写。发起下一轮时可以继续选用它，
+            # 但提交上来的引用必须与冻结时保存的逐项一致。
+            cur.execute(
+                """SELECT result_id, figure_no, conclusion FROM paper_version_result
+                   WHERE paper_version_id=%s""", (manuscript,))
+            saved = {(r["result_id"], r["figure_no"] or "", r["conclusion"] or "") for r in cur.fetchall()}
+            submitted = {(k, fig or "", con or "") for _, k, fig, con in citations}
+            if form.get("action") == "save" or submitted != saved:
+                version = options["versions"][manuscript]
+                raise BusinessError(
+                    "稿件 V%d（%s）已被汇交批次 #%d 冻结，图表引用不能再修改；要修改引用，请先上传新版论文稿。"
+                    % (version["version_no"], version["file_name"], frozen_batch["batch_id"]))
+        else:
+            cur.execute("DELETE FROM paper_version_result WHERE paper_version_id=%s", (manuscript,))
+            cur.executemany("""INSERT INTO paper_version_result (paper_version_id,result_id,figure_no,conclusion)
+                               VALUES (%s,%s,%s,%s)""", citations)
         if form.get("action") == "save":
             return None
 

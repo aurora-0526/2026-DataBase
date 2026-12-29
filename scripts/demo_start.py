@@ -53,7 +53,7 @@ POINTS = {
     4: ("第四部分", "存储过程、事务并发、触发器审计",
         "批次 2 为 3/4；另有对照批次 5 处于审核中，可在客户端直接 CALL"),
     5: ("第五部分", "实验追溯、共享授权",
-        "初始演示数据，另有结果文件 V2 可用于现场追加运行"),
+        "批次与初始数据相同；另有结果文件 V2 可用于现场追加运行和一份待上传的论文稿 V3，刘洋只保留代码 V1 的一条已获批申请"),
 }
 
 
@@ -289,6 +289,24 @@ def write_demo_files(cfg, database, upload_dir):
     return len(extra)
 
 
+def make_draft_for_upload(upload_dir):
+    """起点 5 要现场演示“上传新版论文稿后再登记图表引用”，在上传目录里放一份可选的占位稿件。
+
+    它只是磁盘上的一个普通文件，库里的 material_version 没有对应记录，上传后才成为论文稿 V3。
+    """
+    import make_demo_files
+
+    folder = os.path.join(upload_dir, "待上传")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, "P-2026-001_论文稿_V3.pdf")
+    with open(target, "wb") as out:
+        out.write(make_demo_files.pdf_bytes("PAPER_DRAFT V3 (demo)", [
+            "Demo placeholder for the manuscript a presenter uploads on site.",
+            "It becomes PAPER_DRAFT V3 of paper 1 after being uploaded.",
+        ]))
+    return target
+
+
 def build(number, cfg, database, upload_dir, replace, with_files, yes):
     """生成一个起点：重建演示库 → 导入脚本 → 核对 → 生成演示文件。"""
     part, scope, state = POINTS[number]
@@ -327,6 +345,8 @@ def build(number, cfg, database, upload_dir, replace, with_files, yes):
         os.makedirs(upload_dir, exist_ok=True)
         extra = write_demo_files(cfg, database, upload_dir)
         print("  演示文件目录：%s%s" % (upload_dir, "（含起点追加的 %d 个版本）" % extra if extra else ""))
+        if number == 5:
+            print("  待上传的论文稿 V3：%s" % make_draft_for_upload(upload_dir))
 
 
 def port_in_use(port):
@@ -338,7 +358,9 @@ def port_in_use(port):
 def serve(database, upload_dir, port):
     """用指定的库、上传目录和端口启动应用；环境变量优先于 .env 里的同名配置。"""
     if port_in_use(port):
-        raise RuntimeError("端口 %d 已被占用，请换一个端口，例如 --port %d。" % (port, port + 1))
+        raise RuntimeError("端口 %d 已被占用，请换一个端口，例如 --port %d。"
+                           "在 macOS 上 5000 端口默认被系统的“隔空播放接收器”占用，"
+                           "浏览器打开它只会得到一片空白的页面。" % (port, port + 1))
     os.environ["DB_NAME"] = database
     os.environ["UPLOAD_DIR"] = upload_dir
     from app import create_app

@@ -433,8 +433,7 @@ def trace_graph(experiment):
             sub = (r["file_name"] if r else "未登记结果")
             nodes.append({
                 "kind": "result", "x": 20, "y": y, "w": 230, "h": 62,
-                "title": title, "lines": [_fit(sub, 32),
-                                          (r["figure_no"] if r and r["figure_no"] and not r.get("refs") else "")],
+                "title": title, "lines": [_fit(sub, 32), ""],
             })
             result_nodes.append((20, y, 230, 62))
 

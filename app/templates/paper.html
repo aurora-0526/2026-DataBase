@@ -362,7 +362,7 @@
           <tr>
             <td class="small"><a href="{{ url_for('experiments.trace',paper_id=paper.paper_id,result_id=r.result_id) }}">{{ r.file_name }}</a></td>
             <td><span class="badge blue">V{{ r.version_no }}</span></td>
-            <td class="small">{% for ref in r.refs %}{{ ref.file_name }} V{{ ref.version_no }} · {{ ref.figure_no or '未标图号' }}<br>{% else %}{{ r.figure_no or '—' }}{% endfor %}</td>
+            <td class="small">{% for ref in r.refs %}{{ ref.file_name }} V{{ ref.version_no }} · {{ ref.figure_no or '未标图号' }}<br>{% else %}—{% endfor %}</td>
             <td class="small">{{ r.metric_value or '—' }}</td>
             <td class="small">{{ r.conclusion or '—' }}</td>
           </tr>
@@ -380,31 +380,33 @@
 
 {% elif tab == 'citations' %}
 {% set co = citation_options %}
+{% set is_owner = g.user.person_id == paper.owner_person_id %}
 <div class="card">
   <div class="card-head">
     <div>
       <div class="card-title">📝 稿件引用</div>
-      <div class="card-sub">当前显示论文当前保存的稿件引用；保存后不会发起汇交，也不会修改已有批次快照</div>
+      <div class="card-sub">图表编号属于“这一版稿件引用了这项结果”，在这里登记；稿件一旦被汇交批次冻结，引用就不能再修改。保存不会发起汇交</div>
     </div>
   </div>
   <div class="card-body">
-    {% if not co or not co.papers %}
-      <div class="empty">当前没有可查看的稿件引用；请先上传论文稿或确认有关版本的访问权限。</div>
-    {% else %}
+    {% if co and co.papers and (citation_editable or not is_owner) %}
       <form method="get" action="{{ url_for('papers.paper_detail', paper_id=paper.paper_id) }}" class="row">
         <input type="hidden" name="tab" value="citations">
         <label for="paper_version_id">论文稿件</label>
         <select class="select" name="paper_version_id" id="paper_version_id" style="flex:1" onchange="this.form.submit()">
-          {% for v in co.papers %}
+          {# 负责人只能选择还没有被批次冻结的稿件；其他账号可以切换查看任意一版 #}
+          {% for v in (citation_editable if is_owner else co.papers) %}
           <option value="{{ v.version_id }}" {% if v.version_id == co.manuscript %}selected{% endif %}>#{{ v.version_id }} · {{ v.material_type }} · {{ v.file_name }} · V{{ v.version_no }}</option>
           {% endfor %}
         </select>
         <button class="btn btn-ghost btn-sm" type="submit">切换稿件</button>
       </form>
-      <p class="hint">{% if co.has_refs %}已载入该稿件保存的引用。{% else %}该稿件还没有保存过引用。为减少勾选，下面已默认勾选所有“成功”运行的结果；这只是页面上的预选，还没有保存，保存之前也不能发起汇交。请核对后点“保存稿件引用（不发起汇交）”。{% endif %}</p>
+      {% if is_owner %}
+      <p class="hint">{% if co.has_refs %}已载入该稿件保存的引用。{% else %}该稿件还没有保存过引用。为减少勾选，下面已默认勾选所有“成功”运行的结果，图表编号留空；这只是页面上的预选，还没有保存，保存之前也不能发起汇交。请逐项核对图表编号后点“保存稿件引用（不发起汇交）”。{% endif %}</p>
+      {% endif %}
       {% if citation_pending == 'changed' %}
-      <div class="banner blue"><span class="badge orange">暂存修改</span>
-        当前稿件引用已与当前批次 #{{ batch.batch_id }} 冻结快照不同；这些修改不会影响当前批次，将在下一轮汇交时生效。
+      <div class="banner blue"><span class="badge orange">与冻结快照不同</span>
+        这版稿件在当前批次 #{{ batch.batch_id }} 冻结的引用与这里保存的不一致；发起下一轮时会按冻结时的内容核对，不一致将不能发起。
         <a href="{{ url_for('batches.batch_detail', batch_id=batch.batch_id) }}">查看冻结快照</a>
       </div>
       {% elif citation_pending == 'not_in_batch' %}
@@ -413,19 +415,19 @@
       </div>
       {% endif %}
 
-      {% if g.user.person_id != paper.owner_person_id %}
-        <div class="hint">仅论文负责人可以编辑稿件引用。</div>
-        {% for run in co.runs %}
-          {% set selected_results = run.results | selectattr('selected') | list %}
-          {% if selected_results %}
-          <div class="card"><div class="card-body">
-            <p><b>运行 #{{ run.run_id }} · {{ run.purpose }}</b></p>
-            {% for r in selected_results %}
-              <p class="small">结果 #{{ r.result_id }} · {{ r.file_name }} · V{{ r.version_no }} · {{ r.figure_no or '未标图号' }} · {{ r.conclusion or '' }}</p>
-            {% endfor %}
-          </div></div>
-          {% endif %}
-        {% endfor %}
+      {% if not is_owner %}
+      <div class="hint">只有论文负责人可以登记稿件引用；下面是这版稿件已保存的引用。</div>
+      {% for run in co.runs %}
+        {% set selected_results = run.results | selectattr('selected') | list %}
+        {% if selected_results %}
+        <div class="card"><div class="card-body">
+          <p><b>运行 #{{ run.run_id }} · {{ run.purpose }}</b></p>
+          {% for r in selected_results %}
+            <p class="small">结果 #{{ r.result_id }} · {{ r.file_name }} · V{{ r.version_no }} · {{ r.figure_no or '未标图号' }} · {{ r.conclusion or '' }}</p>
+          {% endfor %}
+        </div></div>
+        {% endif %}
+      {% endfor %}
       {% else %}
       <form method="post" action="{{ url_for('papers.save_citations', paper_id=paper.paper_id) }}">
         <input type="hidden" name="paper_version_id" value="{{ co.manuscript }}">
@@ -464,6 +466,39 @@
         </div></div>
       </form>
       {% endif %}
+    {% elif is_owner %}
+      <div class="banner blue">
+        {% if co and co.papers %}现有论文稿都已被汇交批次冻结，图表引用不能再修改。{% else %}这篇论文还没有上传论文稿。{% endif %}
+        要修改图表引用，请先上传新版论文稿，再在这里为它登记。
+        <a class="btn btn-sm btn-ghost" href="{{ url_for('papers.paper_detail', paper_id=paper.paper_id, tab='materials') }}">去材料版本上传新版论文稿</a>
+      </div>
+    {% else %}
+      <div class="empty">当前没有可查看的稿件引用；请先上传论文稿或确认有关版本的访问权限。</div>
+    {% endif %}
+
+    {% if citation_locked %}
+    <div class="card-head" style="margin-top:8px">
+      <div>
+        <div class="card-title">🔒 已被批次冻结的稿件及其引用（只读）</div>
+        <div class="card-sub">这些稿件的图表引用在冻结时已经定下，随稿件版本保留；批次详情里的“本轮稿件与实验快照”显示的是同一份内容</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>稿件</th><th>冻结它的批次</th><th>结果文件</th><th>图表编号</th><th>结论</th></tr></thead>
+        <tbody>
+          {% for r in citation_locked %}
+          <tr>
+            <td class="small">#{{ r.version_id }} · {{ r.manuscript }} · V{{ r.version_no }}</td>
+            <td class="small">#{{ r.batch_id }}</td>
+            <td class="small">结果 #{{ r.result_id }} · {{ r.result_file }} · V{{ r.result_version_no }}</td>
+            <td class="small"><b>{{ r.figure_no or '未标图号' }}</b></td>
+            <td class="small">{{ r.conclusion or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% endif %}
   </div>
 </div>

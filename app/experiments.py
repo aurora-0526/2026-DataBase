@@ -44,11 +44,12 @@ def _moment(name, label):
 @bp.route("/papers/<int:paper_id>/experiments/new", methods=("GET", "POST"))
 @login_required
 def new_experiment(paper_id):
-    """登记实验任务与一次运行，并可同时登记结果（图表编号 / 指标 / 结论）。
+    """登记实验任务与一次运行，并可同时登记结果（指标 / 结论）。
 
     任务与运行写入后不可修改或删除，所以登记时就要求信息完整，运行也一律在结束后登记：
     任务的目的、方案、评价指标必填；运行的代码、数据、配置、日志版本、参数、
-    软硬件环境、起止时间和状态（成功或失败）必填。
+    软硬件环境、起止时间和状态（成功或失败）必填。结果在论文中的图表编号不在这里登记，
+    它属于某一版稿件对这项结果的引用，在论文的“稿件引用”页签登记。
     校验不通过时回到表单并保留已填内容。
     """
     paper = get_paper(paper_id)
@@ -136,7 +137,6 @@ def new_experiment(paper_id):
         if ended_at < started_at:
             raise BusinessError("结束时间不能早于开始时间。")
         metric_value = _text("metric_value", "指标值", required=False)
-        figure_no = _text("figure_no", "图表编号", required=False)
         conclusion = _text("conclusion", "结论说明", required=False)
 
         with tx() as db, db.cursor() as cur:
@@ -161,10 +161,11 @@ def new_experiment(paper_id):
                         (task_id, run_no, code_id, data_id, config_id, params_text, hw_env, sw_env,
                          started_at, ended_at, run_status, log_id, g.user["person_id"]))
             if result_id:
+                # 图表编号属于“这一版稿件引用了这项结果”，在论文的“稿件引用”页签登记，这里不写
                 cur.execute("""INSERT INTO experiment_result
-                               (run_id,result_version_id,metric_value,figure_no,conclusion)
-                               VALUES (%s,%s,%s,%s,%s)""",
-                            (cur.lastrowid, result_id, metric_value, figure_no, conclusion))
+                               (run_id,result_version_id,metric_value,conclusion)
+                               VALUES (%s,%s,%s,%s)""",
+                            (cur.lastrowid, result_id, metric_value, conclusion))
     except (BusinessError, ValueError, pymysql.MySQLError) as exc:
         # 校验失败时回到表单并回填，用户不必从头再填一遍
         flash(str(exc) if isinstance(exc, BusinessError)

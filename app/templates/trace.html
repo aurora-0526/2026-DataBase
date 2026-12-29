@@ -124,7 +124,7 @@
         <tr>
           <td class="small"><b>{{ r.file_name }}</b></td>
           <td><span class="badge blue">V{{ r.version_no }}</span></td>
-          <td class="small">{% for ref in r.refs %}{{ ref.file_name }} V{{ ref.version_no }} · {{ ref.figure_no or '未标图号' }}<br>{% else %}{{ r.figure_no or '—' }}{% endfor %}</td>
+          <td class="small">{% for ref in r.refs %}{{ ref.file_name }} V{{ ref.version_no }} · {{ ref.figure_no or '未标图号' }}<br>{% else %}—{% endfor %}</td>
           <td class="small">{{ r.metric_value or '—' }}</td>
           <td class="small">{{ r.conclusion or '—' }}</td>
           <td><code class="hash" title="{{ r.sha256 }}">{{ r.sha256[:10] }}…</code></td>
