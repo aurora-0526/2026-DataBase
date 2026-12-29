@@ -60,11 +60,13 @@
       </div>
 
       <div class="field">
-        <label>角色（可多选）</label>
+        <label>角色（至少选择一个，可多选）</label>
+        <div class="small subtle" style="margin-bottom:6px">账号必须至少拥有一个角色；录入后仍可在人员列表调整。</div>
         <div class="row" style="flex-wrap:wrap;gap:14px">
           {% for r in roles %}
           <label class="small" style="display:flex;align-items:center;gap:6px">
-            <input type="checkbox" name="role_ids" value="{{ r.role_id }}">{{ r.role_name }}
+            <input type="checkbox" name="role_ids" value="{{ r.role_id }}"
+                   {% if r.role_id in selected_role_ids %}checked{% endif %}>{{ r.role_name }}
           </label>
           {% endfor %}
         </div>
